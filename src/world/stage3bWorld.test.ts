@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { migrateSaveData, parseAndValidateBackup } from '../core';
 import { SURFACE_MASK_DIMENSIONS, type FrameInputState } from '../core/types';
+import {
+  PEBBLECOVE_HARBOUR_SURFACES,
+  SHRINE_CRACKED_SHELL_SURFACES,
+  SHRINE_HARBOUR_ROOFTOPS_SURFACES,
+  SHRINE_SINGING_BELL_SURFACES,
+} from '../data/harbour';
 import { createKitchenParticleSystem } from '../render/particles';
 import { createKitchenTextureLibrary } from '../render/textures';
 import { createMarenCharacter, createPipCharacter } from './characters';
@@ -36,18 +45,6 @@ afterAll(() => {
   getContextSpy?.mockRestore();
 });
 
-const EXPECTED_HARBOUR_IDS = [
-  'harbour:boathouse',
-  'harbour:tidal_clocktower',
-  'harbour:conservatory',
-  'harbour:lighthouse',
-  'harbour:cliff_steps',
-  'harbour:bed_north',
-  'harbour:bed_south',
-  'harbour:curio_pier',
-  'harbour:curio_lighthouse',
-  'harbour:curio_tidepool',
-];
 const EXPECTED_SHRINE4_IDS = ['shrine4:weight_west', 'shrine4:weight_east', 'shrine4:drawbridge_latch'];
 const EXPECTED_SHRINE5_IDS = ['shrine5:chime_low', 'shrine5:chime_mid', 'shrine5:chime_high'];
 const EXPECTED_SHRINE6_IDS = ['shrine6:tower_base', 'shrine6:tower_balcony', 'shrine6:brass_fogbell'];
@@ -166,10 +163,24 @@ describe('Stage 3B Region 2: Pebblecove Harbour, Pressure Lance, Kettle Hopper, 
     const s5 = buildShrineHarbourRooftopsScene(textures);
     const s6 = buildShrineSingingBellScene(textures);
 
-    expect(Array.from(harbour.surfaces.keys())).toEqual(EXPECTED_HARBOUR_IDS);
-    expect(Array.from(s4.surfaces.keys())).toEqual(EXPECTED_SHRINE4_IDS);
-    expect(Array.from(s5.surfaces.keys())).toEqual(EXPECTED_SHRINE5_IDS);
-    expect(Array.from(s6.surfaces.keys())).toEqual(EXPECTED_SHRINE6_IDS);
+    expect(Array.from(harbour.surfaces.keys())).toEqual(PEBBLECOVE_HARBOUR_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(s4.surfaces.keys())).toEqual(SHRINE_CRACKED_SHELL_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(s5.surfaces.keys())).toEqual(SHRINE_HARBOUR_ROOFTOPS_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(s6.surfaces.keys())).toEqual(SHRINE_SINGING_BELL_SURFACES.map((s) => s.surfaceId));
+
+    for (const [defs, map] of [
+      [PEBBLECOVE_HARBOUR_SURFACES, harbour.surfaces],
+      [SHRINE_CRACKED_SHELL_SURFACES, s4.surfaces],
+      [SHRINE_HARBOUR_ROOFTOPS_SURFACES, s5.surfaces],
+      [SHRINE_SINGING_BELL_SURFACES, s6.surfaces],
+    ] as const) {
+      for (const def of defs) {
+        const entry = map.get(def.surfaceId)!;
+        expect(entry.displayName).toBe(def.displayName);
+        expect(entry.maskTier).toBe(def.maskTier);
+        expect(entry.grimeType).toBe(def.grimeType);
+      }
+    }
 
     for (const entry of [
       ...harbour.surfaces.values(),
@@ -289,6 +300,26 @@ describe('Stage 3B Region 2: Pebblecove Harbour, Pressure Lance, Kettle Hopper, 
       for (const id of ids) world.snapSurfaceSpotless(id, true);
       world.triggerShrineCelebration?.();
       world.update(1 / 60, IDLE_INPUT);
+    }
+
+    // 6. Hydrate directly from real Stage 3B Golden Save (`stage3b-v4.json`)!
+    const fixturePath = path.resolve(process.cwd(), 'tests/fixtures/golden-saves/stage3b-v4.json');
+    const parsed = parseAndValidateBackup(fs.readFileSync(fixturePath, 'utf8'));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const migrated = migrateSaveData(parsed.envelope.data);
+      expect(migrated.ok).toBe(true);
+      if (migrated.ok) {
+        world.applySaveData(migrated.data);
+        expect(world.getZone?.()).toBe('pebblecove_harbour');
+        for (const cleanId of migrated.data.cleanedSurfaceIds) {
+          expect(world.getSurfaceCleanRatio(cleanId), cleanId).toBe(1);
+        }
+        for (const half of migrated.data.halfWashedMasks) {
+          const ratio = world.getSurfaceCleanRatio(half.surfaceId);
+          expect(Math.abs(ratio - half.cleanRatio), half.surfaceId).toBeLessThan(0.02);
+        }
+      }
     }
 
     world.dispose();
