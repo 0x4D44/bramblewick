@@ -53,9 +53,9 @@ const FLOOR_OVERSHOOT_GRACE_SEC = 0.35;
 const AI_KEYWORD_REGEX = /\b(ai|neural|algorithm|operational|vision model|coefficient|squeegee|smart|model)\b/i;
 
 const BRUSH_RADIUS_BY_TIER: Record<SurfaceMaskTier, number> = {
-  small: 0.145,
-  medium: 0.105,
-  hero: 0.08,
+  small: 0.16,
+  medium: 0.125,
+  hero: 0.095,
 };
 
 export interface BramblewickSaveStatusSnapshot {
@@ -655,7 +655,7 @@ export function mountStage1Game(
         const penScale = frameInput.mode === 'pencil' ? 0.78 + frameInput.penPressure * 0.44 : 1.0;
         const baseRadiusUv = BRUSH_RADIUS_BY_TIER[tier] * penScale;
         const worldRadiusUv = baseRadiusUv * buffFanMult;
-        const strength = clamp(dt * 11.5, 0.08, 0.55);
+        const strength = clamp(dt * 16, 0.12, 0.65);
 
         const stampRes = gameState.stampSurface(
           {
