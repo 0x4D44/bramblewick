@@ -496,7 +496,7 @@ describe('mountStage1Game (Stage1Controller)', () => {
     });
 
     await handle.ready;
-    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(59);
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(79);
     // Mid-game save must never fire Kitchen Cold-Open dialogue pill
     expect(
       (host.querySelector('[data-testid="hud-dialogue-pill"]') as HTMLElement).classList.contains(
@@ -783,7 +783,7 @@ describe('mountStage1Game (Stage1Controller)', () => {
     await handle.ready;
     const snap = window.__bramblewick?.getStateSnapshot();
     expect(snap?.zoneId).toBe('pebblecove_harbour');
-    expect(Object.keys(snap?.shrines ?? {}).length).toBe(6);
+    expect(Object.keys(snap?.shrines ?? {}).length).toBe(9);
 
     // 1. 1-thumb Kettle-Hopper button is visible & passes Feather Hop multiplier on tap
     const hopBtn = host.querySelector('[data-testid="hud-hop-btn"]') as HTMLButtonElement;
@@ -831,12 +831,141 @@ describe('mountStage1Game (Stage1Controller)', () => {
     expect(window.__bramblewick?.getStateSnapshot().storyBeats).toContain('harbour_notebook_found');
     expect(host.querySelector('[data-testid="toast-harbour-notebook"]')).not.toBeNull();
 
-    // 4. Almanac 1-tap Signpost Travel lists all 10 zones and travels to Shrine of the Singing Bell!
+    // 4. Almanac 1-tap Signpost Travel lists all 14 zones and travels to Shrine of the Singing Bell!
     (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
-    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(10);
+    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(14);
     (host.querySelector('[data-testid="almanac-travel-shrine_singing_bell"]') as HTMLButtonElement).click();
     expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('shrine_singing_bell');
     expect(setZoneSpy).toHaveBeenCalledWith('shrine_singing_bell');
+
+    handle.dispose();
+    await store.close();
+  });
+
+  it('wires Stage 3C Mossglass Greenhouse: Taffy-Vines smart-swap, 6-gadget 2-row tray, Act 2B Pip confession, Canopy shortcut & 14-zone Almanac travel', async () => {
+    const uniqueDb = `bramblewick-preview-stage3c-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const store = new SaveStore({ config });
+
+    const seed3c: SaveData = {
+      ...createFreshSaveData(),
+      player: {
+        regionId: 'mossglass_greenhouse',
+        zoneId: 'mossglass_greenhouse',
+        position: { x: 0, y: 0, z: 2 },
+        yawRad: 0,
+        equippedGadget: 'brass_nozzle',
+      },
+      resources: { sparkleDew: 300, brassCogs: 6, goldenKettleCharms: 9 },
+      unlockedRegions: ['farmstead', 'sunmallow_orchard', 'pebblecove_harbour', 'mossglass_greenhouse'],
+      unlockedShortcuts: ['orchard_gate', 'orchard_bridge_shortcut', 'harbour_cliff_shortcut'],
+      cleanedSurfaceIds: ['yard:orchard_gate', 'harbour:cliff_steps', 'greenhouse:bed_east'],
+      unlockedSeeds: [
+        'fizzberry',
+        'honey_turnip',
+        'cloud_mint',
+        'snap_pea',
+        'puff_kelp',
+        'salt_fig',
+        'sun_ginger',
+        'glow_chamomile',
+        'velvet_plum',
+      ],
+      cropInventory: { sun_ginger: 4, glow_chamomile: 4, velvet_plum: 4 },
+      gadgets: {
+        brass_nozzle: { unlocked: true, tier: 3, fuelCharge: 1 },
+        suds_cannon: { unlocked: true, tier: 3, fuelCharge: 1 },
+        pressure_lance: { unlocked: true, tier: 2, fuelCharge: 1 },
+        kettle_hopper: { unlocked: true, tier: 2, fuelCharge: 1 },
+        steam_wand: { unlocked: true, tier: 1, fuelCharge: 1 },
+        whisk_spinner: { unlocked: true, tier: 1, fuelCharge: 1 },
+      },
+    };
+    await store.saveGame(seed3c);
+
+    const mock = createMockWorld();
+    let currentZone:
+      | 'kitchen'
+      | 'farmstead_yard'
+      | 'mossglass_greenhouse'
+      | 'shrine_steamed_glass'
+      | 'shrine_whirling_brush'
+      | 'shrine_lantern_grove' = 'mossglass_greenhouse';
+    const setZoneSpy = vi.fn((z: typeof currentZone) => {
+      currentZone = z;
+    });
+    mock.world.setZone = setZoneSpy;
+    mock.world.getZone = () => currentZone;
+    const baseUpdate = mock.world.update;
+    mock.world.update = vi.fn((dt, input, ctx) => ({
+      ...baseUpdate(dt, input, ctx),
+      zoneId: currentZone,
+    }));
+
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+    expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('mossglass_greenhouse');
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(79);
+
+    // 1. 6-gadget tray renders as roomy 2-row grid (#94)
+    const trayEl = host.querySelector('[data-testid="hud-gadget-tray"]') as HTMLElement;
+    expect(trayEl.classList.contains('is-grid')).toBe(true);
+    expect(trayEl.querySelectorAll('button').length).toBe(6);
+
+    // 2. Spray Taffy-Vines (Grand Glasshouse Dome) with Brass Nozzle -> smart-swap pill swaps to Steam Wand!
+    mock.setNextAimHit({
+      surfaceId: 'greenhouse:grand_dome',
+      displayName: 'Grand Glasshouse Dome',
+      material: 'ceramic',
+      u: 0.5,
+      v: 0.5,
+      worldPoint: { x: 0, y: 2.0, z: -3.0 },
+      worldNormal: { x: 0, y: 0, z: 1 },
+      distance: 2.4,
+      cleanRatio: 0,
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    let t = performance.now() + 200;
+    stepFrame(t);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    const smartSwapBtn = host.querySelector('[data-testid="hud-smart-swap-btn"]') as HTMLButtonElement;
+    expect(smartSwapBtn.hidden).toBe(false);
+    expect(smartSwapBtn.textContent).toContain('Taffy-Vines');
+    expect(smartSwapBtn.textContent).toContain('Steam Wand');
+    smartSwapBtn.click();
+    expect(window.__bramblewick?.getStateSnapshot().equippedGadget).toBe('steam_wand');
+
+    // 3. Reading greenhouse recipe note triggers Act 2B Pip's confession beat + heartfelt toast!
+    mock.setNextNearbyPoi({
+      kind: 'sticky_note',
+      label: 'Recipe Note',
+      distance: 0.9,
+      targetId: 'note:greenhouse_recipe',
+    });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().storyBeats).toContain('greenhouse_pip_confession');
+    expect(host.querySelector('[data-testid="toast-pip-confession"]')).not.toBeNull();
+
+    // 4. Almanac 1-tap Signpost Travel visits Shrine of the Lantern Grove!
+    (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
+    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(14);
+    (host.querySelector('[data-testid="almanac-travel-shrine_lantern_grove"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('shrine_lantern_grove');
+    expect(setZoneSpy).toHaveBeenCalledWith('shrine_lantern_grove');
 
     handle.dispose();
     await store.close();
