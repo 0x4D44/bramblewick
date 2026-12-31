@@ -1,0 +1,292 @@
+import * as THREE from 'three';
+import type { CreatureId, GrimeType } from '../core/types';
+import type { KitchenTextureLibrary } from '../render/textures';
+import {
+  mergeColoredGeometries,
+  transformGeometry,
+  type ColoredGeoPart,
+} from './washableGeometry';
+
+export interface WashableCreatureRig {
+  readonly creatureId: CreatureId;
+  readonly root: THREE.Group;
+  readonly washTargetMesh: THREE.Mesh;
+  setState(rescued: boolean, washProgress: number): void;
+  triggerPet(): void;
+  getWorldPosition(out: THREE.Vector3): THREE.Vector3;
+  update(
+    dtSec: number,
+    anchorPos: THREE.Vector3,
+    marenPos: THREE.Vector3,
+    reducedMotion: boolean,
+    onHappyBurst?: (worldPos: THREE.Vector3) => void,
+  ): void;
+  dispose(): void;
+}
+
+interface CreatureSculptSpec {
+  readonly grimeType: GrimeType;
+  readonly wanderRadius: number;
+  readonly wanderSpeed: number;
+  readonly hopAmp: number;
+  readonly cleanParts: () => ColoredGeoPart[];
+  readonly grimeParts: () => ColoredGeoPart[];
+}
+
+const CREATURE_SPECS: Readonly<
+  Partial<Record<CreatureId, CreatureSculptSpec>>
+> = {
+  // Creature #2: Basting Clucker -> Dot the Speckled Hen!
+  speckled_hen: {
+    grimeType: 'roast_grime',
+    wanderRadius: 1.55,
+    wanderSpeed: 0.62,
+    hopAmp: 0.05,
+    cleanParts: () => [
+      // Plump rounded cream-and-cinnamon hen body
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.24, 14, 12), [0, 0.27, -0.02], [0, 0, 0], [0.92, 0.88, 1.18]), color: '#F7EFE0' },
+      // Warm cinnamon speckled wing tufts & chest patches
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 10, 8), [-0.19, 0.29, -0.03], [0, 0, 0.22], [0.55, 0.85, 1.25]), color: '#C87C4D' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 10, 8), [0.19, 0.29, -0.03], [0, 0, -0.22], [0.55, 0.85, 1.25]), color: '#C87C4D' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.055, 8, 6), [-0.09, 0.34, 0.14]), color: '#B5663C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.05, 8, 6), [0.1, 0.3, 0.15]), color: '#B5663C' },
+      // Cheerful upturned fan tail feathers!
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.12, 0.24, 8), [0, 0.42, -0.28], [-0.55, 0, 0]), color: '#9E5835' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.09, 0.2, 7), [-0.08, 0.4, -0.26], [-0.5, 0, 0.3]), color: '#E8D8BE' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.09, 0.2, 7), [0.08, 0.4, -0.26], [-0.5, 0, -0.3]), color: '#E8D8BE' },
+      // Plump rounded head + scarlet comb & wattle + butter-yellow beak + dark button eyes
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.145, 12, 10), [0, 0.48, 0.19]), color: '#FAF3E6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.052, 8, 8), [0, 0.62, 0.2]), color: '#D9433B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.044, 8, 8), [0, 0.6, 0.13]), color: '#D9433B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.036, 8, 8), [0, 0.39, 0.28]), color: '#D9433B' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.042, 0.11, 8), [0, 0.46, 0.36], [Math.PI / 2, 0, 0]), color: '#F0AE37' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 8, 6), [-0.08, 0.51, 0.29]), color: '#261C16' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 8, 6), [0.08, 0.51, 0.29]), color: '#261C16' },
+      // Little warm-amber feet
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.022, 0.026, 0.13, 8), [-0.08, 0.07, 0]), color: '#E69D35' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.022, 0.026, 0.13, 8), [0.08, 0.07, 0]), color: '#E69D35' },
+    ],
+    grimeParts: () => [
+      // Waddling caramel-gravy teardrop coat with cheeky tail feathers & yellow beak poking out!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.31, 12, 10), [0, 0.3, -0.02], [0, 0, 0], [1.05, 0.94, 1.24]), color: '#6E3B1F' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.21, 10, 8), [0.08, 0.48, 0.15]), color: '#8A4E29' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.17, 9, 8), [-0.14, 0.38, -0.15]), color: '#7D4422' },
+    ],
+  },
+
+  // Creature #3: Spiky Truffle-Blob -> Bramble the Hedgehog!
+  hedge_piglet: {
+    grimeType: 'sticky_glaze',
+    wanderRadius: 1.35,
+    wanderSpeed: 0.48,
+    hopAmp: 0.035,
+    cleanParts: () => [
+      // Warm chestnut dome of painted-clay rounded quills
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.26, 14, 10), [0, 0.22, -0.04], [0, 0, 0], [1.05, 0.85, 1.18]), color: '#7D5136' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.23, 0), [0, 0.27, -0.09], [0.2, 0.4, 0], [1.1, 0.85, 1.15]), color: '#946241' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.06, 0.14, 6), [-0.16, 0.36, -0.06], [-0.3, 0, 0.5]), color: '#664028' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.06, 0.14, 6), [0.16, 0.36, -0.06], [-0.3, 0, -0.5]), color: '#664028' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.06, 0.15, 6), [0, 0.4, -0.14], [-0.45, 0, 0]), color: '#664028' },
+      // Creamy biscuit tummy & pointed sweet snout!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 12, 10), [0, 0.17, 0.12], [0, 0, 0], [0.95, 0.82, 1.05]), color: '#F3E1C4' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.1, 0.2, 10), [0, 0.19, 0.32], [Math.PI / 2, 0, 0]), color: '#F5E4C8' },
+      // Shiny dark button nose, rosy cheeks, tiny round pink ears & bright eyes!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.036, 8, 8), [0, 0.2, 0.42]), color: '#2B211C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.025, 8, 6), [-0.075, 0.24, 0.26]), color: '#261C16' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.025, 8, 6), [0.075, 0.24, 0.26]), color: '#261C16' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.048, 8, 8), [-0.14, 0.31, 0.12], [0, 0, 0], [0.9, 1.0, 0.45]), color: '#E8B7A2' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.048, 8, 8), [0.14, 0.31, 0.12], [0, 0, 0], [0.9, 1.0, 0.45]), color: '#E8B7A2' },
+      // Little stubby paws
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.05, 8, 6), [-0.13, 0.05, 0.12]), color: '#D9A78C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.05, 8, 6), [0.13, 0.05, 0.12]), color: '#D9A78C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.05, 8, 6), [-0.13, 0.05, -0.14]), color: '#D9A78C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.05, 8, 6), [0.13, 0.05, -0.14]), color: '#D9A78C' },
+    ],
+    grimeParts: () => [
+      // Glistening amber-plum Sticky Glaze truffle-blob curled up around the quills!
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.32, 1), [0, 0.26, 0], [0.2, 0.3, 0], [1.08, 0.88, 1.15]), color: '#743D56' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.16, 8, 8), [0.18, 0.34, 0.08]), color: '#9E5468' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.15, 8, 8), [-0.18, 0.32, -0.1]), color: '#874658' },
+    ],
+  },
+
+  // Creature #4: Caramel Hop-Lump -> Clover the Lop-Eared Bunny!
+  orchard_bunny: {
+    grimeType: 'sticky_glaze',
+    wanderRadius: 1.85,
+    wanderSpeed: 0.72,
+    hopAmp: 0.12,
+    cleanParts: () => [
+      // Plump oat-cream bunny body + big cotton-puff tail!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.23, 14, 12), [0, 0.26, -0.02], [0, 0, 0], [0.95, 0.94, 1.18]), color: '#F5EAD6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.095, 10, 8), [0, 0.26, -0.28]), color: '#FFFFFF' },
+      // Soft rounded head + twitchy pink nose + dark bright eyes
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.165, 12, 10), [0, 0.45, 0.17]), color: '#FAF2E4' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.032, 8, 6), [0, 0.44, 0.33]), color: '#E88FA0' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.024, 8, 6), [-0.08, 0.49, 0.29]), color: '#261C16' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.024, 8, 6), [0.08, 0.49, 0.29]), color: '#261C16' },
+      // Long floppy caramel-tipped lop ears!
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.052, 0.22, 6, 10), [-0.18, 0.38, 0.12], [0.1, 0, 0.38]), color: '#D49E6A' },
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.052, 0.22, 6, 10), [0.18, 0.38, 0.12], [0.1, 0, -0.38]), color: '#D49E6A' },
+      // Plump bunny hind feet & little front paws
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.068, 8, 8), [-0.13, 0.06, -0.06], [0, 0, 0], [0.85, 0.65, 1.4]), color: '#EFE0C6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.068, 8, 8), [0.13, 0.06, -0.06], [0, 0, 0], [0.85, 0.65, 1.4]), color: '#EFE0C6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.05, 8, 8), [-0.09, 0.06, 0.16]), color: '#EFE0C6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.05, 8, 8), [0.09, 0.06, 0.16]), color: '#EFE0C6' },
+    ],
+    grimeParts: () => [
+      // Caramel-glaze hop-lump coating with bouncy blob bumps!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.32, 12, 10), [0, 0.32, 0.02], [0, 0, 0], [1.02, 1.05, 1.15]), color: '#7A4256' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.19, 10, 8), [-0.14, 0.44, 0.14]), color: '#A35E4E' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 10, 8), [0.14, 0.44, 0.14]), color: '#9C5465' },
+    ],
+  },
+};
+
+function lerpAngle(a: number, b: number, t: number): number {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+/**
+ * Creates a handmade painted-clay washable island creature (Dot the Speckled Hen,
+ * Bramble the Hedgehog, Clover the Lop-Eared Bunny) using the unified OpaquePBR
+ * shader program (0 new WebGL programs, 2 draw calls total!).
+ */
+export function createWashableCreature(
+  creatureId: CreatureId,
+  textures: KitchenTextureLibrary,
+): WashableCreatureRig {
+  const spec = CREATURE_SPECS[creatureId] ?? CREATURE_SPECS.speckled_hen!;
+  const root = new THREE.Group();
+  root.name = `Creature_${creatureId}`;
+
+  const ownedGeos: THREE.BufferGeometry[] = [];
+  const ownedMats: THREE.Material[] = [];
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    ownedGeos.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    ownedMats.push(m);
+    return m;
+  };
+
+  const toyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.72,
+    }),
+  );
+  const grimeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: spec.grimeType === 'sticky_glaze' ? 0.16 : 0.28,
+      metalness: spec.grimeType === 'sticky_glaze' ? 0.12 : 0.05,
+    }),
+  );
+
+  const bodyPivot = new THREE.Group();
+  root.add(bodyPivot);
+
+  const cleanMesh = new THREE.Mesh(
+    trackGeo(mergeColoredGeometries(spec.cleanParts())),
+    toyMat,
+  );
+  cleanMesh.castShadow = true;
+  cleanMesh.userData.creatureId = creatureId;
+  bodyPivot.add(cleanMesh);
+
+  const grimeCoat = new THREE.Mesh(
+    trackGeo(mergeColoredGeometries(spec.grimeParts())),
+    grimeMat,
+  );
+  grimeCoat.castShadow = true;
+  grimeCoat.userData.creatureId = creatureId;
+  bodyPivot.add(grimeCoat);
+
+  let rescued = false;
+  let washProgress = 0;
+  let petTimer = 0;
+  let rescueSpinTimer = 0;
+  let elapsed = Math.random() * 6.28;
+  const _goal = new THREE.Vector3();
+  const _worldPos = new THREE.Vector3();
+
+  return {
+    creatureId,
+    root,
+    washTargetMesh: grimeCoat,
+    setState(isRescued: boolean, progress: number): void {
+      const justRescued = !rescued && isRescued;
+      rescued = isRescued;
+      washProgress = Math.max(0, Math.min(1, progress));
+      if (justRescued) {
+        rescueSpinTimer = 1.05;
+      }
+      grimeCoat.visible = !rescued;
+      if (!rescued) {
+        const shrink = 1.0 - washProgress * 0.44;
+        grimeCoat.scale.set(shrink, shrink, shrink);
+      }
+    },
+    triggerPet(): void {
+      petTimer = 0.88;
+    },
+    getWorldPosition(out: THREE.Vector3): THREE.Vector3 {
+      return root.getWorldPosition(out);
+    },
+    update(dtSec, anchorPos, marenPos, reducedMotion, onHappyBurst): void {
+      const dt = Math.min(dtSec, 0.05);
+      elapsed += dt;
+      const m = reducedMotion ? 0.3 : 1.0;
+
+      // Gentle wandering around home anchor (slows/faces Maren warmly when rescued & near!)
+      const angle = elapsed * spec.wanderSpeed;
+      _goal.set(
+        anchorPos.x + Math.cos(angle) * spec.wanderRadius * (rescued ? 1.0 : 0.48),
+        0,
+        anchorPos.z + Math.sin(angle * 0.82) * (spec.wanderRadius * 0.72) * (rescued ? 1.0 : 0.48),
+      );
+      if (rescued && root.position.distanceTo(marenPos) < 2.6) {
+        const lookAngle = Math.atan2(marenPos.x - root.position.x, marenPos.z - root.position.z);
+        root.rotation.y = lerpAngle(root.rotation.y, lookAngle, Math.min(1, dt * 5.2));
+      } else {
+        const dx = _goal.x - root.position.x;
+        const dz = _goal.z - root.position.z;
+        root.position.x += dx * Math.min(1, dt * 1.45);
+        root.position.z += dz * Math.min(1, dt * 1.45);
+        if (dx * dx + dz * dz > 0.0004) {
+          root.rotation.y = lerpAngle(root.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 4.5));
+        }
+      }
+
+      let bounceY = Math.abs(Math.sin(elapsed * (rescued ? 4.4 : 3.2))) * spec.hopAmp * m;
+      if (rescueSpinTimer > 0) {
+        rescueSpinTimer = Math.max(0, rescueSpinTimer - dt);
+        const p = 1 - rescueSpinTimer / 1.05;
+        bodyPivot.rotation.y = p * Math.PI * 4 * m;
+        bounceY += Math.sin(p * Math.PI) * 0.42 * m;
+        if (rescueSpinTimer === 0 && onHappyBurst) {
+          onHappyBurst(root.getWorldPosition(_worldPos).setY(0.55));
+        }
+      } else if (petTimer > 0) {
+        petTimer = Math.max(0, petTimer - dt);
+        const p = 1 - petTimer / 0.88;
+        bounceY += Math.sin(p * Math.PI * 2) * 0.16 * m;
+        bodyPivot.rotation.z = Math.sin(p * Math.PI * 4) * 0.16 * m;
+      } else {
+        bodyPivot.rotation.y = 0;
+        bodyPivot.rotation.z = Math.sin(elapsed * 3.1) * 0.04 * m;
+      }
+      bodyPivot.position.y = Math.max(0, bounceY);
+    },
+    dispose(): void {
+      for (const g of ownedGeos) g.dispose();
+      for (const m of ownedMats) m.dispose();
+    },
+  };
+}

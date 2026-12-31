@@ -1,0 +1,228 @@
+import * as THREE from 'three';
+import type {
+  CreatureId,
+  CropId,
+  FarmBedState,
+  ZoneId,
+} from '../core/types';
+import type { KitchenTextureLibrary } from '../render/textures';
+import type {
+  KitchenObstacleBox,
+  KitchenPoi,
+  KitchenSurfaceEntry,
+} from './kitchenScene';
+import {
+  ensureVertexColors,
+  mergeColoredGeometries,
+  transformGeometry,
+  type ColoredGeoPart,
+} from './washableGeometry';
+
+/**
+ * Unified zone identifier supporting Stage 1–2 zones and Stage 3A+ Region zones
+ * seamlessly before and after `src/core/types.ts` schema bumps.
+ */
+export type WorldZoneId =
+  | ZoneId
+  | 'sunmallow_orchard'
+  | 'shrine_foam_bridge'
+  | 'shrine_three_kettles';
+
+export interface CameraNoGoBox {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+  /** Clamp camera Z out to this plane when entering the no-go footprint. */
+  readonly pushOutZ: number;
+}
+
+export interface ZoneCameraProfile {
+  readonly bgHex: string;
+  readonly fogHex: string;
+  readonly fogDensity: number;
+  readonly baseDist: number;
+  readonly defaultPitch: number;
+  readonly defaultYaw: number;
+  readonly clampMinX: number;
+  readonly clampMaxX: number;
+  readonly clampMinZ: number;
+  readonly clampMaxZ: number;
+  readonly clampMaxY: number;
+  readonly noGoBoxes?: readonly CameraNoGoBox[];
+}
+
+export interface ZoneSpawnPoint {
+  readonly position: THREE.Vector3;
+  readonly yaw: number;
+  readonly cameraYaw?: number;
+}
+
+export interface SharedFarmBedVisual {
+  readonly bedId: string;
+  readonly surfaceId: string;
+  readonly center: THREE.Vector3;
+  readonly cropRoot: THREE.Group;
+  readonly cropMeshes: Readonly<Partial<Record<CropId, THREE.Mesh>>>;
+  readonly boostGlowMesh: THREE.Mesh;
+  cropId: CropId | null;
+  growth: number;
+  wateredBoostSec: number;
+}
+
+/**
+ * Builds shared sculpted 3D crop meshes (Fizzberry, Honey-Turnip, Cloud-Mint)
+ * using the unified OpaquePBR material (zero extra shader programs!).
+ */
+export function buildCropVisualMeshes(
+  decorMat: THREE.Material,
+  waterMat: THREE.Material,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+): {
+  readonly cropMeshes: Readonly<Partial<Record<CropId, THREE.Mesh>>>;
+  readonly boostGlowMesh: THREE.Mesh;
+} {
+  const spots: ReadonlyArray<readonly [number, number]> = [
+    [-0.44, -0.26],
+    [0, -0.26],
+    [0.44, -0.26],
+    [-0.44, 0.26],
+    [0, 0.26],
+    [0.44, 0.26],
+  ];
+
+  // 1. Fizzberry — plump sky-blue bubble berry clusters with leafy crowns
+  const fizzParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    fizzParts.push(
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.14, 0), [cx, 0.11, cz], [0, 0, 0], [1.25, 0.65, 1.25]), color: '#6DA860' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.085, 10, 8), [cx, 0.24, cz]), color: '#6BC9EA' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.068, 8, 8), [cx + 0.065, 0.19, cz + 0.04]), color: '#8DE0F7' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.065, 8, 8), [cx - 0.06, 0.2, cz - 0.03]), color: '#5ABBE0' },
+    );
+  }
+  const fizzberry = new THREE.Mesh(trackGeo(mergeColoredGeometries(fizzParts)), decorMat);
+  fizzberry.visible = false;
+
+  // 2. Honey-Turnip — plump butter-gold root with cheerful twin leafy topknot
+  const turnipParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    turnipParts.push(
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.115, 12, 10), [cx, 0.09, cz], [0, 0, 0], [1.0, 0.85, 1.0]), color: '#F0BC46' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.08, 0.24, 6), [cx - 0.03, 0.26, cz], [0, 0, 0.22]), color: '#78B659' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.08, 0.24, 6), [cx + 0.03, 0.26, cz], [0, 0, -0.22]), color: '#87C466' },
+    );
+  }
+  const honeyTurnip = new THREE.Mesh(trackGeo(mergeColoredGeometries(turnipParts)), decorMat);
+  honeyTurnip.visible = false;
+
+  // 3. Cloud-Mint — fluffy pale-mint scalloped cloud rosettes dotted with frosty dew pearls!
+  const mintParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    mintParts.push(
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.105, 10, 8), [cx, 0.13, cz], [0, 0, 0], [1.3, 0.68, 1.25]), color: '#8CE2BF' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.085, 9, 8), [cx - 0.07, 0.19, cz + 0.04], [0, 0, 0], [1.15, 0.72, 1.1]), color: '#A9F0D3' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.085, 9, 8), [cx + 0.07, 0.19, cz - 0.04], [0, 0, 0], [1.15, 0.72, 1.1]), color: '#7AD6B0' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.072, 8, 8), [cx, 0.25, cz], [0, 0, 0], [1.15, 0.78, 1.15]), color: '#C8FAEA' },
+      // Tiny gleaming frosty dew bead perched atop each mint cloud!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.032, 8, 6), [cx + 0.03, 0.305, cz + 0.02]), color: '#FFFFFF' },
+    );
+  }
+  const cloudMint = new THREE.Mesh(trackGeo(mergeColoredGeometries(mintParts)), decorMat);
+  cloudMint.visible = false;
+
+  const boostGlowMesh = new THREE.Mesh(
+    trackGeo(ensureVertexColors(new THREE.RingGeometry(0.58, 0.72, 20), '#7CE8F5')),
+    waterMat,
+  );
+  boostGlowMesh.rotation.x = -Math.PI / 2;
+  boostGlowMesh.position.y = 0.025;
+  boostGlowMesh.visible = false;
+
+  return {
+    cropMeshes: {
+      fizzberry,
+      honey_turnip: honeyTurnip,
+      cloud_mint: cloudMint,
+    },
+    boostGlowMesh,
+  };
+}
+
+/**
+ * Updates 3D crop visibility, smooth sprout->ripe scaling & cheerful wiggle animation
+ * across any zone's raised farm beds.
+ */
+export function syncFarmBedVisuals(
+  bedMap: ReadonlyMap<string, SharedFarmBedVisual>,
+  beds: readonly FarmBedState[],
+): void {
+  for (const bed of beds) {
+    const vis = bedMap.get(bed.bedId);
+    if (!vis) continue;
+    vis.cropId = bed.cropId;
+    vis.growth = bed.growth;
+    vis.wateredBoostSec = bed.wateredBoostSec;
+
+    const hasCrop = bed.unlocked && bed.cropId !== null;
+    for (const [cid, mesh] of Object.entries(vis.cropMeshes) as Array<[CropId, THREE.Mesh | undefined]>) {
+      if (!mesh) continue;
+      mesh.visible = hasCrop && bed.cropId === cid;
+    }
+    // Fallback to cloud_mint or fizzberry silhouette if a future stage crop is planted before its bespoke mesh lands
+    if (hasCrop && bed.cropId && !vis.cropMeshes[bed.cropId] && vis.cropMeshes.cloud_mint) {
+      vis.cropMeshes.cloud_mint.visible = true;
+    }
+
+    vis.boostGlowMesh.visible = hasCrop && bed.wateredBoostSec > 0.1;
+    const s = hasCrop ? 0.25 + Math.max(0, Math.min(1, bed.growth)) * 0.85 : 0.01;
+    vis.cropRoot.scale.set(s, s, s);
+  }
+}
+
+export function animateFarmBedVisuals(
+  bedMap: ReadonlyMap<string, SharedFarmBedVisual>,
+  elapsed: number,
+  motionScale: number,
+): void {
+  for (const bed of bedMap.values()) {
+    if (!bed.cropId) continue;
+    const ripe = bed.growth >= 0.999;
+    const boost = bed.wateredBoostSec > 0.1;
+    const wiggle = ripe
+      ? Math.sin(elapsed * 5.2 + bed.center.x) * 0.065 * motionScale
+      : boost
+        ? Math.sin(elapsed * 8.5 + bed.center.z) * 0.045 * motionScale
+        : 0;
+    bed.cropRoot.rotation.z = wiggle;
+    if (ripe) {
+      const pulse = 1.08 + Math.sin(elapsed * 4.4 + bed.center.z) * 0.05 * motionScale;
+      bed.cropRoot.scale.set(pulse, pulse, pulse);
+    }
+  }
+}
+
+/**
+ * Shared interface for all reusable Zone/Region scene builders so Stage 3A–3D zones
+ * plug into the world controller cleanly with uniform camera clamping, POIs & disposal.
+ */
+export interface PlayableZoneScene {
+  readonly zoneId: WorldZoneId;
+  readonly root: THREE.Group;
+  readonly surfaces: ReadonlyMap<string, KitchenSurfaceEntry>;
+  readonly washableMeshes: THREE.Object3D[];
+  readonly obstacles: readonly KitchenObstacleBox[];
+  readonly roomBounds: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number };
+  readonly pois: readonly KitchenPoi[];
+  readonly cameraProfile: ZoneCameraProfile;
+  readonly defaultSpawn: ZoneSpawnPoint;
+  readonly entrySpawns?: Readonly<Partial<Record<WorldZoneId, ZoneSpawnPoint>>>;
+  getCreatureWashMeshes?(): THREE.Object3D[];
+  getCreatureWorldPosition?(creatureId: CreatureId): THREE.Vector3 | null;
+  triggerSurfaceBounce(surfaceId: string): void;
+  findDirtyWorldPoint(surfaceId: string, out: THREE.Vector3, uvOverride?: { u: number; v: number }): boolean;
+  reuploadAllMasksToGpu(): void;
+  dispose(): void;
+}
+
+export type ZoneTextureRef = KitchenTextureLibrary;

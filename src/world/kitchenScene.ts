@@ -59,6 +59,11 @@ export type KitchenPoiKind =
   | 'yard_bed'
   | 'yard_orchard_gate'
   | 'creature_barnaby'
+  | 'creature_pet'
+  | 'orchard_to_yard'
+  | 'orchard_bridge_shortcut'
+  | 'enter_shrine'
+  | 'sticky_note'
   | 'shrine_charm'
   | 'shrine_exit';
 
@@ -84,6 +89,7 @@ export interface KitchenSceneBuild {
   readonly marenSpawn: THREE.Vector3;
   readonly marenSpawnYaw: number;
   readonly roastChimneyTop: THREE.Vector3;
+  syncCurioTeacups?(foundIds: readonly string[]): void;
   triggerSurfaceBounce(surfaceId: string): void;
   findDirtyWorldPoint(surfaceId: string, out: THREE.Vector3, uvOverride?: { u: number; v: number }): boolean;
   reuploadAllMasksToGpu(): void;
@@ -1271,6 +1277,84 @@ export function buildFarmhouseKitchenScene(
   }
 
   // -------------------------------------------------------------------------
+  // 11. Kitchen Trophy Tea-Shelf (East Wall between Dutch Door & Workbench!)
+  //     Displays every Porcelain Curio Teacup washed clean across the island
+  //     as a single batched mesh (0 draw calls when empty, 1 draw call for all 12!).
+  // -------------------------------------------------------------------------
+  const curioShelfGroup = new THREE.Group();
+  root.add(curioShelfGroup);
+  let curioShelfMesh: THREE.Mesh | null = null;
+  let lastCurioKey = '';
+  {
+    // Two charming sage-and-oak display ledges batched into static kitchen decor!
+    pushTranslated(oakStaticGeos, new THREE.BoxGeometry(0.22, 0.055, 1.18), 4.22, 1.44, 0.42);
+    pushTranslated(oakStaticGeos, new THREE.BoxGeometry(0.22, 0.055, 1.18), 4.22, 1.82, 0.42);
+    paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.05, 0.68, 1.24), [4.31, 1.68, 0.42]), color: '#8CB59A' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.18, 0.12, 0.05), [4.23, 1.37, -0.06]), color: '#A77442' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.18, 0.12, 0.05), [4.23, 1.37, 0.9]), color: '#A77442' },
+    );
+  }
+
+  const curioSlotSpecs: ReadonlyArray<{
+    readonly id: string;
+    readonly y: number;
+    readonly z: number;
+    readonly cupHex: string;
+    readonly trimHex: string;
+    readonly saucerHex: string;
+  }> = [
+    { id: 'curio:orchard_blossom', y: 1.47, z: 0.04, cupHex: '#F9C9D4', trimHex: '#F4CE65', saucerHex: '#FFF6E8' },
+    { id: 'curio:orchard_honeycomb', y: 1.47, z: 0.42, cupHex: '#FCE39C', trimHex: '#E09A3E', saucerHex: '#FFF9EC' },
+    { id: 'curio:orchard_lavender', y: 1.47, z: 0.8, cupHex: '#D5C3F0', trimHex: '#8FC8AE', saucerHex: '#F8F4FF' },
+  ];
+
+  const rebuildCurioShelfMesh = (foundIds: readonly string[]): void => {
+    const key = [...foundIds].sort().join(',');
+    if (key === lastCurioKey) return;
+    lastCurioKey = key;
+
+    if (curioShelfMesh) {
+      curioShelfGroup.remove(curioShelfMesh);
+      curioShelfMesh.geometry.dispose();
+      curioShelfMesh = null;
+    }
+    if (foundIds.length === 0) return;
+
+    const foundSet = new Set(foundIds);
+    const parts: ColoredGeoPart[] = [];
+    const pushCup = (y: number, z: number, cupHex: string, trimHex: string, saucerHex: string): void => {
+      parts.push(
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.115, 0.085, 0.02, 12), [4.19, y + 0.01, z]), color: saucerHex },
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.082, 0.052, 0.095, 12), [4.19, y + 0.065, z]), color: cupHex },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.08, 0.008, 6, 12), [4.19, y + 0.112, z], [Math.PI / 2, 0, 0]), color: trimHex },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.036, 0.009, 6, 8), [4.19, y + 0.068, z + 0.086], [0, Math.PI / 2, 0]), color: trimHex },
+      );
+    };
+
+    const knownIds = new Set<string>();
+    for (const def of curioSlotSpecs) {
+      knownIds.add(def.id);
+      if (foundSet.has(def.id)) {
+        pushCup(def.y, def.z, def.cupHex, def.trimHex, def.saucerHex);
+      }
+    }
+    // Upper-shelf slots ready for future Regions 2–4 curio teacups!
+    let extraIdx = 0;
+    for (const id of foundSet) {
+      if (knownIds.has(id) || extraIdx >= 3) continue;
+      const hex = extraIdx === 0 ? '#9ED8E8' : extraIdx === 1 ? '#AEE2BE' : '#F7D29C';
+      pushCup(1.85, 0.04 + extraIdx * 0.38, hex, '#F2C75C', '#FFF6E8');
+      extraIdx += 1;
+    }
+
+    if (parts.length > 0) {
+      curioShelfMesh = new THREE.Mesh(mergeColoredGeometries(parts), paintedDecorMat);
+      curioShelfGroup.add(curioShelfMesh);
+    }
+  };
+
+  // -------------------------------------------------------------------------
   // 12. `kitchen:workbench_nook` — Bram's Tinkering Bench (South-East Nook)
   // -------------------------------------------------------------------------
   {
@@ -1487,6 +1571,9 @@ export function buildFarmhouseKitchenScene(
     marenSpawn,
     marenSpawnYaw,
     roastChimneyTop,
+    syncCurioTeacups(foundIds: readonly string[]): void {
+      rebuildCurioShelfMesh(foundIds);
+    },
     triggerSurfaceBounce(surfaceId: string): void {
       const entry = surfaces.get(surfaceId);
       if (entry && surfaceId !== 'kitchen:floor_tiles') {
@@ -1549,6 +1636,10 @@ export function buildFarmhouseKitchenScene(
         entry.handle.dispose();
       }
       surfaces.clear();
+      if (curioShelfMesh) {
+        curioShelfMesh.geometry.dispose();
+        curioShelfMesh = null;
+      }
       teaTray.dispose();
       for (const g of ownedGeos) g.dispose();
       for (const m of ownedMats) m.dispose();

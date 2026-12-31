@@ -7,13 +7,13 @@ import type {
   FarmBedState,
   FrameInputState,
   GadgetId,
+  GadgetTier,
   HalfWashedMaskSnapshot,
   PlayerSettings,
   SaveData,
   ShrineState,
   SurfaceMaterialSound,
   Vec3Tuple,
-  ZoneId,
 } from '../core/types';
 import {
   createKitchenParticleSystem,
@@ -41,9 +41,22 @@ import {
   type KitchenSurfaceConfigOverride,
   type KitchenSurfaceEntry,
 } from './kitchenScene';
+import {
+  buildShrineFoamBridgeScene,
+  SHRINE_FOAM_BRIDGE_CAMERA_PROFILE,
+} from './shrineFoamBridgeScene';
+import {
+  buildShrineThreeKettlesScene,
+  SHRINE_THREE_KETTLES_CAMERA_PROFILE,
+} from './shrineThreeKettlesScene';
 import { buildShrineTurningWheelScene } from './shrineTurningWheelScene';
+import {
+  buildSunmallowOrchardScene,
+  ORCHARD_CAMERA_PROFILE,
+} from './sunmallowOrchardScene';
+import type { WorldZoneId, ZoneCameraProfile } from './zoneTypes';
 
-export type WorldZoneId = ZoneId;
+export type { WorldZoneId } from './zoneTypes';
 
 export interface WashAimHit {
   readonly surfaceId: string;
@@ -158,9 +171,11 @@ export interface Stage1WorldController {
   /** Hydrates all world visuals from a live GameState. */
   syncFromGameState(gameState: GameState): void;
 
-  // --- Stage 2 Farming, Gadgets, Barnaby, Spruce-Ups & Shrine Visual Sync ---
+  // --- Stage 2 & 3A Farming, Gadgets, Creatures, Curio Shelf, Spruce-Ups & Shrines ---
   setEquippedGadget?(gadgetId: GadgetId): void;
+  setGadgetTier?(gadgetId: GadgetId, tier: GadgetTier): void;
   setGoldenCharmCount?(count: number): void;
+  syncCurioTeacups?(foundIds: readonly string[]): void;
   syncFarmBeds?(beds: readonly FarmBedState[]): void;
   emitCropSplash?(bedId: string): void;
   syncCreature?(creatureId: CreatureId, state: CreatureState): void;
@@ -193,6 +208,7 @@ export interface Stage1WorldController {
 }
 
 export type Stage2WorldController = Stage1WorldController;
+export type Stage3AWorldController = Stage1WorldController;
 
 const MAREN_MOVE_SPEED = 2.65;
 const MAREN_COLLISION_RADIUS = 0.36;
@@ -200,26 +216,19 @@ const MAX_WASH_RANGE = 5.6;
 const CAMERA_MIN_PITCH = 0.14;
 const CAMERA_MAX_PITCH = 0.92;
 
-interface ZoneCameraProfile {
-  readonly bgHex: string;
-  readonly fogHex: string;
-  readonly fogDensity: number;
-  readonly baseDist: number;
-  readonly defaultPitch: number;
-  readonly clampMinX: number;
-  readonly clampMaxX: number;
-  readonly clampMinZ: number;
-  readonly clampMaxZ: number;
-  readonly clampMaxY: number;
-}
-
-const ZONE_PROFILES: Readonly<Record<'kitchen' | 'farmstead_yard' | 'shrine_turning_wheel', ZoneCameraProfile>> = {
+const ZONE_PROFILES: Readonly<
+  Record<
+    'kitchen' | 'farmstead_yard' | 'shrine_turning_wheel' | 'sunmallow_orchard' | 'shrine_foam_bridge' | 'shrine_three_kettles',
+    ZoneCameraProfile
+  >
+> = {
   kitchen: {
     bgHex: '#FFF4DC',
     fogHex: '#FCEFD6',
     fogDensity: 0.018,
     baseDist: 4.35,
     defaultPitch: 0.34,
+    defaultYaw: 0.0,
     clampMinX: -4.05,
     clampMaxX: 4.05,
     clampMinZ: -3.18,
@@ -232,11 +241,15 @@ const ZONE_PROFILES: Readonly<Record<'kitchen' | 'farmstead_yard' | 'shrine_turn
     fogDensity: 0.008,
     baseDist: 5.5,
     defaultPitch: 0.44,
+    defaultYaw: 0.18,
     clampMinX: -9.5,
     clampMaxX: 9.5,
     clampMinZ: -2.1, // Strictly south of cottage facade so camera NEVER clips inside cottage wall or roof!
     clampMaxZ: 10.5,
     clampMaxY: 6.2,
+    noGoBoxes: [
+      { minX: -4.5, maxX: 4.5, minZ: -8.0, maxZ: -2.1, pushOutZ: -2.1 },
+    ],
   },
   shrine_turning_wheel: {
     bgHex: '#E6F4E2',
@@ -244,23 +257,31 @@ const ZONE_PROFILES: Readonly<Record<'kitchen' | 'farmstead_yard' | 'shrine_turn
     fogDensity: 0.01,
     baseDist: 5.1,
     defaultPitch: 0.36,
+    defaultYaw: 0.0,
     clampMinX: -5.2,
     clampMaxX: 5.2,
     clampMinZ: -2.6,
     clampMaxZ: 8.6,
     clampMaxY: 4.8,
   },
+  sunmallow_orchard: ORCHARD_CAMERA_PROFILE,
+  shrine_foam_bridge: SHRINE_FOAM_BRIDGE_CAMERA_PROFILE,
+  shrine_three_kettles: SHRINE_THREE_KETTLES_CAMERA_PROFILE,
 };
 
 function getZoneProfile(zone: WorldZoneId): ZoneCameraProfile {
   if (zone === 'kitchen') return ZONE_PROFILES.kitchen;
   if (zone === 'shrine_turning_wheel') return ZONE_PROFILES.shrine_turning_wheel;
+  if (zone === 'sunmallow_orchard' || zone === 'orchard_main') return ZONE_PROFILES.sunmallow_orchard;
+  if (zone === 'shrine_foam_bridge') return ZONE_PROFILES.shrine_foam_bridge;
+  if (zone === 'shrine_three_kettles') return ZONE_PROFILES.shrine_three_kettles;
   return ZONE_PROFILES.farmstead_yard;
 }
 
 /**
  * Mounts the complete Bramblewick multi-zone 3D world (Stage 1 Kitchen +
- * Stage 2 Farmstead Yard & Shrine of the Turning Wheel) into `container`.
+ * Stage 2 Farmstead Yard & Shrine 1 + Stage 3A Sunmallow Orchard & Shrines 2–3)
+ * into `container`.
  */
 export function mountStage1World(
   container: HTMLElement,
@@ -272,9 +293,13 @@ export function mountStage1World(
   let equippedGadget: GadgetId = 'brass_nozzle';
   let activeZone: WorldZoneId = options.initialZone ?? 'kitchen';
 
-  // Barnaby creature local mirrored state for raycast hit reporting
-  let barnabyRescued = false;
-  let barnabyWashProgress = 0;
+  // Local mirrored creature wash states for raycast hit reporting across Yard + Orchard!
+  const creatureMirror = new Map<CreatureId, { rescued: boolean; washProgress: number }>([
+    ['wool_lamb', { rescued: false, washProgress: 0 }],
+    ['speckled_hen', { rescued: false, washProgress: 0 }],
+    ['hedge_piglet', { rescued: false, washProgress: 0 }],
+    ['orchard_bunny', { rescued: false, washProgress: 0 }],
+  ]);
 
   const scene = new THREE.Scene();
   const initialProfile = getZoneProfile(activeZone);
@@ -289,8 +314,18 @@ export function mountStage1World(
   const kitchen = buildFarmhouseKitchenScene(textures, options.surfaceOverrides);
   const yard = buildFarmsteadYardScene(textures, options.surfaceOverrides);
   const shrine = buildShrineTurningWheelScene(textures, options.surfaceOverrides);
+  const orchard = buildSunmallowOrchardScene(textures, options.surfaceOverrides);
+  const shrineFoam = buildShrineFoamBridgeScene(textures, options.surfaceOverrides);
+  const shrineKettles = buildShrineThreeKettlesScene(textures, options.surfaceOverrides);
 
-  scene.add(kitchen.root, yard.root, shrine.root);
+  scene.add(
+    kitchen.root,
+    yard.root,
+    shrine.root,
+    orchard.root,
+    shrineFoam.root,
+    shrineKettles.root,
+  );
 
   const lighting = createKitchenLightingRig();
   scene.add(lighting.group);
@@ -313,21 +348,21 @@ export function mountStage1World(
   pip.root.position.set(kitchen.marenSpawn.x - 1.05, 0, kitchen.marenSpawn.z + 0.55);
   scene.add(pip.root);
 
-  // Unified lookup map across ALL 24 surfaces (Kitchen + Farmstead Yard + Shrine 1)
+  // Unified lookup map across ALL 40 Stage 1–3A surfaces!
   const allSurfaces = new Map<string, KitchenSurfaceEntry>();
   const surfaceZoneOwner = new Map<string, WorldZoneId>();
-  for (const [id, entry] of kitchen.surfaces) {
-    allSurfaces.set(id, entry);
-    surfaceZoneOwner.set(id, 'kitchen');
-  }
-  for (const [id, entry] of yard.surfaces) {
-    allSurfaces.set(id, entry);
-    surfaceZoneOwner.set(id, 'farmstead_yard');
-  }
-  for (const [id, entry] of shrine.surfaces) {
-    allSurfaces.set(id, entry);
-    surfaceZoneOwner.set(id, 'shrine_turning_wheel');
-  }
+  const registerZoneSurfaces = (zoneId: WorldZoneId, map: ReadonlyMap<string, KitchenSurfaceEntry>): void => {
+    for (const [id, entry] of map) {
+      allSurfaces.set(id, entry);
+      surfaceZoneOwner.set(id, zoneId);
+    }
+  };
+  registerZoneSurfaces('kitchen', kitchen.surfaces);
+  registerZoneSurfaces('farmstead_yard', yard.surfaces);
+  registerZoneSurfaces('shrine_turning_wheel', shrine.surfaces);
+  registerZoneSurfaces('sunmallow_orchard', orchard.surfaces);
+  registerZoneSurfaces('shrine_foam_bridge', shrineFoam.surfaces);
+  registerZoneSurfaces('shrine_three_kettles', shrineKettles.surfaces);
 
   const renderer = new BramblewickRenderer(container, {
     frameRatePreference: options.initialSettings?.frameRatePreference ?? 'auto_120',
@@ -335,6 +370,9 @@ export function mountStage1World(
       kitchen.reuploadAllMasksToGpu();
       yard.reuploadAllMasksToGpu();
       shrine.reuploadAllMasksToGpu();
+      orchard.reuploadAllMasksToGpu();
+      shrineFoam.reuploadAllMasksToGpu();
+      shrineKettles.reuploadAllMasksToGpu();
     },
   });
 
@@ -374,9 +412,13 @@ export function mountStage1World(
   const _creatureRayTargets: THREE.Object3D[] = [yard.barnaby.hitMesh];
 
   function applyZoneVisibilityAndAtmosphere(zone: WorldZoneId): void {
+    const isOrchard = zone === 'sunmallow_orchard' || zone === 'orchard_main';
     kitchen.root.visible = zone === 'kitchen';
     yard.root.visible = zone === 'farmstead_yard';
     shrine.root.visible = zone === 'shrine_turning_wheel';
+    orchard.root.visible = isOrchard;
+    shrineFoam.root.visible = zone === 'shrine_foam_bridge';
+    shrineKettles.root.visible = zone === 'shrine_three_kettles';
     particles.setAmbientKitchenEnabled(zone === 'kitchen');
     const profile = getZoneProfile(zone);
     bgColor.set(profile.bgHex);
@@ -392,7 +434,7 @@ export function mountStage1World(
         washableMeshes: yard.washableMeshes,
         obstacles: yard.obstacles,
         roomBounds: yard.roomBounds,
-        pois: yard.pois,
+        pois: yard.getActivePois(),
       };
     }
     if (activeZone === 'shrine_turning_wheel') {
@@ -402,6 +444,33 @@ export function mountStage1World(
         obstacles: shrine.obstacles,
         roomBounds: shrine.roomBounds,
         pois: shrine.pois,
+      };
+    }
+    if (activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main') {
+      return {
+        surfaces: orchard.surfaces,
+        washableMeshes: orchard.washableMeshes,
+        obstacles: orchard.obstacles,
+        roomBounds: orchard.roomBounds,
+        pois: orchard.pois,
+      };
+    }
+    if (activeZone === 'shrine_foam_bridge') {
+      return {
+        surfaces: shrineFoam.surfaces,
+        washableMeshes: shrineFoam.washableMeshes,
+        obstacles: shrineFoam.obstacles,
+        roomBounds: shrineFoam.roomBounds,
+        pois: shrineFoam.pois,
+      };
+    }
+    if (activeZone === 'shrine_three_kettles') {
+      return {
+        surfaces: shrineKettles.surfaces,
+        washableMeshes: shrineKettles.washableMeshes,
+        obstacles: shrineKettles.obstacles,
+        roomBounds: shrineKettles.roomBounds,
+        pois: shrineKettles.pois,
       };
     }
     return {
@@ -438,9 +507,13 @@ export function mountStage1World(
     pos.x = Math.max(p.clampMinX, Math.min(p.clampMaxX, pos.x));
     pos.z = Math.max(p.clampMinZ, Math.min(p.clampMaxZ, pos.z));
     pos.y = Math.max(0.85, Math.min(p.clampMaxY, pos.y));
-    // Extra safety: never allow Farmstead Yard camera inside the cottage footprint (x in [-4.5, 4.5], z < -2.1)
-    if (activeZone === 'farmstead_yard' && Math.abs(pos.x) < 4.5 && pos.z < -2.1) {
-      pos.z = -2.1;
+    if (p.noGoBoxes) {
+      for (let i = 0; i < p.noGoBoxes.length; i += 1) {
+        const b = p.noGoBoxes[i];
+        if (pos.x >= b.minX && pos.x <= b.maxX && pos.z >= b.minZ && pos.z <= b.maxZ) {
+          pos.z = b.pushOutZ;
+        }
+      }
     }
   }
 
@@ -530,52 +603,77 @@ export function mountStage1World(
   }
 
   function raycastCreatureAtNdc(ndcX: number, ndcY: number): CreatureAimHit | null {
-    if (activeZone !== 'farmstead_yard') return null;
+    const isOrchard = activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main';
+    if (activeZone !== 'farmstead_yard' && !isOrchard) return null;
+    const targets = activeZone === 'farmstead_yard' ? _creatureRayTargets : orchard.getCreatureWashMeshes();
+    if (targets.length === 0) return null;
+
     _rayHits.length = 0;
     _ndc.set(Math.max(-1, Math.min(1, ndcX)), Math.max(-1, Math.min(1, ndcY)));
     raycaster.setFromCamera(_ndc, camera);
-    raycaster.intersectObjects(_creatureRayTargets, false, _rayHits);
+    raycaster.intersectObjects(targets, false, _rayHits);
     if (_rayHits.length === 0) return null;
     const hit = _rayHits[0];
     const dist = hit.point.distanceTo(maren.root.position);
     if (dist > MAX_WASH_RANGE) return null;
+    const cid = (hit.object.userData.creatureId as CreatureId | undefined) ?? 'wool_lamb';
+    const st = creatureMirror.get(cid);
     return {
-      creatureId: 'wool_lamb',
-      rescued: barnabyRescued,
-      washProgress: barnabyWashProgress,
+      creatureId: cid,
+      rescued: Boolean(st?.rescued),
+      washProgress: st?.washProgress ?? 0,
       worldPoint: { x: hit.point.x, y: hit.point.y, z: hit.point.z },
       distance: dist,
     };
   }
 
   function pickCreatureTarget(input: FrameInputState): CreatureAimHit | null {
-    if (activeZone !== 'farmstead_yard' || barnabyRescued) return null;
+    const isOrchard = activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main';
+    if (activeZone !== 'farmstead_yard' && !isOrchard) return null;
+
     if (input.directAimActive) {
-      return raycastCreatureAtNdc(input.aimNdcX, input.aimNdcY);
+      const hit = raycastCreatureAtNdc(input.aimNdcX, input.aimNdcY);
+      return hit && !hit.rescued ? hit : null;
     }
-    // Check direct reticle or gentle forward assist toward Gravy Puffball
+
     const centerHit = raycastCreatureAtNdc(0, 0.04) ?? raycastCreatureAtNdc(0, -0.06);
-    if (centerHit) return centerHit;
+    if (centerHit && !centerHit.rescued) return centerHit;
 
     if (autoAimSpray) {
-      yard.barnaby.getWorldPosition(_tmpVec);
-      const dist = _tmpVec.distanceTo(maren.root.position);
-      if (dist <= MAX_WASH_RANGE * 0.72) {
-        _forward.set(Math.sin(playerYaw), 0, Math.cos(playerYaw));
-        const dx = _tmpVec.x - maren.root.position.x;
-        const dz = _tmpVec.z - maren.root.position.z;
+      const candidateIds: readonly CreatureId[] =
+        activeZone === 'farmstead_yard'
+          ? ['wool_lamb']
+          : ['speckled_hen', 'hedge_piglet', 'orchard_bunny'];
+      _forward.set(Math.sin(playerYaw), 0, Math.cos(playerYaw));
+      let bestHit: CreatureAimHit | null = null;
+      let bestDist = Infinity;
+
+      for (const cid of candidateIds) {
+        const st = creatureMirror.get(cid);
+        if (st?.rescued) continue;
+        const pos =
+          cid === 'wool_lamb'
+            ? yard.barnaby.getWorldPosition(_tmpVec)
+            : orchard.getCreatureWorldPosition(cid, _tmpVec);
+        if (!pos) continue;
+        const dist = pos.distanceTo(maren.root.position);
+        if (dist > MAX_WASH_RANGE * 0.72 || dist >= bestDist) continue;
+        const dx = pos.x - maren.root.position.x;
+        const dz = pos.z - maren.root.position.z;
         const flatLen = Math.max(0.001, Math.hypot(dx, dz));
         const dot = (dx * _forward.x + dz * _forward.z) / flatLen;
         if (dot > 0.65) {
-          return {
-            creatureId: 'wool_lamb',
+          bestDist = dist;
+          bestHit = {
+            creatureId: cid,
             rescued: false,
-            washProgress: barnabyWashProgress,
-            worldPoint: { x: _tmpVec.x, y: _tmpVec.y + 0.42, z: _tmpVec.z },
+            washProgress: st?.washProgress ?? 0,
+            worldPoint: { x: pos.x, y: pos.y + 0.42, z: pos.z },
             distance: dist,
           };
         }
       }
+      if (bestHit) return bestHit;
     }
     return null;
   }
@@ -662,6 +760,9 @@ export function mountStage1World(
     if (owner === 'kitchen') return kitchen.findDirtyWorldPoint(surfaceId, out, uvOverride);
     if (owner === 'farmstead_yard') return yard.findDirtyWorldPoint(surfaceId, out, uvOverride);
     if (owner === 'shrine_turning_wheel') return shrine.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'sunmallow_orchard') return orchard.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_foam_bridge') return shrineFoam.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_three_kettles') return shrineKettles.findDirtyWorldPoint(surfaceId, out, uvOverride);
     return false;
   }
 
@@ -693,12 +794,13 @@ export function mountStage1World(
 
     // Dynamic Barnaby POI inside Farmstead Yard (tracks his live position!)
     if (activeZone === 'farmstead_yard') {
+      const lambRescued = Boolean(creatureMirror.get('wool_lamb')?.rescued);
       yard.barnaby.getWorldPosition(_tmpVec);
       const dist = Math.hypot(marenPos.x - _tmpVec.x, marenPos.z - _tmpVec.z);
       if (dist <= 1.85 && (closest === null || dist < closest.distance)) {
         closest = {
           kind: 'creature_barnaby',
-          label: barnabyRescued ? 'Pet Barnaby the Woolly Lamb' : 'Wash Gravy Puffball!',
+          label: lambRescued ? 'Pet Barnaby the Woolly Lamb' : 'Wash Gravy Puffball!',
           distance: dist,
           targetId: 'wool_lamb',
         };
@@ -719,10 +821,13 @@ export function mountStage1World(
       updateCameraImmediate();
       lighting.focusShadowsOn(maren.root.position.x, maren.root.position.z);
       onProgress?.(0.65, 'Polishing the copper nozzle...');
-      // Temporarily show all 3 zones during compile so zero mid-game shader hitches ever occur on zone switch!
+      // Temporarily show ALL 6 Stage 1–3A zones during shader compile so zero mid-game hitch occurs on any zone switch!
       kitchen.root.visible = true;
       yard.root.visible = true;
       shrine.root.visible = true;
+      orchard.root.visible = true;
+      shrineFoam.root.visible = true;
+      shrineKettles.root.visible = true;
       renderer.preWarmShaders(scene, camera);
       applyZoneVisibilityAndAtmosphere(activeZone);
       renderer.renderFrame(scene, camera, 1 / 60, 0);
@@ -733,13 +838,14 @@ export function mountStage1World(
       const prevZone = activeZone;
       activeZone = zoneId;
       applyZoneVisibilityAndAtmosphere(zoneId);
-      cameraPitch = getZoneProfile(zoneId).defaultPitch;
+      const profile = getZoneProfile(zoneId);
+      cameraPitch = profile.defaultPitch;
 
       if (spawnOverride) {
         maren.root.position.set(spawnOverride.position.x, spawnOverride.position.y, spawnOverride.position.z);
         playerYaw = spawnOverride.yawRad;
       } else if (zoneId === 'farmstead_yard') {
-        if (prevZone === 'shrine_turning_wheel') {
+        if (prevZone === 'shrine_turning_wheel' || prevZone === 'sunmallow_orchard' || prevZone === 'orchard_main') {
           maren.root.position.copy(yard.spawnFromShrine);
           playerYaw = yard.spawnFromShrineYaw;
         } else {
@@ -749,6 +855,23 @@ export function mountStage1World(
       } else if (zoneId === 'shrine_turning_wheel') {
         maren.root.position.copy(shrine.spawnPoint);
         playerYaw = shrine.spawnYaw;
+      } else if (zoneId === 'sunmallow_orchard' || zoneId === 'orchard_main') {
+        if (prevZone === 'shrine_foam_bridge') {
+          maren.root.position.copy(orchard.spawnFromShrine2);
+          playerYaw = orchard.spawnFromShrine2Yaw;
+        } else if (prevZone === 'shrine_three_kettles') {
+          maren.root.position.copy(orchard.spawnFromShrine3);
+          playerYaw = orchard.spawnFromShrine3Yaw;
+        } else {
+          maren.root.position.copy(orchard.spawnFromYard);
+          playerYaw = orchard.spawnFromYardYaw;
+        }
+      } else if (zoneId === 'shrine_foam_bridge') {
+        maren.root.position.copy(shrineFoam.spawnPoint);
+        playerYaw = shrineFoam.spawnYaw;
+      } else if (zoneId === 'shrine_three_kettles') {
+        maren.root.position.copy(shrineKettles.spawnPoint);
+        playerYaw = shrineKettles.spawnYaw;
       } else {
         if (prevZone === 'farmstead_yard') {
           maren.root.position.set(3.2, 0, -1.05);
@@ -763,11 +886,18 @@ export function mountStage1World(
       resolvePlayerCollisions(maren.root.position, zData.roomBounds, zData.obstacles);
       maren.root.rotation.y = playerYaw;
       // Frame each zone from its unobstructed sunlit side!
-      // In Farmstead Yard, open south-garden view (cameraYaw ~ 0.18) showcases cottage, raised beds, Barnaby, duck pond & Orchard Gate
-      // without EVER placing the camera inside the north cottage wall or roof!
       if (zoneId === 'farmstead_yard') {
-        cameraYaw = prevZone === 'shrine_turning_wheel' ? 0.55 : 0.18;
-      } else if (zoneId === 'shrine_turning_wheel') {
+        cameraYaw =
+          prevZone === 'shrine_turning_wheel' || prevZone === 'sunmallow_orchard' || prevZone === 'orchard_main'
+            ? 0.55
+            : 0.18;
+      } else if (zoneId === 'sunmallow_orchard' || zoneId === 'orchard_main') {
+        cameraYaw = profile.defaultYaw;
+      } else if (
+        zoneId === 'shrine_turning_wheel' ||
+        zoneId === 'shrine_foam_bridge' ||
+        zoneId === 'shrine_three_kettles'
+      ) {
         cameraYaw = 0.0;
       } else {
         cameraYaw = prevZone === 'farmstead_yard' ? Math.PI * 0.5 : 0.0;
@@ -783,6 +913,9 @@ export function mountStage1World(
     getZoneSurfaceIds(zoneId: WorldZoneId): readonly string[] {
       if (zoneId === 'farmstead_yard') return Array.from(yard.surfaces.keys());
       if (zoneId === 'shrine_turning_wheel') return Array.from(shrine.surfaces.keys());
+      if (zoneId === 'sunmallow_orchard' || zoneId === 'orchard_main') return Array.from(orchard.surfaces.keys());
+      if (zoneId === 'shrine_foam_bridge') return Array.from(shrineFoam.surfaces.keys());
+      if (zoneId === 'shrine_three_kettles') return Array.from(shrineKettles.surfaces.keys());
       return Array.from(kitchen.surfaces.keys());
     },
 
@@ -877,6 +1010,15 @@ export function mountStage1World(
           particles.emitSpotlessBurst(pos, 0.75);
           particles.emitHeartBurst(pos);
         });
+      } else if (activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main') {
+        orchard.update(dt, maren.root.position, reducedMotion, (pos) => {
+          particles.emitSpotlessBurst(pos, 0.75);
+          particles.emitHeartBurst(pos);
+        });
+      } else if (activeZone === 'shrine_foam_bridge') {
+        shrineFoam.update(dt, reducedMotion);
+      } else if (activeZone === 'shrine_three_kettles') {
+        shrineKettles.update(dt, reducedMotion);
       } else {
         shrine.update(dt, reducedMotion);
       }
@@ -1014,7 +1156,13 @@ export function mountStage1World(
         if (owner === 'kitchen') kitchen.triggerSurfaceBounce(surfaceId);
         else if (owner === 'farmstead_yard') yard.triggerSurfaceBounce(surfaceId);
         else if (owner === 'shrine_turning_wheel') shrine.triggerSurfaceBounce(surfaceId);
-        if (owner === activeZone) {
+        else if (owner === 'sunmallow_orchard') orchard.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_foam_bridge') shrineFoam.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_three_kettles') shrineKettles.triggerSurfaceBounce(surfaceId);
+        const matchesActive =
+          owner === activeZone ||
+          (owner === 'sunmallow_orchard' && activeZone === 'orchard_main');
+        if (matchesActive) {
           particles.emitSpotlessBurst(entry.worldCenter, entry.celebrationRadius);
           maren.triggerCelebration();
         }
@@ -1107,32 +1255,51 @@ export function mountStage1World(
       const hasCuppa = save.activeBuffs.some((b) => b.kind === 'proper_cuppa' && b.remainingSec > 0);
       controller.setProperCuppaActive(hasCuppa);
 
-      // Stage 2 state hydration
+      // Stage 2 & 3A state hydration
       equippedGadget = save.player.equippedGadget;
+      for (const [gid, prog] of Object.entries(save.gadgets) as Array<[GadgetId, { tier: GadgetTier } | undefined]>) {
+        if (prog) {
+          maren.setGadgetTier?.(gid, prog.tier);
+        }
+      }
       maren.setEquippedGadget(equippedGadget);
       maren.setGoldenCharmCount(save.resources.goldenKettleCharms);
+      kitchen.syncCurioTeacups?.(save.curioTeacupsFound);
       yard.syncFarmBeds(save.farmBeds);
+      orchard.syncFarmBeds(save.farmBeds);
       yard.syncFarmSpruceUps(save.farmSpruceUps);
       yard.setOrchardGateOpen(
         save.unlockedShortcuts.includes('orchard_gate') ||
           save.cleanedSurfaceIds.includes('yard:orchard_gate'),
       );
 
-      const lamb = save.creatures.wool_lamb;
-      barnabyRescued = Boolean(lamb?.rescued);
-      barnabyWashProgress = lamb?.washProgress ?? 0;
-      yard.barnaby.syncState(barnabyWashProgress, barnabyRescued);
+      for (const [cid, cState] of Object.entries(save.creatures) as Array<[CreatureId, CreatureState | undefined]>) {
+        if (cState) {
+          controller.syncCreature?.(cid, cState);
+        }
+      }
 
       const cleanedSet = new Set(save.cleanedSurfaceIds);
       shrine.syncShrineState(save.shrines.shrine_turning_wheel, cleanedSet);
+      shrineFoam.syncShrineState(save.shrines.shrine_foam_bridge, save.cleanedSurfaceIds);
+      shrineKettles.syncShrineState(save.shrines.shrine_three_kettles, save.cleanedSurfaceIds);
 
-      // Restore active zone from schema v2 SaveData
-      const savedZone = save.player.zoneId;
-      if (savedZone === 'kitchen' || savedZone === 'farmstead_yard' || savedZone === 'shrine_turning_wheel') {
+      // Restore active zone from schema v2/v3 SaveData
+      const savedZone = save.player.zoneId as WorldZoneId | undefined;
+      if (
+        savedZone === 'kitchen' ||
+        savedZone === 'farmstead_yard' ||
+        savedZone === 'shrine_turning_wheel' ||
+        savedZone === 'sunmallow_orchard' ||
+        savedZone === 'orchard_main' ||
+        savedZone === 'shrine_foam_bridge' ||
+        savedZone === 'shrine_three_kettles'
+      ) {
         activeZone = savedZone;
         applyZoneVisibilityAndAtmosphere(activeZone);
-        cameraPitch = getZoneProfile(activeZone).defaultPitch;
-        cameraYaw = activeZone === 'farmstead_yard' ? 0.18 : 0.0;
+        const prof = getZoneProfile(activeZone);
+        cameraPitch = prof.defaultPitch;
+        cameraYaw = prof.defaultYaw;
       }
 
       const p = save.player.position;
@@ -1157,41 +1324,70 @@ export function mountStage1World(
       maren.setEquippedGadget(gadgetId);
     },
 
+    setGadgetTier(gadgetId: GadgetId, tier: GadgetTier): void {
+      maren.setGadgetTier?.(gadgetId, tier);
+    },
+
     setGoldenCharmCount(count: number): void {
       maren.setGoldenCharmCount(count);
     },
 
+    syncCurioTeacups(foundIds: readonly string[]): void {
+      kitchen.syncCurioTeacups?.(foundIds);
+    },
+
     syncFarmBeds(beds: readonly FarmBedState[]): void {
       yard.syncFarmBeds(beds);
+      orchard.syncFarmBeds(beds);
     },
 
     emitCropSplash(bedId: string): void {
-      const vis = yard.farmBeds.get(bedId);
-      if (vis && activeZone === 'farmstead_yard') {
-        particles.emitCropSplashBurst(vis.center);
+      const yardVis = yard.farmBeds.get(bedId);
+      if (yardVis && activeZone === 'farmstead_yard') {
+        particles.emitCropSplashBurst(yardVis.center);
+        return;
+      }
+      const orchardVis = orchard.farmBeds.get(bedId);
+      if (orchardVis && (activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main')) {
+        particles.emitCropSplashBurst(orchardVis.center);
       }
     },
 
     syncCreature(creatureId: CreatureId, state: CreatureState): void {
-      if (creatureId !== 'wool_lamb') return;
-      barnabyRescued = state.rescued;
-      barnabyWashProgress = state.washProgress;
-      yard.barnaby.syncState(state.washProgress, state.rescued);
+      creatureMirror.set(creatureId, { rescued: state.rescued, washProgress: state.washProgress });
+      if (creatureId === 'wool_lamb') {
+        yard.barnaby.syncState(state.washProgress, state.rescued);
+      } else {
+        orchard.syncCreature(creatureId, state);
+        yard.syncRescuedCreature(creatureId, state);
+      }
     },
 
     triggerCreaturePet(creatureId: CreatureId): void {
-      if (creatureId !== 'wool_lamb') return;
-      yard.barnaby.triggerPetReaction();
-      if (activeZone === 'farmstead_yard') {
-        yard.barnaby.getWorldPosition(_tmpVec);
-        particles.emitHeartBurst(_tmpVec);
+      if (creatureId === 'wool_lamb') {
+        yard.barnaby.triggerPetReaction();
+        if (activeZone === 'farmstead_yard') {
+          yard.barnaby.getWorldPosition(_tmpVec);
+          particles.emitHeartBurst(_tmpVec);
+        }
+        return;
+      }
+      if (yard.triggerCreaturePet(creatureId) && activeZone === 'farmstead_yard') {
+        const pos = yard.getCreatureWorldPosition(creatureId, _tmpVec);
+        if (pos) particles.emitHeartBurst(pos);
       }
     },
 
     getCreatureWorldPosition(creatureId: CreatureId): Vec3Tuple | null {
-      if (creatureId !== 'wool_lamb') return null;
-      yard.barnaby.getWorldPosition(_tmpVec);
-      return { x: _tmpVec.x, y: _tmpVec.y, z: _tmpVec.z };
+      if (creatureId === 'wool_lamb') {
+        yard.barnaby.getWorldPosition(_tmpVec);
+        return { x: _tmpVec.x, y: _tmpVec.y, z: _tmpVec.z };
+      }
+      const pos =
+        activeZone === 'farmstead_yard'
+          ? yard.getCreatureWorldPosition(creatureId, _tmpVec)
+          : orchard.getCreatureWorldPosition(creatureId, _tmpVec);
+      return pos ? { x: pos.x, y: pos.y, z: pos.z } : null;
     },
 
     syncFarmSpruceUps(unlockedIds: readonly string[]): void {
@@ -1203,12 +1399,28 @@ export function mountStage1World(
     },
 
     syncShrineState(state: ShrineState | undefined, cleanedSurfaceIds: readonly string[]): void {
-      shrine.syncShrineState(state, new Set(cleanedSurfaceIds));
+      if (!state || state.shrineId === 'shrine_turning_wheel') {
+        shrine.syncShrineState(state, new Set(cleanedSurfaceIds));
+      }
+      if (!state || state.shrineId === 'shrine_foam_bridge') {
+        shrineFoam.syncShrineState(state, cleanedSurfaceIds);
+      }
+      if (!state || state.shrineId === 'shrine_three_kettles') {
+        shrineKettles.syncShrineState(state, cleanedSurfaceIds);
+      }
     },
 
     triggerShrineCelebration(): void {
       if (activeZone === 'shrine_turning_wheel') {
         particles.emitSpotlessBurst(shrine.charmWorldPos, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_foam_bridge') {
+        shrineFoam.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineFoam.charmPosition, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_three_kettles') {
+        shrineKettles.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineKettles.charmPosition, 1.4);
         maren.triggerCelebration();
       }
     },
@@ -1330,6 +1542,9 @@ export function mountStage1World(
       kitchen.dispose();
       yard.dispose();
       shrine.dispose();
+      orchard.dispose();
+      shrineFoam.dispose();
+      shrineKettles.dispose();
       maren.dispose();
       bram.dispose();
       pip.dispose();

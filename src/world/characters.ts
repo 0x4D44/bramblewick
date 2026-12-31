@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GadgetId } from '../core/types';
+import type { GadgetId, GadgetTier } from '../core/types';
 import { PERSONAL_DETAILS, type CupPersonalSpec } from '../data/personal';
 import type { KitchenTextureLibrary } from '../render/textures';
 import {
@@ -18,6 +18,7 @@ export interface MarenRig {
   readonly root: THREE.Group;
   getNozzleTipWorldPosition(out: THREE.Vector3): THREE.Vector3;
   setEquippedGadget(gadgetId: GadgetId): void;
+  setGadgetTier?(gadgetId: GadgetId, tier: GadgetTier): void;
   setGoldenCharmCount(count: number): void;
   triggerCelebration(): void;
   update(
@@ -284,7 +285,7 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   gaugeNeedle.position.set(0, 0.58, -0.373);
   upperBody.add(gaugeNeedle);
 
-  // Gleaming Golden Kettle Charm dangling cheerfully from Gran's copper backpack once earned!
+  // Gleaming Golden Kettle Charms dangling cheerfully along Gran's copper backpack rail (up to 3 hero charms for Stage 3A+)!
   const charmMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#F5CA4C',
@@ -296,18 +297,23 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
       roughness: 0.22,
     }),
   );
-  const kettleCharm = new THREE.Mesh(
-    trackGeo(
-      mergeColoredGeometries([
-        { geometry: transformGeometry(new THREE.SphereGeometry(0.044, 10, 8), [0, -0.04, 0]), color: '#FFE066' },
-        { geometry: transformGeometry(new THREE.TorusGeometry(0.038, 0.008, 6, 12, Math.PI), [0, 0.0, 0]), color: '#FFF2A8' },
-      ]),
-    ),
-    charmMat,
+  const charmGeo = trackGeo(
+    mergeColoredGeometries([
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.042, 10, 8), [0, -0.04, 0]), color: '#FFE066' },
+      { geometry: transformGeometry(new THREE.TorusGeometry(0.036, 0.008, 6, 12, Math.PI), [0, 0.0, 0]), color: '#FFF2A8' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.015, 0.035, 6), [0.038, -0.032, 0], [0, 0, -0.95]), color: '#FFE880' },
+    ]),
   );
-  kettleCharm.position.set(-0.18, 0.24, -0.31);
-  kettleCharm.visible = false;
-  upperBody.add(kettleCharm);
+  const charmSlots: ReadonlyArray<readonly [number, number, number]> = [
+    [-0.18, 0.24, -0.31],
+    [0.0, 0.21, -0.33],
+    [0.18, 0.24, -0.31],
+  ];
+  const kettleCharms: THREE.Mesh[] = charmSlots.map(([cx, cy, cz]) => {
+    const charm = new THREE.Mesh(charmGeo, charmMat);
+    charm.position.set(cx, cy, cz);
+    return charm;
+  });
 
   // --- Left Arm (1 draw call) ---
   const leftArm = new THREE.Group();
@@ -372,6 +378,28 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   nozzleMetal.castShadow = true;
   nozzleGroup.add(nozzleMetal);
 
+  // Mk II copper collar & Mk III golden-brass filigree twin-cone nozzle trim!
+  const mk2Trim = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.042, 0.011, 8, 14), [0, 0, 0.29]), color: '#E8955A' },
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.048, 0.038, 0.04, 12), [0, 0, 0.33], [Math.PI / 2, 0, 0]), color: '#F0B65E' },
+      ]),
+    ),
+    copperBrassMat,
+  );
+
+  const mk3Trim = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.056, 0.012, 8, 16), [0, 0, 0.36]), color: '#FFE680' },
+        { geometry: transformGeometry(new THREE.BoxGeometry(0.11, 0.016, 0.09), [0, 0, 0.33]), color: '#F5C954' },
+        { geometry: transformGeometry(new THREE.BoxGeometry(0.016, 0.11, 0.09), [0, 0, 0.33]), color: '#F5C954' },
+      ]),
+    ),
+    charmMat,
+  );
+
   const nozzleTip = new THREE.Object3D();
   nozzleTip.position.set(0, 0, 0.42);
   nozzleGroup.add(nozzleTip);
@@ -380,7 +408,26 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   let celebrationTimer = 0;
   let animTime = 0;
   let equippedGadget: GadgetId = 'brass_nozzle';
+  let goldenCharmCount = 0;
+  const gadgetTiers: Partial<Record<GadgetId, GadgetTier>> = {
+    brass_nozzle: 1,
+    suds_cannon: 1,
+  };
   const _localAim = new THREE.Vector3();
+
+  const refreshNozzleTierVisuals = (): void => {
+    const tier = gadgetTiers[equippedGadget] ?? 1;
+    if (tier >= 2) {
+      if (!mk2Trim.parent) nozzleGroup.add(mk2Trim);
+    } else if (mk2Trim.parent) {
+      nozzleGroup.remove(mk2Trim);
+    }
+    if (tier >= 3) {
+      if (!mk3Trim.parent) nozzleGroup.add(mk3Trim);
+    } else if (mk3Trim.parent) {
+      nozzleGroup.remove(mk3Trim);
+    }
+  };
 
   return {
     root,
@@ -399,9 +446,24 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         waterLiquidMat.emissive.set('#3CA4BC');
         nozzleMetal.scale.set(1, 1, 1);
       }
+      refreshNozzleTierVisuals();
+    },
+    setGadgetTier(gadgetId: GadgetId, tier: GadgetTier): void {
+      gadgetTiers[gadgetId] = tier;
+      refreshNozzleTierVisuals();
     },
     setGoldenCharmCount(count: number): void {
-      kettleCharm.visible = count > 0;
+      goldenCharmCount = Math.max(0, count);
+      for (let i = 0; i < kettleCharms.length; i += 1) {
+        const charm = kettleCharms[i];
+        if (goldenCharmCount > i) {
+          if (!charm.parent) upperBody.add(charm);
+        } else if (charm.parent) {
+          upperBody.remove(charm);
+        }
+      }
+      // Subtle celebratory golden shimmer boost once 3-Charm Copper Polish perk activates!
+      charmMat.emissiveIntensity = goldenCharmCount >= 3 ? 0.65 : 0.35;
     },
     triggerCelebration(): void {
       celebrationTimer = 0.72;
@@ -450,9 +512,15 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         rightArm.rotation.y += (0 - rightArm.rotation.y) * Math.min(1, dt * 8);
       }
 
-      // Gently swing earned Golden Kettle Charm & slosh backpack sight chamber!
-      if (kettleCharm.visible) {
-        kettleCharm.rotation.z = Math.sin(animTime * 4.6) * (moving ? 0.28 : 0.08) * motionScale;
+      // Gently swing all earned Golden Kettle Charms & slosh backpack sight chamber!
+      for (let i = 0; i < kettleCharms.length; i += 1) {
+        const charm = kettleCharms[i];
+        if (charm.parent) {
+          charm.rotation.z = Math.sin(animTime * 4.6 + i * 1.15) * (moving ? 0.28 : 0.08) * motionScale;
+        }
+      }
+      if (mk3Trim.parent && !reducedMotion) {
+        mk3Trim.rotation.z = animTime * (spraying ? 4.5 : 0.9);
       }
       const sudsScale = equippedGadget === 'suds_cannon' ? 1.42 : 1.0;
       nozzleMetal.scale.x += (sudsScale - nozzleMetal.scale.x) * Math.min(1, dt * 10);

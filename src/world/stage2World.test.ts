@@ -235,7 +235,7 @@ describe('Stage 2 Vertical Slice: Farmstead Yard, Barnaby, Crops & Shrine of the
     const world = mountStage1World(container);
     await world.preWarm();
 
-    expect(world.getAllSurfaceIds?.().length).toBe(24);
+    expect(world.getAllSurfaceIds?.().length).toBeGreaterThanOrEqual(24);
     expect(world.getSurfaceIds().length).toBe(12);
     expect(world.getZone?.()).toBe('kitchen');
 

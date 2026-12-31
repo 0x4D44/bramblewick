@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type {
-  CropId,
+  CreatureId,
+  CreatureState,
   FarmBedState,
   GrimeType,
   SurfaceMaskTier,
@@ -15,6 +16,10 @@ import {
   type BarnabyRig,
   type BramRig,
 } from './characters';
+import {
+  createWashableCreature,
+  type WashableCreatureRig,
+} from './creatures';
 import type {
   KitchenObstacleBox,
   KitchenPoi,
@@ -34,19 +39,14 @@ import {
   type ColoredGeoPart,
   type WashableSubPart,
 } from './washableGeometry';
+import {
+  animateFarmBedVisuals,
+  buildCropVisualMeshes,
+  syncFarmBedVisuals,
+  type SharedFarmBedVisual,
+} from './zoneTypes';
 
-export interface FarmBedVisual {
-  readonly bedId: string;
-  readonly surfaceId: string;
-  readonly center: THREE.Vector3;
-  readonly cropRoot: THREE.Group;
-  readonly fizzberryMesh: THREE.Mesh;
-  readonly turnipMesh: THREE.Mesh;
-  readonly boostGlowMesh: THREE.Mesh;
-  cropId: CropId | null;
-  growth: number;
-  wateredBoostSec: number;
-}
+export type FarmBedVisual = SharedFarmBedVisual;
 
 export interface FarmsteadYardBuild {
   readonly root: THREE.Group;
@@ -62,8 +62,12 @@ export interface FarmsteadYardBuild {
   readonly spawnFromShrine: THREE.Vector3;
   readonly spawnFromShrineYaw: number;
   readonly farmBeds: ReadonlyMap<string, FarmBedVisual>;
+  getActivePois(): readonly KitchenPoi[];
   syncFarmBeds(beds: readonly FarmBedState[]): void;
   syncFarmSpruceUps(unlockedIds: readonly string[]): void;
+  syncRescuedCreature(creatureId: CreatureId, state: CreatureState): void;
+  triggerCreaturePet(creatureId: CreatureId): boolean;
+  getCreatureWorldPosition(creatureId: CreatureId, out: THREE.Vector3): THREE.Vector3 | null;
   setOrchardGateOpen(open: boolean): void;
   isOrchardGateOpen(): boolean;
   triggerSurfaceBounce(surfaceId: string): void;
@@ -330,6 +334,16 @@ export function buildFarmsteadYardScene(
     { geometry: transformGeometry(new THREE.BoxGeometry(3.2, 0.14, 1.65), [0, 2.68, -3.28], [0.16, 0, 0]), color: '#C96B47' },
     { geometry: transformGeometry(new THREE.CylinderGeometry(0.08, 0.09, 2.55, 10), [-1.42, 1.32, -2.62]), color: '#A77442' },
     { geometry: transformGeometry(new THREE.CylinderGeometry(0.08, 0.09, 2.55, 10), [1.42, 1.32, -2.62]), color: '#A77442' },
+    // Cosy painted cottage Hen Coop tucked in the west meadow for rescued Dot!
+    { geometry: transformGeometry(new THREE.BoxGeometry(1.15, 0.85, 0.92), [-5.95, 0.42, 3.85]), color: '#E8DFC8' },
+    { geometry: transformGeometry(new THREE.ConeGeometry(0.92, 0.56, 4), [-5.95, 1.12, 3.85], [0, Math.PI / 4, 0]), color: '#C96B47' },
+    { geometry: transformGeometry(new THREE.BoxGeometry(0.32, 0.42, 0.08), [-5.95, 0.24, 3.38]), color: '#7DA88B' },
+    // Sunlit stone stepping-stone portal marker for Shrine of the Turning Wheel (South-East)!
+    { geometry: transformGeometry(new THREE.CylinderGeometry(0.52, 0.6, 0.14, 12), [4.55, 0.07, 4.35]), color: '#E7DCC6' },
+    { geometry: transformGeometry(new THREE.BoxGeometry(0.3, 0.72, 0.3), [3.85, 0.36, 4.35]), color: '#E8DEC9' },
+    { geometry: transformGeometry(new THREE.BoxGeometry(0.3, 0.72, 0.3), [5.25, 0.36, 4.35]), color: '#E8DEC9' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 8, 8), [3.85, 0.82, 4.35]), color: '#F5C954' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 8, 8), [5.25, 0.82, 4.35]), color: '#F5C954' },
   );
 
   // Rounded wooden perimeter farm fence & cheerful storybook apple trees framing the meadow!
@@ -418,42 +432,8 @@ export function buildFarmsteadYardScene(
     }, 1.2);
   }
 
-  // 2–5. `yard:bed_nw`, `yard:bed_ne`, `yard:bed_sw`, `yard:bed_se` — 4 Raised Garden Beds + 3D Crops!
+  // 2–5. `yard:bed_nw`, `yard:bed_ne`, `yard:bed_sw`, `yard:bed_se` — 4 Raised Garden Beds + 3D Crops (incl. Cloud-Mint!)
   const farmBeds = new Map<string, FarmBedVisual>();
-
-  // Shared sculpted 3D crop templates (Fizzberry bubble clusters & Honey-Turnip golden roots!)
-  const createFizzberryMesh = (): THREE.Mesh => {
-    const parts: ColoredGeoPart[] = [];
-    for (const [cx, cz] of [[-0.44, -0.26], [0, -0.26], [0.44, -0.26], [-0.44, 0.26], [0, 0.26], [0.44, 0.26]]) {
-      parts.push(
-        // Leafy crown tufts
-        { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.14, 0), [cx, 0.11, cz], [0, 0, 0], [1.25, 0.65, 1.25]), color: '#6DA860' },
-        // Plump sky-blue Fizzberry bubble cluster!
-        { geometry: transformGeometry(new THREE.SphereGeometry(0.085, 10, 8), [cx, 0.24, cz]), color: '#6BC9EA' },
-        { geometry: transformGeometry(new THREE.SphereGeometry(0.068, 8, 8), [cx + 0.065, 0.19, cz + 0.04]), color: '#8DE0F7' },
-        { geometry: transformGeometry(new THREE.SphereGeometry(0.065, 8, 8), [cx - 0.06, 0.2, cz - 0.03]), color: '#5ABBE0' },
-      );
-    }
-    const mesh = new THREE.Mesh(trackGeo(mergeColoredGeometries(parts)), decorMat);
-    mesh.visible = false;
-    return mesh;
-  };
-
-  const createHoneyTurnipMesh = (): THREE.Mesh => {
-    const parts: ColoredGeoPart[] = [];
-    for (const [cx, cz] of [[-0.44, -0.26], [0, -0.26], [0.44, -0.26], [-0.44, 0.26], [0, 0.26], [0.44, 0.26]]) {
-      parts.push(
-        // Plump butter-gold Honey-Turnip root peeking proudly out of fertile soil!
-        { geometry: transformGeometry(new THREE.SphereGeometry(0.115, 12, 10), [cx, 0.09, cz], [0, 0, 0], [1.0, 0.85, 1.0]), color: '#F0BC46' },
-        // Cheerful bright-green leafy topknot!
-        { geometry: transformGeometry(new THREE.ConeGeometry(0.08, 0.24, 6), [cx - 0.03, 0.26, cz], [0, 0, 0.22]), color: '#78B659' },
-        { geometry: transformGeometry(new THREE.ConeGeometry(0.08, 0.24, 6), [cx + 0.03, 0.26, cz], [0, 0, -0.22]), color: '#87C466' },
-      );
-    }
-    const mesh = new THREE.Mesh(trackGeo(mergeColoredGeometries(parts)), decorMat);
-    mesh.visible = false;
-    return mesh;
-  };
 
   for (const bedDef of BED_LAYOUT) {
     const bedGroup = new THREE.Group();
@@ -479,29 +459,23 @@ export function buildFarmsteadYardScene(
       roughness: 0.92,
     }, 0.9);
 
-    // Sculpted 3D crop stages anchored cleanly on top of the soil!
+    // Sculpted 3D crop stages (Fizzberry, Honey-Turnip, Cloud-Mint) anchored cleanly on top of soil!
     const cropRoot = new THREE.Group();
     cropRoot.position.set(0, 0.24, 0);
     bedGroup.add(cropRoot);
 
-    const fizzberryMesh = createFizzberryMesh();
-    const turnipMesh = createHoneyTurnipMesh();
-    const boostGlowMesh = new THREE.Mesh(
-      trackGeo(ensureVertexColors(new THREE.RingGeometry(0.58, 0.72, 20), '#7CE8F5')),
-      waterMat,
-    );
-    boostGlowMesh.rotation.x = -Math.PI / 2;
-    boostGlowMesh.position.y = 0.025;
-    boostGlowMesh.visible = false;
-    cropRoot.add(fizzberryMesh, turnipMesh, boostGlowMesh);
+    const { cropMeshes, boostGlowMesh } = buildCropVisualMeshes(decorMat, waterMat, trackGeo);
+    for (const mesh of Object.values(cropMeshes)) {
+      if (mesh) cropRoot.add(mesh);
+    }
+    cropRoot.add(boostGlowMesh);
 
     farmBeds.set(bedDef.bedId, {
       bedId: bedDef.bedId,
       surfaceId: bedDef.surfaceId,
       center: new THREE.Vector3(bedDef.x, 0.28, bedDef.z),
       cropRoot,
-      fizzberryMesh,
-      turnipMesh,
+      cropMeshes,
       boostGlowMesh,
       cropId: null,
       growth: 0,
@@ -708,10 +682,39 @@ export function buildFarmsteadYardScene(
   root.add(fairyLightsGroup);
 
   // -------------------------------------------------------------------------
-  // 4. Characters Outdoors: Barnaby (wool_lamb) & Bram beside Outdoor Workbench
+  // 4. Characters Outdoors: Barnaby (wool_lamb), Rescued Orchard Animals (#2–4) & Bram!
   // -------------------------------------------------------------------------
   const barnaby = createBarnabyCharacter(textures);
   root.add(barnaby.root);
+
+  // Rescued Orchard animals happily move into dedicated cosy Farmstead nooks once befriended!
+  interface FarmAnimalSlot {
+    readonly id: CreatureId;
+    readonly name: string;
+    readonly anchor: THREE.Vector3;
+    readonly rig: WashableCreatureRig;
+    rescued: boolean;
+  }
+  const rescuedAnimalSpecs: ReadonlyArray<{ readonly id: CreatureId; readonly name: string; readonly anchor: THREE.Vector3 }> = [
+    { id: 'speckled_hen', name: 'Dot the Speckled Hen', anchor: new THREE.Vector3(-4.85, 0, 3.35) },
+    { id: 'hedge_piglet', name: 'Bramble the Hedgehog', anchor: new THREE.Vector3(2.35, 0, -2.55) },
+    { id: 'orchard_bunny', name: 'Clover the Lop-Eared Bunny', anchor: new THREE.Vector3(3.45, 0, 3.55) },
+  ];
+  const rescuedAnimals = new Map<CreatureId, FarmAnimalSlot>();
+  for (const spec of rescuedAnimalSpecs) {
+    const rig = createWashableCreature(spec.id, textures);
+    rig.root.position.copy(spec.anchor);
+    rig.root.visible = false;
+    rig.setState(true, 1);
+    root.add(rig.root);
+    rescuedAnimals.set(spec.id, {
+      id: spec.id,
+      name: spec.name,
+      anchor: spec.anchor,
+      rig,
+      rescued: false,
+    });
+  }
 
   const outdoorBram = createBramCharacter(textures);
   outdoorBram.root.position.set(-4.05, 0, -2.85);
@@ -750,9 +753,17 @@ export function buildFarmsteadYardScene(
     })),
     {
       kind: 'yard_orchard_gate',
-      label: 'Enter Shrine of the Turning Wheel',
+      label: 'Enter Sunmallow Orchard',
       position: new THREE.Vector3(6.25, 1.0, 1.85),
       radius: 1.95,
+      targetId: 'sunmallow_orchard',
+    },
+    {
+      kind: 'enter_shrine',
+      label: 'Enter Shrine of the Turning Wheel',
+      position: new THREE.Vector3(4.55, 0.7, 4.35),
+      radius: 1.7,
+      targetId: 'shrine_turning_wheel',
     },
   ];
 
@@ -764,6 +775,7 @@ export function buildFarmsteadYardScene(
   let gateOpen = false;
   let gateAngle = 0;
   let elapsed = 0;
+  const _animalPos = new THREE.Vector3();
 
   return {
     root,
@@ -779,29 +791,46 @@ export function buildFarmsteadYardScene(
     spawnFromShrine,
     spawnFromShrineYaw,
     farmBeds,
-    syncFarmBeds(beds: readonly FarmBedState[]): void {
-      for (const bed of beds) {
-        const vis = farmBeds.get(bed.bedId);
-        if (!vis) continue;
-        vis.cropId = bed.cropId;
-        vis.growth = bed.growth;
-        vis.wateredBoostSec = bed.wateredBoostSec;
-
-        const hasCrop = bed.unlocked && bed.cropId !== null;
-        vis.fizzberryMesh.visible = hasCrop && bed.cropId === 'fizzberry';
-        vis.turnipMesh.visible = hasCrop && bed.cropId === 'honey_turnip';
-        vis.boostGlowMesh.visible = hasCrop && bed.wateredBoostSec > 0 && bed.growth < 1;
-
-        if (hasCrop) {
-          const s = 0.25 + Math.min(1, Math.max(0, bed.growth)) * 0.85;
-          vis.cropRoot.scale.set(s, s, s);
-        }
+    getActivePois(): readonly KitchenPoi[] {
+      const list: KitchenPoi[] = [...pois];
+      for (const slot of rescuedAnimals.values()) {
+        if (!slot.rescued) continue;
+        slot.rig.getWorldPosition(_animalPos);
+        list.push({
+          kind: 'creature_pet',
+          label: `Pet ${slot.name}`,
+          position: _animalPos.clone().setY(0.55),
+          radius: 1.85,
+          targetId: slot.id,
+        });
       }
+      return list;
+    },
+    syncFarmBeds(beds: readonly FarmBedState[]): void {
+      syncFarmBedVisuals(farmBeds, beds);
     },
     syncFarmSpruceUps(unlockedIds: readonly string[]): void {
       const set = new Set(unlockedIds);
       flowerboxesGroup.visible = set.has('spruce_flowerboxes');
       fairyLightsGroup.visible = set.has('spruce_fairy_lights');
+    },
+    syncRescuedCreature(creatureId: CreatureId, state: CreatureState): void {
+      const slot = rescuedAnimals.get(creatureId);
+      if (!slot) return;
+      slot.rescued = state.rescued;
+      slot.rig.root.visible = state.rescued;
+      slot.rig.setState(state.rescued, state.washProgress);
+    },
+    triggerCreaturePet(creatureId: CreatureId): boolean {
+      const slot = rescuedAnimals.get(creatureId);
+      if (!slot || !slot.rescued) return false;
+      slot.rig.triggerPet();
+      return true;
+    },
+    getCreatureWorldPosition(creatureId: CreatureId, out: THREE.Vector3): THREE.Vector3 | null {
+      const slot = rescuedAnimals.get(creatureId);
+      if (!slot || !slot.rescued) return null;
+      return slot.rig.getWorldPosition(out);
     },
     setOrchardGateOpen(open: boolean): void {
       gateOpen = open;
@@ -852,18 +881,8 @@ export function buildFarmsteadYardScene(
       gateAngle += (targetAngle - gateAngle) * Math.min(1, dt * 4.5);
       gatePivot.rotation.y = gateAngle;
 
-      // Gentle cheerful crop breathing / ripe sparkle wiggle
-      for (const bed of farmBeds.values()) {
-        if (!bed.cropId) continue;
-        if (bed.growth >= 1) {
-          const pulse = 1.1 + Math.sin(elapsed * 4.5) * 0.06 * m;
-          bed.cropRoot.scale.set(pulse, pulse, pulse);
-        } else if (bed.wateredBoostSec > 0) {
-          bed.cropRoot.rotation.z = Math.sin(elapsed * 8) * 0.04 * m;
-        } else {
-          bed.cropRoot.rotation.z = 0;
-        }
-      }
+      // Gentle cheerful crop breathing / ripe sparkle wiggle (Fizzberry, Honey-Turnip, Cloud-Mint!)
+      animateFarmBedVisuals(farmBeds, elapsed, m);
 
       // Bobbing wooden duckling on the duck pond
       duckGroup.position.y = 0.075 + Math.sin(elapsed * 2.6) * 0.018 * m;
@@ -875,12 +894,19 @@ export function buildFarmsteadYardScene(
       }
 
       barnaby.update(dt, marenPos, reducedMotion, onBarnabyBurst);
+      for (const slot of rescuedAnimals.values()) {
+        if (slot.rescued) {
+          slot.rig.update(dt, slot.anchor, marenPos, reducedMotion, onBarnabyBurst);
+        }
+      }
       outdoorBram.update(dt, marenPos, reducedMotion);
     },
     dispose(): void {
       for (const entry of surfaces.values()) entry.handle.dispose();
       surfaces.clear();
       barnaby.dispose();
+      for (const slot of rescuedAnimals.values()) slot.rig.dispose();
+      rescuedAnimals.clear();
       outdoorBram.dispose();
       for (const g of ownedGeos) g.dispose();
       for (const m of ownedMats) m.dispose();
