@@ -1,0 +1,446 @@
+{
+  "magic": "BRAMBLEWICK_BACKUP_V1",
+  "channel": "release",
+  "exportedAt": "2026-12-31T08:00:00.000Z",
+  "schemaVersion": 5,
+  "checksum": "fnv64v1:dbd737465402e77a:7543",
+  "summary": {
+    "exportedAt": "2026-12-31T08:00:00.000Z",
+    "regionId": "mossglass_greenhouse",
+    "cleanedSurfacesCount": 66,
+    "rescuedCreaturesCount": 12,
+    "completedShrinesCount": 9,
+    "mugSwapsCount": 1,
+    "endingCompleted": false
+  },
+  "data": {
+    "schemaVersion": 5,
+    "createdAt": "2026-12-31T07:00:00.000Z",
+    "updatedAt": "2026-12-31T08:00:00.000Z",
+    "totalPlaySeconds": 210,
+    "player": {
+      "regionId": "mossglass_greenhouse",
+      "zoneId": "mossglass_greenhouse",
+      "position": {
+        "x": 0.4,
+        "y": 0,
+        "z": 2
+      },
+      "yawRad": 0.2,
+      "equippedGadget": "steam_wand"
+    },
+    "resources": {
+      "sparkleDew": 2185,
+      "brassCogs": 24,
+      "goldenKettleCharms": 9
+    },
+    "unlockedRegions": [
+      "farmstead",
+      "sunmallow_orchard",
+      "pebblecove_harbour",
+      "mossglass_greenhouse",
+      "teapot_peak"
+    ],
+    "unlockedShortcuts": [
+      "greenhouse_canopy_shortcut",
+      "harbour_cliff_shortcut",
+      "orchard_bridge_shortcut",
+      "orchard_gate"
+    ],
+    "cleanedSurfaceIds": [
+      "greenhouse:bed_east",
+      "greenhouse:bed_west",
+      "greenhouse:canopy_ropeway",
+      "greenhouse:clockwork_apiary",
+      "greenhouse:curio_birch",
+      "greenhouse:curio_lantern",
+      "greenhouse:curio_skylight",
+      "greenhouse:fern_pavilion",
+      "greenhouse:grand_dome",
+      "harbour:bed_north",
+      "harbour:bed_south",
+      "harbour:boathouse",
+      "harbour:cliff_steps",
+      "harbour:conservatory",
+      "harbour:curio_lighthouse",
+      "harbour:curio_pier",
+      "harbour:curio_tidepool",
+      "harbour:lighthouse",
+      "harbour:tidal_clocktower",
+      "kitchen:roast_machine",
+      "kitchen:sink",
+      "kitchen:stove",
+      "kitchen:tea_table",
+      "orchard:bed_east",
+      "orchard:bed_west",
+      "orchard:cider_press",
+      "orchard:curio_arbour",
+      "orchard:curio_millwall",
+      "orchard:curio_waterfall",
+      "orchard:honeybee_pergola",
+      "orchard:old_stone_bridge",
+      "orchard:waterwheel_mill",
+      "shrine1:sluice_arch",
+      "shrine1:wheel_center",
+      "shrine1:wheel_east",
+      "shrine1:wheel_west",
+      "shrine2:buoy_east",
+      "shrine2:buoy_west",
+      "shrine2:foam_chimes",
+      "shrine3:kettle_high",
+      "shrine3:kettle_low",
+      "shrine3:kettle_mid",
+      "shrine4:drawbridge_latch",
+      "shrine4:weight_east",
+      "shrine4:weight_west",
+      "shrine5:chime_high",
+      "shrine5:chime_low",
+      "shrine5:chime_mid",
+      "shrine6:brass_fogbell",
+      "shrine6:tower_balcony",
+      "shrine6:tower_base",
+      "shrine7:prism_pedestal",
+      "shrine7:shutter_east",
+      "shrine7:shutter_west",
+      "shrine8:mosaic_center",
+      "shrine8:mosaic_middle",
+      "shrine8:mosaic_outer",
+      "shrine9:geyser_north",
+      "shrine9:geyser_south",
+      "shrine9:lantern_arch",
+      "yard:bed_ne",
+      "yard:bed_nw",
+      "yard:duck_pond_rim",
+      "yard:orchard_gate",
+      "yard:outdoor_workbench",
+      "yard:porch_steps"
+    ],
+    "halfWashedMasks": [
+      {
+        "surfaceId": "greenhouse:gravy_geyser",
+        "width": 64,
+        "height": 64,
+        "codecVersion": 1,
+        "encodedMask": "////////////2Ifzj+2T6ZfliEmH44ZPhuCFU4XehVWF3IRGCkaE24RFDkWE2oNFEUSE2INEFESE1oRDFkSD1oNEF0OE1YNDGUOD1INDGkOD1INDG0OD04JDHEOD0oNDHUKD0oNDHUOC0oNDHUOD0YNCHkOD0YNCHkOD0YNCHkOD0YNCHkOD0YNDHUOD0YNDHUOC0oNDHUKD04JDHEOD04NDG0OD04NDGkOD1YNDGUOD1YNEF0OE1YRDFkSD14NEFESE2INFEUSE2YRFDkWE24RGCkaE3YVVhd6FU4Xghk+G4ohJh+aX6ZPtj/OH////////////3g==",
+        "cleanRatio": 0.2931
+      }
+    ],
+    "farmBeds": [
+      {
+        "bedId": "bed:garden_nw",
+        "regionId": "farmstead",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_ne",
+        "regionId": "farmstead",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_sw",
+        "regionId": "farmstead",
+        "unlocked": false,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_se",
+        "regionId": "farmstead",
+        "unlocked": false,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:orchard_west",
+        "regionId": "sunmallow_orchard",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:orchard_east",
+        "regionId": "sunmallow_orchard",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:harbour_north",
+        "regionId": "pebblecove_harbour",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:harbour_south",
+        "regionId": "pebblecove_harbour",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:greenhouse_east",
+        "regionId": "mossglass_greenhouse",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:greenhouse_west",
+        "regionId": "mossglass_greenhouse",
+        "unlocked": true,
+        "cropId": "glow_chamomile",
+        "growth": 0.3333,
+        "wateredBoostSec": 0
+      }
+    ],
+    "unlockedSeeds": [
+      "cloud_mint",
+      "fizzberry",
+      "glow_chamomile",
+      "honey_turnip",
+      "puff_kelp",
+      "salt_fig",
+      "snap_pea",
+      "sun_ginger",
+      "velvet_plum"
+    ],
+    "cropInventory": {
+      "fizzberry": 1,
+      "snap_pea": 1,
+      "puff_kelp": 1,
+      "sun_ginger": 1,
+      "velvet_plum": 2
+    },
+    "gadgets": {
+      "brass_nozzle": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      },
+      "suds_cannon": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      },
+      "pressure_lance": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      },
+      "kettle_hopper": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      },
+      "steam_wand": {
+        "unlocked": true,
+        "tier": 2,
+        "fuelCharge": 1
+      },
+      "whisk_spinner": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      }
+    },
+    "mealsTasted": [
+      "meal_chamomile"
+    ],
+    "activeBuffs": [
+      {
+        "kind": "proper_cuppa",
+        "label": "Proper Cuppa (+15% Spray Fan)",
+        "remainingSec": 335,
+        "durationSec": 360
+      },
+      {
+        "kind": "luminous_aura",
+        "label": "Luminous Aura (+20% Whisk)",
+        "sourceMealId": "meal_chamomile",
+        "remainingSec": 245,
+        "durationSec": 270
+      }
+    ],
+    "teaRitual": {
+      "trayReady": false,
+      "wrongCupServed": false,
+      "totalSwaps": 1,
+      "surfacesSinceLastTea": 0
+    },
+    "creatures": {
+      "wool_lamb": {
+        "creatureId": "wool_lamb",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "speckled_hen": {
+        "creatureId": "speckled_hen",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "hedge_piglet": {
+        "creatureId": "hedge_piglet",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "orchard_bunny": {
+        "creatureId": "orchard_bunny",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "harbour_seal": {
+        "creatureId": "harbour_seal",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "puffin_chick": {
+        "creatureId": "puffin_chick",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "teacup_crab": {
+        "creatureId": "teacup_crab",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "coastal_otter": {
+        "creatureId": "coastal_otter",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "barn_owlet": {
+        "creatureId": "barn_owlet",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "red_squirrel": {
+        "creatureId": "red_squirrel",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "moss_tortoise": {
+        "creatureId": "moss_tortoise",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "woodland_fox": {
+        "creatureId": "woodland_fox",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 1
+      }
+    },
+    "shrines": {
+      "shrine_turning_wheel": {
+        "shrineId": "shrine_turning_wheel",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_foam_bridge": {
+        "shrineId": "shrine_foam_bridge",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_three_kettles": {
+        "shrineId": "shrine_three_kettles",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_cracked_shell": {
+        "shrineId": "shrine_cracked_shell",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_harbour_rooftops": {
+        "shrineId": "shrine_harbour_rooftops",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_singing_bell": {
+        "shrineId": "shrine_singing_bell",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_steamed_glass": {
+        "shrineId": "shrine_steamed_glass",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_whirling_brush": {
+        "shrineId": "shrine_whirling_brush",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_lantern_grove": {
+        "shrineId": "shrine_lantern_grove",
+        "discovered": true,
+        "completed": true
+      }
+    },
+    "curioTeacupsFound": [
+      "curio:greenhouse_birch",
+      "curio:greenhouse_fern",
+      "curio:greenhouse_lantern",
+      "curio:harbour_beacon",
+      "curio:harbour_coral",
+      "curio:harbour_seashell",
+      "curio:orchard_blossom",
+      "curio:orchard_honeycomb",
+      "curio:orchard_lavender"
+    ],
+    "stickyNotesRead": [
+      "note:greenhouse_recipe",
+      "note:harbour_lighthouse"
+    ],
+    "farmSpruceUps": [
+      "spruce_flowerboxes",
+      "spruce_greenhouse_awning",
+      "spruce_pond_stones"
+    ],
+    "storyBeats": [
+      "intro_cold_open",
+      "kitchen_washer_picked_up",
+      "kitchen_first_spotless",
+      "bram_and_pip_introduced",
+      "first_tea_swap_offered",
+      "farm_bed_reclaimed",
+      "orchard_gate_opened",
+      "orchard_restored",
+      "harbour_notebook_found",
+      "harbour_restored",
+      "first_crop_harvested",
+      "suds_cannon_fixed",
+      "greenhouse_pip_confession",
+      "greenhouse_restored",
+      "first_creature_befriended",
+      "shrine_turning_wheel_completed",
+      "first_meal_tasted"
+    ],
+    "endingCompleted": false
+  }
+}

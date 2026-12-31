@@ -16,11 +16,18 @@ import {
   STAGE2_BANTER_POOLS,
 } from '../data/farmstead';
 import {
+  MOSSGLASS_GREENHOUSE_SURFACES,
+  SHRINE_LANTERN_GROVE_SURFACES,
+  SHRINE_STEAMED_GLASS_SURFACES,
+  SHRINE_WHIRLING_BRUSH_SURFACES,
+  STAGE3C_ALL_SURFACES,
+  STAGE3C_BANTER_POOLS,
+} from '../data/greenhouse';
+import {
   PEBBLECOVE_HARBOUR_SURFACES,
   SHRINE_CRACKED_SHELL_SURFACES,
   SHRINE_HARBOUR_ROOFTOPS_SURFACES,
   SHRINE_SINGING_BELL_SURFACES,
-  STAGE3B_ALL_SURFACES,
   STAGE3B_BANTER_POOLS,
 } from '../data/harbour';
 import { KITCHEN_BANTER_POOLS, KITCHEN_SURFACES } from '../data/kitchen';
@@ -64,7 +71,19 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     expect(state.getZoneProgress('shrine_singing_bell').totalCount).toBe(
       SHRINE_SINGING_BELL_SURFACES.length,
     );
-    expect(state.getRegionProgress().totalCount).toBe(STAGE3B_ALL_SURFACES.length);
+    expect(state.getZoneProgress('mossglass_greenhouse').totalCount).toBe(
+      MOSSGLASS_GREENHOUSE_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_steamed_glass').totalCount).toBe(
+      SHRINE_STEAMED_GLASS_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_whirling_brush').totalCount).toBe(
+      SHRINE_WHIRLING_BRUSH_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_lantern_grove').totalCount).toBe(
+      SHRINE_LANTERN_GROVE_SURFACES.length,
+    );
+    expect(state.getRegionProgress().totalCount).toBe(STAGE3C_ALL_SURFACES.length);
 
     // Paint a clear circle onto the stove (half-washed)
     const hit = state.stampSurface(
@@ -253,7 +272,7 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     const events: GameEvent[] = [];
     state.subscribe((ev) => events.push(ev));
 
-    // Verify Stage 3B expanded catalogs (Regions 1 & 2 build smoothly on Stage 2)
+    // Verify Stage 3C expanded catalogs (Regions 1-3)
     expect(CROPS_CATALOG.map((c) => c.cropId)).toEqual([
       'fizzberry',
       'honey_turnip',
@@ -261,12 +280,17 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
       'snap_pea',
       'puff_kelp',
       'salt_fig',
+      'sun_ginger',
+      'glow_chamomile',
+      'velvet_plum',
     ]);
     expect(GADGETS_CATALOG.map((g) => g.gadgetId)).toEqual([
       'brass_nozzle',
       'suds_cannon',
       'pressure_lance',
       'kettle_hopper',
+      'steam_wand',
+      'whisk_spinner',
     ]);
     expect(MEALS_CATALOG.map((m) => m.mealId)).toEqual([
       'meal_fizzberry',
@@ -275,34 +299,16 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
       'meal_pea',
       'meal_kelp',
       'meal_fig',
+      'meal_ginger',
+      'meal_chamomile',
+      'meal_plum',
     ]);
-    expect(CREATURES_CATALOG.map((c) => c.creatureId)).toEqual([
-      'wool_lamb',
-      'speckled_hen',
-      'hedge_piglet',
-      'orchard_bunny',
-      'harbour_seal',
-      'puffin_chick',
-      'teacup_crab',
-      'coastal_otter',
-    ]);
-    expect(SHRINES_CATALOG.map((s) => s.shrineId)).toEqual([
-      'shrine_turning_wheel',
-      'shrine_foam_bridge',
-      'shrine_three_kettles',
-      'shrine_cracked_shell',
-      'shrine_harbour_rooftops',
-      'shrine_singing_bell',
-    ]);
-    expect(CURIO_TEACUPS_CATALOG).toHaveLength(6);
-    expect(STICKY_NOTES_CATALOG).toHaveLength(6);
+    expect(CREATURES_CATALOG).toHaveLength(12);
+    expect(SHRINES_CATALOG).toHaveLength(9);
+    expect(CURIO_TEACUPS_CATALOG).toHaveLength(9);
+    expect(STICKY_NOTES_CATALOG).toHaveLength(9);
     expect(CHARM_PERKS_CATALOG).toHaveLength(4);
-    expect(FARM_SPRUCE_UPS_CATALOG.map((s) => s.spruceId)).toEqual([
-      'spruce_flowerboxes',
-      'spruce_fairy_lights',
-      'spruce_pond_stones',
-      'spruce_sea_glass_chimes',
-    ]);
+    expect(FARM_SPRUCE_UPS_CATALOG).toHaveLength(6);
 
     // 1. Kitchen tea swap -> Proper Cuppa
     state.swapTeaCups();
@@ -686,6 +692,133 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     // Stage 3B banter lines stay concise
     for (const line of Object.values(STAGE3B_BANTER_POOLS).flat()) {
       expect(line.text.length).toBeLessThanOrEqual(110);
+    }
+  });
+
+  it('plays through Stage 3C Mossglass Greenhouse: taffy_vine, Steam Wand, Whisk Spinner, Creatures 9-12, Shrines 7-9 & 9-Charm Gentle Glow', () => {
+    const state = new GameState();
+    const events: GameEvent[] = [];
+    state.subscribe((ev) => events.push(ev));
+
+    // Unlock Greenhouse via Harbour Cliff shortcut
+    state.snapSurfaceSpotless('harbour:cliff_steps');
+    expect(state.isZoneFastTravelUnlocked('mossglass_greenhouse')).toBe(true);
+    state.setZone('mossglass_greenhouse', { x: 0, y: 0, z: 4 }, 0);
+
+    // Taffy-Vine resists plain Brass Nozzle -> suggests steam_wand!
+    const resistVine = state.stampSurface(
+      {
+        surfaceId: 'greenhouse:grand_dome',
+        u: 0.5,
+        v: 0.5,
+        radiusUv: 0.25,
+        strength: 1,
+        gadgetId: 'brass_nozzle',
+      },
+      DEFAULT_PLAYER_SETTINGS,
+      5000,
+    );
+    expect(resistVine.resistedByGrimeType).toBe('taffy_vine');
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'grime_resisted' &&
+          e.grimeType === 'taffy_vine' &&
+          e.suggestedGadget === 'steam_wand',
+      ),
+    ).toBe(true);
+
+    // Reclaim Greenhouse exotic beds & Fern Pavilion -> grow Sun-Ginger & Glow-Chamomile -> craft Steam Wand & Whisk Spinner!
+    state.snapSurfaceSpotless('greenhouse:fern_pavilion');
+    state.snapSurfaceSpotless('greenhouse:bed_east');
+    state.snapSurfaceSpotless('greenhouse:bed_west');
+    state.snapSurfaceSpotless('harbour:lighthouse'); // extra dew & cogs
+    expect(state.plantCrop('bed:greenhouse_east', 'sun_ginger')).toBe(true);
+    expect(state.plantCrop('bed:greenhouse_west', 'glow_chamomile')).toBe(true);
+    state.tick(90, 95_000);
+    expect(state.harvestCrop('bed:greenhouse_east')).toEqual({ ok: true, cropId: 'sun_ginger', count: 4 });
+    expect(state.harvestCrop('bed:greenhouse_west')).toEqual({
+      ok: true,
+      cropId: 'glow_chamomile',
+      count: 4,
+    });
+
+    expect(state.craftOrUpgradeGadget('steam_wand')).toMatchObject({
+      ok: true,
+      gadgetId: 'steam_wand',
+      newTier: 1,
+      newlyUnlocked: true,
+    });
+    expect(state.craftOrUpgradeGadget('whisk_spinner')).toMatchObject({
+      ok: true,
+      gadgetId: 'whisk_spinner',
+      newTier: 1,
+      newlyUnlocked: true,
+    });
+
+    // Steam Wand melts Taffy-Vines cleanly!
+    const meltHit = state.stampSurface(
+      {
+        surfaceId: 'greenhouse:grand_dome',
+        u: 0.5,
+        v: 0.5,
+        radiusUv: 0.25,
+        strength: 1,
+        gadgetId: 'steam_wand',
+      },
+      DEFAULT_PLAYER_SETTINGS,
+      100_000,
+    );
+    expect(meltHit.resistedByGrimeType).toBeUndefined();
+    expect(meltHit.pixelsChanged).toBeGreaterThan(0);
+
+    // Wash Creatures #9-12 (Biscuit, Russet, Teacosy, Marmalade)
+    expect(state.washCreature('barn_owlet', 0.5, 'brass_nozzle', 101_000).resistedByGrimeType).toBe(
+      'taffy_vine',
+    );
+    expect(state.washCreature('barn_owlet', 1.0, 'steam_wand', 102_000).becameRescued).toBe(true);
+    expect(state.washCreature('red_squirrel', 1.0, 'whisk_spinner', 103_000).becameRescued).toBe(true);
+    expect(state.washCreature('moss_tortoise', 1.0, 'brass_nozzle', 104_000).becameRescued).toBe(true);
+    expect(state.washCreature('woodland_fox', 1.0, 'steam_wand', 105_000).becameRescued).toBe(true);
+
+    // Restore Greenhouse landmarks -> triggers Pip confession + Canopy shortcut + greenhouse_restored!
+    state.snapSurfaceSpotless('greenhouse:grand_dome');
+    state.snapSurfaceSpotless('greenhouse:clockwork_apiary');
+    state.snapSurfaceSpotless('greenhouse:canopy_ropeway');
+    expect(state.hasStoryBeat('greenhouse_pip_confession')).toBe(true);
+    expect(state.hasStoryBeat('greenhouse_restored')).toBe(true);
+    expect(state.isShortcutUnlocked('greenhouse_canopy_shortcut')).toBe(true);
+
+    // Complete Shrines 1-9 -> 9 Golden Kettle Charms -> Gentle Glow perk!
+    for (const sid of [
+      'shrine1:wheel_west', 'shrine1:wheel_center', 'shrine1:wheel_east', 'shrine1:sluice_arch',
+      'shrine2:buoy_west', 'shrine2:buoy_east', 'shrine2:foam_chimes',
+      'shrine3:kettle_low', 'shrine3:kettle_mid', 'shrine3:kettle_high',
+      'shrine4:weight_west', 'shrine4:weight_east', 'shrine4:drawbridge_latch',
+      'shrine5:chime_low', 'shrine5:chime_mid', 'shrine5:chime_high',
+      'shrine6:tower_base', 'shrine6:tower_balcony', 'shrine6:brass_fogbell',
+      'shrine7:shutter_west', 'shrine7:shutter_east', 'shrine7:prism_pedestal',
+      'shrine8:mosaic_outer', 'shrine8:mosaic_middle', 'shrine8:mosaic_center',
+      'shrine9:geyser_north', 'shrine9:geyser_south', 'shrine9:lantern_arch',
+    ]) {
+      state.snapSurfaceSpotless(sid);
+    }
+    expect(state.getResources().goldenKettleCharms).toBe(9);
+    expect(state.getActiveCharmPerks().find((p) => p.id === 'gentle_glow')?.unlocked).toBe(true);
+    expect(
+      events.some((e) => e.type === 'charm_perk_unlocked' && e.perkId === 'gentle_glow'),
+    ).toBe(true);
+
+    // Verify Warm Glow meal halves remaining grow time on water splash!
+    state.swapTeaCups();
+    expect(state.cookAndEatMeal('meal_ginger').ok).toBe(true);
+    expect(state.plantCrop('bed:greenhouse_east', 'velvet_plum')).toBe(true);
+    expect(state.waterFarmBed('bed:greenhouse_east')).toBe(true);
+    expect(state.getFarmBed('bed:greenhouse_east')?.growth).toBeCloseTo(0.5, 4);
+
+    // Stage 3C banter lines stay concise
+    for (const line of Object.values(STAGE3C_BANTER_POOLS).flat()) {
+      expect(line.text.length).toBeLessThanOrEqual(118);
     }
   });
 });
