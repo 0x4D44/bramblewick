@@ -723,9 +723,16 @@ export function mountStage1Game(
   }
 
   function hydrateGameState(save: ReturnType<typeof createFreshSaveData>, isFresh: boolean): void {
+    hud.clearDialoguePill();
+    hud.hideSmartSwapPrompt();
     gameState = new GameState(save, STAGE2_ALL_SURFACES, performance.now());
     attachGameStateEvents(gameState);
-    if (isFresh && !gameState.hasStoryBeat('kitchen_washer_picked_up')) {
+    if (
+      isFresh &&
+      gameState.getCurrentZone() === 'kitchen' &&
+      !gameState.hasStoryBeat('bram_and_pip_introduced') &&
+      !gameState.hasStoryBeat('kitchen_washer_picked_up')
+    ) {
       gameState.pickUpWasher();
     }
     kitchenSpotlessCelebrated = gameState.getZoneProgress('kitchen').allSpotless;
@@ -832,6 +839,7 @@ export function mountStage1Game(
     stickyWashRemainingSec = 0;
     activeTarget = null;
     hud.updateTargetSurface(null);
+    hud.clearDialoguePill();
     hud.hideSmartSwapPrompt();
     syncHudStatsImmediate();
     updateContextualPrompts();

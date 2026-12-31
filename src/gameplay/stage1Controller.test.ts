@@ -497,6 +497,12 @@ describe('mountStage1Game (Stage1Controller)', () => {
 
     await handle.ready;
     expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(24);
+    // Mid-game save must never fire Kitchen Cold-Open dialogue pill
+    expect(
+      (host.querySelector('[data-testid="hud-dialogue-pill"]') as HTMLElement).classList.contains(
+        'is-visible',
+      ),
+    ).toBe(false);
 
     // 1. Cook Bram's Terrible Meal in Kitchen -> stacks cleanly with Proper Cuppa!
     mock.setNextNearbyPoi({ kind: 'stove_meals', label: "Bram's Terrible Meals", distance: 1.0 });
