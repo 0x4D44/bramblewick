@@ -1,9 +1,11 @@
 # Bramblewick — Project Status
 
-**Current stage:** Stage 5 — Release (`v1.0.2` Live at `/bramblewick/`, `v1.0.1` snapshotted in `rollback/`, awaiting final live Step 5B verification & Almanac entry)
+**Current stage:** Stage 5 — **COMPLETE** (`v1.0.2` Live at `/bramblewick/`, `v1.0.1` snapshotted in `rollback/`, Almanac entry live on `0x4d44.github.io`)
 **Repository:** `https://github.com/0x4D44/bramblewick`
-**Live release URL:** `https://0x4d44.github.io/bramblewick/` *(v1.0.2 live release — storage prefix `bramblewick`, zero `PREVIEW` badge)*
+**Live release URL:** `https://0x4d44.github.io/bramblewick/` *(v1.0.2 live release — commit `04e9f45`, storage prefix `bramblewick`, zero `PREVIEW` badge)*
+**Almanac URL:** `https://0x4d44.github.io/` *(listed under The Games Room & `games` filter, linking to `/bramblewick/`)*
 **Preview URL:** `https://0x4d44.github.io/bramblewick/preview/` *(updated on every green merge to `main` — isolated storage prefix `bramblewick-preview`)*
+**Rollback Snapshot:** `https://0x4d44.github.io/bramblewick/rollback/` *(auto-archived `v1.0.1` at `cfbc1e7`; immutable tags `v1.0.0`, `v1.0.1`, `v1.0.2` preserved)*
 
 ## Stage Checklist
 
@@ -16,7 +18,7 @@
 | 2 | Vertical slice (one field, 2 crops, 2 gadgets, 1 shrine, 1 creature; 20 mins at final quality) | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-2` (`programs: 8`, `drawCalls: 43–87`, 0.88 MB raw, lossless `v1->v2`) |
 | 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | Complete | **3A** (`stage-3a`), **3B** (`stage-3b`), **3C** (`stage-3c`), **3D** (`stage-3d`) ALL first-shot PASS (`programs: 9`, `drawCalls: 35–91` across all 18 zones, 101 surfaces, 1.18 MB raw, lossless `v1->v6`) |
 | 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | Complete | Both `@verifier` & `@playtester` first-shot PASS; tagged `stage-4` (`101/101` tests, 7 golden saves, 0%→100% economy proof) |
-| 5 | Release (v1.0 live at `/bramblewick/`, rollback snapshot, Almanac entry in `0x4d44.github.io`, `HANDOVER.md`) | In review (5B) | `v1.0.2` tagged & published live at `/bramblewick/` (fixing Climax `worldCenter` + `LatheGeometry` UV reachability across all 101 surfaces, with `v1.0.1` snapshotted in `rollback/`); `HANDOVER.md` authored; awaiting live Step 5B PASS before Almanac entry |
+| 5 | Release (v1.0 live at `/bramblewick/`, rollback snapshot, Almanac entry in `0x4d44.github.io`, `HANDOVER.md`) | Complete | `v1.0.2` (`04e9f45`) live at `/bramblewick/` (1.18 MB raw / 0.36 MB gzipped, `v1.0.1` in `rollback/`); full live brand-new-save → 3-Phase Climax → Ending touch-only playthrough PASS (WebKit 27.2, `0` errors); Almanac entry added to `0x4d44.github.io`; `HANDOVER.md` complete |
 
 ## Merge-to-`main` Quality Gates
 
