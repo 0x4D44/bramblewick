@@ -85,7 +85,7 @@ Build-time env `VITE_CHANNEL` (`'release'` or `'preview'`) defines `APP_CHANNEL`
 ### Versioned Migrations & Golden Saves (`src/core/migrations.ts`)
 - Pure, deterministic pipeline: `migrateSave(raw)` validates `schemaVersion`, steps cleanly `v1 → v2 → ... → CURRENT_SCHEMA_VERSION`, fills new defaults without losing existing progress, and rejects unknown future versions gracefully (offering backup export rather than clobbering!).
 - **Safe Non-Destructive Upgrade:** When an older save migrates on load, the upgraded record writes into the **next rolling slot**, keeping the original pre-migration slot intact as a fallback.
-- **Golden Save Gate:** Every stage (`Stage 1` through `Stage 5`) commits an immutable golden save JSON fixture under `tests/fixtures/golden-saves/` (including mid-wash masks, planted beds, gadgets, rescued animals, mug swaps). Vitest runs migration + round-trip checksum checks on ALL previous golden saves on every merge.
+- **Golden Save Gate:** Every playable milestone (`Stage 1`, `Stage 2`, `Stage 3A`–`3D`, `Stage 4`) commits an immutable golden save JSON fixture under `tests/fixtures/golden-saves/` (including mid-wash masks, planted beds, gadgets, rescued animals, mug swaps). Vitest runs migration + round-trip checksum checks on ALL previous golden saves on every merge.
 
 ### Single-File "Back Up My Farm" & "Restore My Farm" (`src/core/backup.ts`)
 - Export produces one tidy JSON file named `bramblewick-farm-YYYY-MM-DD.bramblewick.json` containing `{ magic: 'BRAMBLEWICK_BACKUP_V1', channel, exportedAt, schemaVersion, checksum, summary, data }`.
