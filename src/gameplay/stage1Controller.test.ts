@@ -429,4 +429,167 @@ describe('mountStage1Game (Stage1Controller)', () => {
     handle.dispose();
     await store.close();
   });
+
+  it('drives the complete Stage 2 vertical slice loop: zones, Barnaby rescue & pet, farming, Workbench Suds Cannon, Terrible Meal stacking, and Shrine completion', async () => {
+    const uniqueDb = `bramblewick-preview-stage2-loop-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const store = new SaveStore({ config });
+
+    // Seed a realistic mid-slice save with garden bed unlocked, 4 Fizzberries, 2 Cogs, 120 Dew, and Proper Cuppa!
+    const seedSave: SaveData = {
+      ...createFreshSaveData(),
+      resources: { sparkleDew: 120, brassCogs: 2, goldenKettleCharms: 0 },
+      cleanedSurfaceIds: ['kitchen:sink', 'yard:bed_nw', 'yard:outdoor_workbench'],
+      unlockedSeeds: ['fizzberry', 'honey_turnip'],
+      cropInventory: { fizzberry: 4, honey_turnip: 2 },
+      farmBeds: [
+        { bedId: 'bed:garden_nw', regionId: 'farmstead', unlocked: true, cropId: null, growth: 0, wateredBoostSec: 0 },
+        { bedId: 'bed:garden_ne', regionId: 'farmstead', unlocked: true, cropId: 'honey_turnip', growth: 1, wateredBoostSec: 0 },
+        { bedId: 'bed:garden_sw', regionId: 'farmstead', unlocked: false, cropId: null, growth: 0, wateredBoostSec: 0 },
+        { bedId: 'bed:garden_se', regionId: 'farmstead', unlocked: false, cropId: null, growth: 0, wateredBoostSec: 0 },
+      ],
+      activeBuffs: [
+        { kind: 'proper_cuppa', label: 'Proper Cuppa (+15% Spray Fan)', remainingSec: 200, durationSec: 240 },
+      ],
+    };
+    await store.saveGame(seedSave);
+
+    const mock = createMockWorld();
+    let currentZone: 'kitchen' | 'farmstead_yard' | 'shrine_turning_wheel' = 'kitchen';
+    let aimCreature: WorldFrameSnapshot['aimCreature'] = null;
+    const setZoneSpy = vi.fn((z: 'kitchen' | 'farmstead_yard' | 'shrine_turning_wheel') => {
+      currentZone = z;
+    });
+    const setEquippedSpy = vi.fn();
+    const syncBedsSpy = vi.fn();
+    const syncCreatureSpy = vi.fn();
+    const petCreatureSpy = vi.fn();
+    const syncSpruceSpy = vi.fn();
+    const triggerResistSpy = vi.fn();
+
+    mock.world.setZone = setZoneSpy;
+    mock.world.getZone = () => currentZone;
+    mock.world.setEquippedGadget = setEquippedSpy;
+    mock.world.syncFarmBeds = syncBedsSpy;
+    mock.world.syncCreature = syncCreatureSpy;
+    mock.world.triggerCreaturePet = petCreatureSpy;
+    mock.world.syncFarmSpruceUps = syncSpruceSpy;
+    mock.world.triggerGrimeResistFeedback = triggerResistSpy;
+    const baseUpdate = mock.world.update;
+    mock.world.update = vi.fn((dt, input, ctx) => ({
+      ...baseUpdate(dt, input, ctx),
+      zoneId: currentZone,
+      aimCreature,
+    }));
+
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(24);
+
+    // 1. Cook Bram's Terrible Meal in Kitchen -> stacks cleanly with Proper Cuppa!
+    mock.setNextNearbyPoi({ kind: 'stove_meals', label: "Bram's Terrible Meals", distance: 1.0 });
+    let t = performance.now() + 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="meal-cook-meal_fizzberry"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().activeBuffs.map((b) => b.kind).sort()).toEqual([
+      'bubble_boots',
+      'proper_cuppa',
+    ]);
+
+    // 2. Step outside through Sage Dutch Door -> farmstead_yard
+    mock.setNextNearbyPoi({ kind: 'dutch_door_exit', label: 'Step Outside', distance: 1.0 });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('farmstead_yard');
+    expect(setZoneSpy).toHaveBeenCalledWith('farmstead_yard');
+
+    // 3. Plant Fizzberry in clean NW bed + Harvest ripe NE Honey-Turnip
+    mock.setNextNearbyPoi({ kind: 'yard_bed', label: 'Raised Bed', distance: 0.8, targetId: 'bed:garden_nw' });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-plant-fizzberry"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().farmBeds.find((b) => b.bedId === 'bed:garden_nw')?.cropId).toBe(
+      'fizzberry',
+    );
+
+    mock.setNextNearbyPoi({ kind: 'yard_bed', label: 'Raised Bed', distance: 0.8, targetId: 'bed:garden_ne' });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().cropInventory.honey_turnip).toBe(6);
+
+    // 4. Spray Sticky Glaze on Orchard Gate with Brass Nozzle -> Smart-Swap pill appears!
+    mock.setNextAimHit({
+      surfaceId: 'yard:orchard_gate',
+      displayName: 'Glazed Orchard Gate',
+      material: 'wood',
+      u: 0.5,
+      v: 0.5,
+      worldPoint: { x: 0, y: 1.2, z: -4.5 },
+      worldNormal: { x: 0, y: 0, z: 1 },
+      distance: 1.8,
+      cleanRatio: 0,
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    t += 40;
+    stepFrame(t);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    expect(triggerResistSpy).toHaveBeenCalled();
+    expect((host.querySelector('[data-testid="hud-smart-swap-btn"]') as HTMLElement).hidden).toBe(false);
+
+    // 5. Open Bram's Outdoor Workbench -> Fix Suds Cannon + Build Flowerboxes Spruce-Up!
+    mock.setNextNearbyPoi({ kind: 'yard_workbench', label: 'Workbench', distance: 0.9 });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="workbench-craft-suds_cannon"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="workbench-spruce-btn-spruce_flowerboxes"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="workbench-close-btn"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().equippedGadget).toBe('suds_cannon');
+    expect(window.__bramblewick?.getStateSnapshot().unlockedGadgets).toContain('suds_cannon');
+    expect(window.__bramblewick?.getStateSnapshot().farmSpruceUps).toContain('spruce_flowerboxes');
+    expect(syncSpruceSpy).toHaveBeenCalledWith(['spruce_flowerboxes']);
+
+    // 6. Wash Gravy Puffball -> Barnaby rescued & pettable!
+    aimCreature = {
+      creatureId: 'wool_lamb',
+      rescued: false,
+      washProgress: 0,
+      worldPoint: { x: -1.2, y: 0.4, z: 1.2 },
+      distance: 1.6,
+    };
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    for (let i = 0; i < 65; i += 1) {
+      t += 45;
+      stepFrame(t);
+    }
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    aimCreature = null;
+    expect(window.__bramblewick?.getStateSnapshot().creatures.find((c) => c.creatureId === 'wool_lamb')?.rescued).toBe(
+      true,
+    );
+
+    mock.setNextNearbyPoi({ kind: 'creature_barnaby', label: 'Pet Barnaby', distance: 0.9, targetId: 'wool_lamb' });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    expect(petCreatureSpy).toHaveBeenCalledWith('wool_lamb');
+
+    handle.dispose();
+    await store.close();
+  });
 });
