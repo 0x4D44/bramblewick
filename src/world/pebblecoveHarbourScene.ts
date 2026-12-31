@@ -485,11 +485,13 @@ export function buildPebblecoveHarbourScene(
     stepsGroup.position.set(-7.25, 0, -2.15);
     root.add(stepsGroup);
 
+    // Non-overlapping stepped treads (zero buried washable faces — upper step rests on static stone base!)
     const stepsParts: WashableSubPart[] = [
       ...buildVisibleBoxParts({
-        width: 1.85,
+        width: 0.6,
         height: 0.32,
         depth: 1.95,
+        offsetX: 0.625,
         offsetY: 0.16,
         faces: { py: true, px: true, pz: false, nx: false, nz: false, ny: false },
         uvScale: 0.9,
@@ -505,6 +507,8 @@ export function buildPebblecoveHarbourScene(
       }),
     ];
     staticDecorParts.push(
+      // Solid stone plinth beneath the upper step so lower washable tread has zero buried area
+      { geometry: transformGeometry(new THREE.BoxGeometry(1.25, 0.32, 1.95), [-7.55, 0.16, -2.15]), color: '#DFD4BE' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.24, 1.15, 0.24), [-8.0, 0.58, -3.1]), color: '#E2D6C0' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.24, 1.15, 0.24), [-8.0, 0.58, -1.2]), color: '#E2D6C0' },
     );

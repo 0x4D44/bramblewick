@@ -531,21 +531,22 @@ export function buildSunmallowOrchardScene(
     pergolaGroup.position.set(4.1, 0, -3.3);
     root.add(pergolaGroup);
 
-    // Wide unobstructed painted-wood garden bench & clover trellis deck (100% reachable!)
+    // Non-overlapping painted-wood garden bench & exposed front clover deck (zero buried washable faces!)
     const pergolaParts: WashableSubPart[] = [
       ...buildVisibleBoxParts({
         width: 2.35,
         height: 0.2,
-        depth: 1.45,
+        depth: 0.735,
         offsetY: 0.1,
+        offsetZ: 0.3575,
         faces: { py: true, pz: true, px: false, nx: false, nz: false, ny: false },
         uvScale: 0.9,
       }),
       ...buildVisibleBoxParts({
         width: 1.95,
-        height: 0.52,
+        height: 0.5,
         depth: 0.62,
-        offsetY: 0.44,
+        offsetY: 0.45,
         offsetZ: -0.32,
         faces: { py: true, pz: true, px: false, nx: false, nz: false, ny: false },
         uvScale: 1.0,
@@ -553,6 +554,8 @@ export function buildSunmallowOrchardScene(
     ];
 
     staticDecorParts.push(
+      // Rear timber deck base beneath the bench so lower washable deck has zero buried area
+      { geometry: transformGeometry(new THREE.BoxGeometry(2.35, 0.2, 0.715), [4.1, 0.1, -3.6675]), color: '#E6DBC5' },
       // Pergola timber corner posts, sunlit overhead trellis beams & blooming clover garlands!
       { geometry: transformGeometry(new THREE.BoxGeometry(0.16, 2.25, 0.16), [2.98, 1.12, -3.95]), color: '#F2E7D2' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.16, 2.25, 0.16), [5.22, 1.12, -3.95]), color: '#F2E7D2' },

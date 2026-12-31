@@ -288,4 +288,125 @@ describe('Stage 4 Polish: Obstacle Push-Out, Personal Cup Fidelity, 18-Zone Budg
     expect(container.childElementCount).toBe(0);
     container.remove();
   });
+
+  it('guarantees zero stacked/buried upward-facing washable faces across ALL 101 surfaces in ALL 18 zones (#156)', () => {
+    const textures = createKitchenTextureLibrary();
+    const builds = [
+      buildFarmhouseKitchenScene(textures),
+      buildFarmsteadYardScene(textures),
+      buildShrineTurningWheelScene(textures),
+      buildSunmallowOrchardScene(textures),
+      buildShrineFoamBridgeScene(textures),
+      buildShrineThreeKettlesScene(textures),
+      buildPebblecoveHarbourScene(textures),
+      buildShrineCrackedShellScene(textures),
+      buildShrineHarbourRooftopsScene(textures),
+      buildShrineSingingBellScene(textures),
+      buildMossglassGreenhouseScene(textures),
+      buildShrineSteamedGlassScene(textures),
+      buildShrineWhirlingBrushScene(textures),
+      buildShrineLanternGroveScene(textures),
+      buildTeapotPeakScene(textures),
+      buildShrineFourWindsScene(textures),
+      buildShrinePrismArchScene(textures),
+      buildShrineGrandKettleScene(textures),
+    ];
+
+    const raycaster = new THREE.Raycaster();
+    // 5 escape rays: straight up + 4 oblique 45-deg player viewing angles.
+    // A +Y point is buried if flush-capped (< 0.06m above) OR trapped in all 5 directions!
+    const escapeDirs = [
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 0.7071, 0.7071),
+      new THREE.Vector3(0, 0.7071, -0.7071),
+      new THREE.Vector3(0.7071, 0.7071, 0),
+      new THREE.Vector3(-0.7071, 0.7071, 0),
+    ];
+    const v0 = new THREE.Vector3();
+    const v1 = new THREE.Vector3();
+    const v2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    const cross = new THREE.Vector3();
+    const samplePt = new THREE.Vector3();
+    const hits: THREE.Intersection[] = [];
+
+    let totalSurfacesChecked = 0;
+    for (const build of builds) {
+      build.root.updateMatrixWorld(true);
+      for (const entry of build.surfaces.values()) {
+        totalSurfacesChecked += 1;
+        const geo = entry.mesh.geometry;
+        const pos = geo.getAttribute('position');
+        const idx = geo.getIndex();
+        const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+        const origSide = entry.mesh.material instanceof THREE.Material ? entry.mesh.material.side : THREE.FrontSide;
+        if (entry.mesh.material instanceof THREE.Material) {
+          entry.mesh.material.side = THREE.DoubleSide;
+        }
+
+        let totalArea = 0;
+        let buriedUpArea = 0;
+        for (let t = 0; t < triCount; t += 1) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3;
+          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          v0.fromBufferAttribute(pos, i0).applyMatrix4(entry.mesh.matrixWorld);
+          v1.fromBufferAttribute(pos, i1).applyMatrix4(entry.mesh.matrixWorld);
+          v2.fromBufferAttribute(pos, i2).applyMatrix4(entry.mesh.matrixWorld);
+          e1.subVectors(v1, v0);
+          e2.subVectors(v2, v0);
+          cross.crossVectors(e1, e2);
+          const area = cross.length() * 0.5;
+          if (area < 1e-6) continue;
+          totalArea += area;
+
+          // Check upward-facing triangles (+Y) for stacked/buried washable faces directly above them
+          const normalY = cross.y / (area * 2);
+          if (normalY > 0.7) {
+            const samples: ReadonlyArray<readonly [number, number]> = [
+              [1 / 3, 1 / 3],
+              [0.15, 0.15],
+              [0.7, 0.15],
+              [0.15, 0.7],
+            ];
+            let occludedCount = 0;
+            for (const [u, v] of samples) {
+              const w = 1 - u - v;
+              samplePt
+                .set(
+                  v0.x * w + v1.x * u + v2.x * v,
+                  v0.y * w + v1.y * u + v2.y * v + 0.015,
+                  v0.z * w + v1.z * u + v2.z * v,
+                );
+              let blockedAll = true;
+              for (let d = 0; d < escapeDirs.length; d += 1) {
+                raycaster.set(samplePt, escapeDirs[d]);
+                hits.length = 0;
+                raycaster.intersectObject(entry.mesh, false, hits);
+                const hitClose = hits.length > 0 && hits[0].distance < 1.5;
+                if (!hitClose) {
+                  blockedAll = false;
+                  break;
+                }
+              }
+              if (blockedAll) {
+                occludedCount += 1;
+              }
+            }
+            buriedUpArea += area * (occludedCount / samples.length);
+          }
+        }
+
+        if (entry.mesh.material instanceof THREE.Material) {
+          entry.mesh.material.side = origSide;
+        }
+        const buriedRatio = totalArea > 0 ? buriedUpArea / totalArea : 0;
+        expect(buriedRatio, `${entry.surfaceId} buried +Y ratio`).toBeLessThan(0.02);
+      }
+      build.dispose();
+    }
+    expect(totalSurfacesChecked).toBe(101);
+    textures.dispose();
+  });
 });

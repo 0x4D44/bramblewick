@@ -950,13 +950,13 @@ export function buildFarmhouseKitchenScene(
       color: '#E7DCC8',
     });
 
-    // Washable hero contraption geometry: ONLY room-facing faces (+X/+Z/+Y breadmaker + room-facing 230-deg copper cauldron & chimney)!
+    // Washable hero contraption geometry: ONLY exposed room-facing faces (+X/+Z breadmaker — top +Y sits directly under cauldron & uses clean copper lid!)
     const breadmakerParts = buildVisibleBoxParts({
       width: 0.96,
       height: 0.56,
       depth: 0.92,
       offsetY: 0.38,
-      faces: { pz: true, px: true, nz: false, py: true, nx: false, ny: false },
+      faces: { pz: true, px: true, nz: false, py: false, nx: false, ny: false },
       uvScale: 1.0,
       bottomAo: 0.14,
     });
