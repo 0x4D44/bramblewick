@@ -13,6 +13,7 @@ import {
   type AlmanacSummary,
   type BackupEnvelope,
   type CharmPerkStatus,
+  type ClimaxStateSummary,
   type CreatureId,
   type CreatureState,
   type CropId,
@@ -49,8 +50,10 @@ import {
   MEALS_CATALOG,
   SHRINE_MAP,
 } from '../data/catalog';
-import { STAGE3C_ALL_SURFACES, STAGE3C_SURFACE_MAP } from '../data/greenhouse';
 import { ALL_ZONE_LABELS } from '../data/orchard';
+import { STAGE3D_ALL_SURFACES } from '../data/peak';
+
+const STAGE3D_SURFACE_MAP = new Map(STAGE3D_ALL_SURFACES.map((s) => [s.surfaceId, s]));
 import { PERSONAL_DETAILS } from '../data/personal';
 import {
   APP_BUILD_ID,
@@ -64,6 +67,7 @@ import { InputManager } from '../input/inputManager';
 import type { RendererPerfStats, WebGLMode } from '../render/renderer';
 import { registerServiceWorker, type SwRegistrationHandle } from '../sw/register';
 import type { AlmanacViewModel } from '../ui/almanacDrawer';
+import type { EndingViewModel } from '../ui/endingOverlay';
 import {
   BramblewickHud,
   type GadgetTrayItem,
@@ -108,6 +112,10 @@ const ZONE_HUD_LABELS: Readonly<Record<string, string>> = {
   shrine_steamed_glass: 'Steamed Glass',
   shrine_whirling_brush: 'Whirling Brush',
   shrine_lantern_grove: 'Lantern Grove',
+  teapot_peak: 'Teapot Peak',
+  shrine_four_winds: 'Four Winds',
+  shrine_prism_arch: 'Prism Arch',
+  shrine_grand_kettle: 'Grand Kettle',
 };
 
 const SURFACE_TO_BED_ID: Readonly<Record<string, string>> = {
@@ -121,6 +129,8 @@ const SURFACE_TO_BED_ID: Readonly<Record<string, string>> = {
   'harbour:bed_south': 'bed:harbour_south',
   'greenhouse:bed_east': 'bed:greenhouse_east',
   'greenhouse:bed_west': 'bed:greenhouse_west',
+  'peak:bed_west': 'bed:peak_west',
+  'peak:bed_east': 'bed:peak_east',
 };
 
 const SHRINE_ZONE_TO_ID: Readonly<Record<string, ShrineId>> = {
@@ -133,6 +143,9 @@ const SHRINE_ZONE_TO_ID: Readonly<Record<string, ShrineId>> = {
   shrine_steamed_glass: 'shrine_steamed_glass',
   shrine_whirling_brush: 'shrine_whirling_brush',
   shrine_lantern_grove: 'shrine_lantern_grove',
+  shrine_four_winds: 'shrine_four_winds',
+  shrine_prism_arch: 'shrine_prism_arch',
+  shrine_grand_kettle: 'shrine_grand_kettle',
 };
 
 const ACTIVE_SHRINE_IDS: readonly ShrineId[] = [
@@ -145,6 +158,9 @@ const ACTIVE_SHRINE_IDS: readonly ShrineId[] = [
   'shrine_steamed_glass',
   'shrine_whirling_brush',
   'shrine_lantern_grove',
+  'shrine_four_winds',
+  'shrine_prism_arch',
+  'shrine_grand_kettle',
 ] as const;
 
 const REGION_DISPLAY_LABELS: Readonly<Record<string, string>> = {
@@ -170,6 +186,8 @@ const GADGET_TRAY_SHORT_LABELS: Readonly<Partial<Record<GadgetId, string>>> = {
   kettle_hopper: 'Hopper',
   steam_wand: 'Steam',
   whisk_spinner: 'Whisk',
+  gale_bellows: 'Gale',
+  prism_sprayer: 'Prism',
 };
 
 function zoneToMusicTheme(zoneId: ZoneId): MusicThemeId {
@@ -200,12 +218,27 @@ function zoneToMusicTheme(zoneId: ZoneId): MusicThemeId {
       return 'shrine_whirling_brush';
     case 'shrine_lantern_grove':
       return 'shrine_lantern_grove';
+    case 'teapot_peak':
+      return 'teapot_peak';
+    case 'shrine_four_winds':
+      return 'shrine_four_winds';
+    case 'shrine_prism_arch':
+      return 'shrine_prism_arch';
+    case 'shrine_grand_kettle':
+      return 'shrine_grand_kettle';
     default:
       return 'kitchen';
   }
 }
 
 function parentZoneForShrine(zoneId: ZoneId): ZoneId {
+  if (
+    zoneId === 'shrine_four_winds' ||
+    zoneId === 'shrine_prism_arch' ||
+    zoneId === 'shrine_grand_kettle'
+  ) {
+    return 'teapot_peak';
+  }
   if (
     zoneId === 'shrine_steamed_glass' ||
     zoneId === 'shrine_whirling_brush' ||
@@ -276,6 +309,8 @@ export interface BramblewickStateSnapshot {
   readonly mealsTasted: readonly MealId[];
   readonly unlockedShortcuts: readonly string[];
   readonly storyBeats: readonly StoryBeatId[];
+  readonly climax: ClimaxStateSummary;
+  readonly endingCompleted: boolean;
   readonly activeTarget: TargetSurfaceSnapshot | null;
   readonly nearbyInteraction: NearbyInteraction | null;
   readonly settings: PlayerSettings;
@@ -388,7 +423,7 @@ export function mountStage1Game(
   let world: Stage1WorldController | null = null;
   let input: InputManager | null = null;
   let swHandle: SwRegistrationHandle | null = null;
-  let gameState: GameState = new GameState(createFreshSaveData(), STAGE3C_ALL_SURFACES, performance.now());
+  let gameState: GameState = new GameState(createFreshSaveData(), STAGE3D_ALL_SURFACES, performance.now());
   let unsubGameEvents: (() => void) | null = null;
 
   // Save orchestration state
@@ -482,6 +517,41 @@ export function mountStage1Game(
     };
   }
 
+  function buildEndingViewModel(): EndingViewModel {
+    const summary = gameState.getAlmanacSummary();
+    return {
+      overallCleanPct: summary.overallCleanRatio * 100,
+      spotlessSurfaces: summary.spotlessSurfaces,
+      totalSurfaces: summary.totalSurfaces,
+      rescuedAnimalsCount: summary.rescuedCreaturesCount,
+      totalAnimalsCount: summary.totalCreaturesCount,
+      goldenKettleCharms: summary.goldenKettleCharms,
+      totalShrinesCount: summary.totalShrinesCount,
+      curiosFoundCount: summary.curiosFoundCount,
+      totalCuriosCount: summary.totalCuriosCount,
+      mealsTastedCount: summary.mealsTastedCount,
+      mugSwaps: summary.mugSwaps,
+    };
+  }
+
+  function triggerHeartfeltEndingFlow(): void {
+    gameState.completeEnding();
+    if (gameState.getCurrentZone() !== 'kitchen') {
+      transitionToZone('kitchen');
+    }
+    world?.setEndingCompleted?.(true);
+    world?.setTeaTrayState(false);
+    world?.setProperCuppaActive(true);
+    world?.triggerBramReaction('wave');
+    audio.playEndingFanfare();
+    audio.setMusicTheme('ending_lullaby');
+    syncHudStatsImmediate();
+    updateContextualPrompts();
+    hud.openEndingOverlay(buildEndingViewModel());
+    dirtySinceLastSave = true;
+    void requestAutosave();
+  }
+
   function buildMealsViewModels(): readonly TerribleMealCardModel[] {
     const tasted = new Set(gameState.getMealsTasted());
     const activeMealIds = new Set(
@@ -490,23 +560,26 @@ export function mountStage1Game(
         .map((b) => b.sourceMealId)
         .filter((id): id is MealId => Boolean(id)),
     );
+    const endingDone = gameState.isEndingCompleted();
 
-    return MEALS_CATALOG.filter((m) => m.cropId !== null).map((m) => {
-      const cropId = m.cropId as CropId;
-      const cropDef = CROP_MAP.get(cropId);
-      return {
-        mealId: m.mealId,
-        cropId,
-        cropName: cropDef?.name ?? cropId,
-        cropOwned: gameState.getCropCount(cropId),
-        grandName: m.bramName,
-        visualLook: m.visualLook,
-        pipNote: m.pipNote,
-        buffLabel: m.buffLabel,
-        tasted: tasted.has(m.mealId),
-        active: activeMealIds.has(m.mealId),
-      };
-    });
+    return MEALS_CATALOG.filter((m) => m.cropId !== null || (endingDone && m.mealId === 'meal_honest_soup')).map(
+      (m) => {
+        const cropId = m.cropId ?? 'frost_leek';
+        const cropDef = m.cropId ? CROP_MAP.get(m.cropId) : undefined;
+        return {
+          mealId: m.mealId,
+          cropId,
+          cropName: m.cropId ? cropDef?.name ?? m.cropId : 'Bram’s Hand-Made Pot (Free)',
+          cropOwned: m.cropId ? gameState.getCropCount(m.cropId) : 1,
+          grandName: m.bramName,
+          visualLook: m.visualLook,
+          pipNote: m.pipNote,
+          buffLabel: m.buffLabel,
+          tasted: tasted.has(m.mealId),
+          active: activeMealIds.has(m.mealId),
+        };
+      },
+    );
   }
 
   function buildAlmanacViewModel(): AlmanacViewModel {
@@ -641,7 +714,11 @@ export function mountStage1Game(
                 ? 'Try it on Taffy-Vines!'
                 : gadgetId === 'whisk_spinner'
                   ? 'Swirl wide glowing foam rings across mosaic floors!'
-                  : 'Try it on Sticky Glaze!';
+                  : gadgetId === 'gale_bellows'
+                    ? 'Gust misted highland ridges and windmills clean!'
+                    : gadgetId === 'prism_sprayer'
+                      ? 'Dissolves Royal Crust and every grime in rainbow ribbons!'
+                      : 'Try it on Sticky Glaze!';
         hud.showInfoToast(
           res.newlyUnlocked
             ? `✨ ${def?.name ?? gadgetId} fixed and ready! ${unlockTip}`
@@ -690,6 +767,16 @@ export function mountStage1Game(
       onHopClick: () => {
         audio.unlock();
         input?.triggerHop();
+      },
+      onEndingKeepPlaying: () => {
+        audio.setMusicTheme(zoneToMusicTheme(gameState.getCurrentZone()));
+        syncHudStatsImmediate();
+        updateContextualPrompts();
+        hud.showInfoToast(
+          '☕ Welcome home! Keep exploring, petting all 16 farm friends & clinking mugs whenever you like.',
+          'warm',
+          4800,
+        );
       },
       onPauseOpenChange: (open) => {
         paused = open;
@@ -823,8 +910,26 @@ export function mountStage1Game(
       switch (ev.type) {
         case 'surface_spotless': {
           world?.snapSurfaceSpotless(ev.surfaceId, true);
-          const def = STAGE3C_SURFACE_MAP.get(ev.surfaceId);
-          if (ev.surfaceId.startsWith('shrine1:')) {
+          const def = STAGE3D_SURFACE_MAP.get(ev.surfaceId);
+          if (ev.surfaceId === 'peak:roast_mist_vents') {
+            audio.playClimaxPhasePop(0);
+            audio.setMusicTheme('roast_climax');
+            hud.showClimaxPhaseToast(
+              1,
+              'Roast-Mist Vents Cleared',
+              'The highland breeze clears the swirl — dissolve the Royal Crust shell next!',
+            );
+          } else if (ev.surfaceId === 'peak:roast_royal_shell') {
+            audio.playClimaxPhasePop(1);
+            hud.showClimaxPhaseToast(
+              2,
+              'Royal Crust Shell Dissolved',
+              'Rainbow ribbons melt the shell — one final rinse on the Gravy Core!',
+            );
+          } else if (ev.surfaceId === 'peak:roast_gravy_core') {
+            audio.playClimaxPhasePop(2);
+            world?.triggerMarenCelebration();
+          } else if (ev.surfaceId.startsWith('shrine1:')) {
             audio.playWaterwheelSpin();
             syncShrineVisualsFromState();
           } else if (ev.surfaceId.startsWith('shrine3:') || ev.surfaceId.startsWith('shrine5:')) {
@@ -843,6 +948,16 @@ export function mountStage1Game(
                   ? 1
                   : 2;
             audio.playLanternChime(idx);
+            syncShrineVisualsFromState();
+          } else if (ev.surfaceId.startsWith('shrine10:')) {
+            audio.playGaleBellowsWhoosh();
+            syncShrineVisualsFromState();
+          } else if (ev.surfaceId.startsWith('shrine11:')) {
+            audio.playPrismSprayerChime();
+            syncShrineVisualsFromState();
+          } else if (ev.surfaceId.startsWith('shrine12:')) {
+            const idx = ev.surfaceId.endsWith('spout') ? 0 : ev.surfaceId.endsWith('handle') ? 1 : 2;
+            audio.playKettleChime(idx);
             syncShrineVisualsFromState();
           } else if (
             ev.surfaceId.startsWith('shrine2:') ||
@@ -924,6 +1039,12 @@ export function mountStage1Game(
               'warm',
               4600,
             );
+          } else if (ev.shortcutId === 'peak_cablecar_shortcut') {
+            hud.showInfoToast(
+              '🚠 Mountain Cable-Car gleams! Scenic express ride back to Bramblewick Farmyard open!',
+              'warm',
+              4600,
+            );
           }
           updateContextualPrompts();
           break;
@@ -958,7 +1079,9 @@ export function mountStage1Game(
                 ? 'Sunny Reservoir (+50% buff duration) unlocked!'
                 : ev.charmsTotal === 9
                   ? 'Gentle Glow (auto-highlights specks at 88%) unlocked!'
-                  : undefined;
+                  : ev.charmsTotal === 12
+                    ? "Gran's Master Shine (all 12 charms gleaming!) unlocked!"
+                    : undefined;
           hud.showShrineCompletedToast(def?.name ?? 'Pocket Shrine', def?.dewReward ?? 50, perkNote);
           syncHudStatsImmediate();
           dirtySinceLastSave = true;
@@ -984,6 +1107,12 @@ export function mountStage1Game(
               'warm',
               5200,
             );
+          } else if (ev.perkId === 'grans_master_shine') {
+            hud.showInfoToast(
+              '👑 12 Golden Kettle Charms — Gran’s Master Shine gleams across every gadget!',
+              'warm',
+              5400,
+            );
           }
           break;
         }
@@ -1002,11 +1131,20 @@ export function mountStage1Game(
           } else if (ev.beatId === 'greenhouse_pip_confession') {
             hud.showPipConfessionToast(
               "Pip's Quiet Confession",
-              'I nudged Bram’s Sunday Roast dial up so you’d stay by the kettle a little longer. Every cuppa since has been worth it.',
+              'I let Bram keep turning "warmth" up so you’d stay by the kettle a little longer. Every cuppa since has been worth it.',
             );
           } else if (ev.beatId === 'greenhouse_restored') {
             world?.triggerMarenCelebration();
             hud.showRegionRestoredToast('Mossglass Greenhouse & Briar Woods');
+          } else if (ev.beatId === 'peak_mist_cleared') {
+            hud.showInfoToast(
+              '🌬 The Wool Windmills spin free — sunlit Teapot Peak sparkles ahead!',
+              'warm',
+              4800,
+            );
+          } else if (ev.beatId === 'roast_climax_cleaned') {
+            audio.setMusicTheme('teapot_peak');
+            hud.showEndingReadyBanner(() => triggerHeartfeltEndingFlow());
           }
           break;
         }
@@ -1067,8 +1205,10 @@ export function mountStage1Game(
   function hydrateGameState(save: ReturnType<typeof createFreshSaveData>, isFresh: boolean): void {
     hud.clearDialoguePill();
     hud.hideSmartSwapPrompt();
+    hud.hideEndingReadyBanner();
+    hud.closeEndingOverlay();
     gentleGlowPingedSurfaces.clear();
-    gameState = new GameState(save, STAGE3C_ALL_SURFACES, performance.now());
+    gameState = new GameState(save, STAGE3D_ALL_SURFACES, performance.now());
     attachGameStateEvents(gameState);
     if (
       isFresh &&
@@ -1087,10 +1227,19 @@ export function mountStage1Game(
 
     const fullSave = gameState.toSaveData();
     world?.applySaveData(fullSave);
+    world?.setEndingCompleted?.(gameState.isEndingCompleted());
     syncAllGadgetTiersToWorld();
     world?.syncCurioTeacups?.(gameState.getCurioTeacupsFound());
     world?.setGoldenCharmCount?.(gameState.getResources().goldenKettleCharms);
-    audio.setMusicTheme(zoneToMusicTheme(gameState.getCurrentZone()));
+    const climax = gameState.getClimaxState();
+    const initialTheme =
+      gameState.getCurrentZone() === 'teapot_peak' && climax.started && !climax.cleaned
+        ? 'roast_climax'
+        : zoneToMusicTheme(gameState.getCurrentZone());
+    audio.setMusicTheme(initialTheme);
+    if (climax.readyForEnding) {
+      hud.showEndingReadyBanner(() => triggerHeartfeltEndingFlow());
+    }
     hud.setFirstSprayHint(isFresh && gameState.getZoneProgress('kitchen').overallRatio < 0.01);
     syncGadgetTrayImmediate();
     syncHudStatsImmediate();
@@ -1172,6 +1321,7 @@ export function mountStage1Game(
 
     if (nextZone === 'kitchen') {
       world?.syncCurioTeacups?.(gameState.getCurioTeacupsFound());
+      world?.setEndingCompleted?.(gameState.isEndingCompleted());
     } else if (nextZone === 'farmstead_yard') {
       world?.syncFarmBeds?.(gameState.getFarmBeds());
       syncAllCreaturesToWorld();
@@ -1180,12 +1330,20 @@ export function mountStage1Game(
     } else if (
       nextZone === 'sunmallow_orchard' ||
       nextZone === 'pebblecove_harbour' ||
-      nextZone === 'mossglass_greenhouse'
+      nextZone === 'mossglass_greenhouse' ||
+      nextZone === 'teapot_peak'
     ) {
       world?.syncFarmBeds?.(gameState.getFarmBeds());
       syncAllCreaturesToWorld();
     } else if (SHRINE_ZONE_TO_ID[nextZone]) {
       syncShrineVisualsFromState();
+    }
+
+    if (nextZone === 'teapot_peak') {
+      const climax = gameState.getClimaxState();
+      if (climax.started && !climax.cleaned) {
+        audio.setMusicTheme('roast_climax');
+      }
     }
 
     stickyWashSurfaceId = null;
@@ -1199,6 +1357,10 @@ export function mountStage1Game(
     updateContextualPrompts();
     dirtySinceLastSave = true;
     void requestAutosave();
+
+    if (nextZone === 'kitchen' && gameState.getClimaxState().readyForEnding) {
+      triggerHeartfeltEndingFlow();
+    }
   }
 
   function equipGadgetAction(gadgetId: GadgetId): void {
@@ -1215,6 +1377,10 @@ export function mountStage1Game(
       audio.playSteamWandHiss();
     } else if (gadgetId === 'whisk_spinner') {
       audio.playWhiskSpinnerWhir();
+    } else if (gadgetId === 'gale_bellows') {
+      audio.playGaleBellowsWhoosh();
+    } else if (gadgetId === 'prism_sprayer') {
+      audio.playPrismSprayerChime();
     } else {
       audio.playUiTap();
     }
@@ -1321,6 +1487,23 @@ export function mountStage1Game(
         } else {
           hud.showInfoToast(
             '♨️ Taffy-Vines seal the Canopy Rope-Way — fix the Steam Wand at Bram’s Workbench!',
+            'warm',
+            4200,
+          );
+        }
+        return;
+      }
+
+      case 'peak_cablecar_shortcut': {
+        const dest = (poi.targetId as ZoneId | undefined) ?? 'farmstead_yard';
+        if (gameState.isShortcutUnlocked('peak_cablecar_shortcut')) {
+          transitionToZone(dest);
+        } else if (gameState.getGadgetProgress('prism_sprayer').unlocked) {
+          equipGadgetAction('prism_sprayer');
+          hud.showInfoToast('🌈 Dissolve the Royal Crust off the Cable-Car to open this shortcut!', 'sage', 3800);
+        } else {
+          hud.showInfoToast(
+            '🌈 Royal Crust seals the Mountain Cable-Car — craft the Prism Sprayer at Bram’s Workbench!',
             'warm',
             4200,
           );
@@ -1552,6 +1735,7 @@ export function mountStage1Game(
       visible: nearTea,
       wrongCupServed: tea.wrongCupServed,
       totalSwaps: tea.totalSwaps,
+      endingCompleted: gameState.isEndingCompleted(),
     });
 
     let contextLabel = '';
@@ -1594,6 +1778,12 @@ export function mountStage1Game(
             ? '🚡 Ride Canopy Rope-Way to Farmstead'
             : '♨️ Melt Taffy-Vines for Shortcut';
           contextKind = 'greenhouse_canopy_shortcut';
+          break;
+        case 'peak_cablecar_shortcut':
+          contextLabel = gameState.isShortcutUnlocked('peak_cablecar_shortcut')
+            ? '🚠 Ride Mountain Cable-Car to Farmstead'
+            : '🌈 Dissolve Royal Crust for Shortcut';
+          contextKind = 'peak_cablecar_shortcut';
           break;
         case 'enter_region': {
           const targetZone = (poi.targetId as ZoneId | undefined) ?? 'pebblecove_harbour';
@@ -1644,13 +1834,15 @@ export function mountStage1Game(
         case 'shrine_exit': {
           const parent = parentZoneForShrine(zoneId);
           contextLabel =
-            parent === 'mossglass_greenhouse'
-              ? '🌿 Return to Mossglass Greenhouse'
-              : parent === 'pebblecove_harbour'
-                ? '⚓ Return to Pebblecove Harbour'
-                : parent === 'sunmallow_orchard'
-                  ? '🍎 Return to Sunmallow Orchard'
-                  : '🌿 Return to Farmstead';
+            parent === 'teapot_peak'
+              ? '⛰ Return to Teapot Peak'
+              : parent === 'mossglass_greenhouse'
+                ? '🌿 Return to Mossglass Greenhouse'
+                : parent === 'pebblecove_harbour'
+                  ? '⚓ Return to Pebblecove Harbour'
+                  : parent === 'sunmallow_orchard'
+                    ? '🍎 Return to Sunmallow Orchard'
+                    : '🌿 Return to Farmstead';
           contextKind = 'shrine_exit';
           break;
         }
@@ -1801,7 +1993,11 @@ export function mountStage1Game(
     const buffFanMult =
       (properCuppaActive ? 1.15 : 1) * (gameState.hasBuff('wide_sweep') ? 1.25 : 1);
     const totalFanMult = tierMults.radiusMult * whiskAuraMult * buffFanMult;
-    const moveSpeedMultiplier = gameState.hasBuff('bubble_boots') ? 1.2 : 1.0;
+    const moveSpeedMultiplier = gameState.hasBuff('breezy_stride')
+      ? 1.25
+      : gameState.hasBuff('bubble_boots')
+        ? 1.2
+        : 1.0;
 
     if (!paused && frameInput.hopPressed && (kettleHopUnlocked || equippedGadget === 'kettle_hopper')) {
       audio.playKettleHop(featherHopActive);
@@ -1862,7 +2058,7 @@ export function mountStage1Game(
 
       // 2. Live Tactile Surface Washing + Raised Bed 2x Splash Boost
       if (!washedCreatureThisFrame && frameInput.spraying && hit) {
-        const def = STAGE3C_SURFACE_MAP.get(hit.surfaceId);
+        const def = STAGE3D_SURFACE_MAP.get(hit.surfaceId);
         const tier: SurfaceMaskTier = def?.maskTier ?? 'medium';
         const penScale = frameInput.mode === 'pencil' ? 0.78 + frameInput.penPressure * 0.44 : 1.0;
         const baseRadiusUv = BRUSH_RADIUS_BY_TIER[tier] * penScale;
@@ -1870,7 +2066,12 @@ export function mountStage1Game(
         const baseStrength = clamp(dt * 38, 0.38, 0.95);
         const crustBuffMult =
           def?.grimeType === 'baked_crust' && gameState.hasBuff('crisp_pressure') ? 1.4 : 1.0;
-        const worldStrength = clamp(baseStrength * tierMults.strengthMult * crustBuffMult, 0.05, 1.0);
+        const jubileeMult = gameState.hasBuff('jubilee_shine') ? 1.2 : 1.0;
+        const worldStrength = clamp(
+          baseStrength * tierMults.strengthMult * crustBuffMult * jubileeMult,
+          0.05,
+          1.0,
+        );
 
         const stampRes = gameState.stampSurface(
           {
@@ -1973,7 +2174,7 @@ export function mountStage1Game(
           stickyWashRemainingSec > 0 &&
           !gameState.isSurfaceSpotless(stickyWashSurfaceId)
         ) {
-          const def = STAGE3C_SURFACE_MAP.get(stickyWashSurfaceId);
+          const def = STAGE3D_SURFACE_MAP.get(stickyWashSurfaceId);
           activeTarget = {
             surfaceId: stickyWashSurfaceId,
             displayName:
@@ -2046,7 +2247,8 @@ export function mountStage1Game(
           z === 'farmstead_yard' ||
           z === 'sunmallow_orchard' ||
           z === 'pebblecove_harbour' ||
-          z === 'mossglass_greenhouse'
+          z === 'mossglass_greenhouse' ||
+          z === 'teapot_peak'
         ) {
           world.syncFarmBeds?.(gameState.getFarmBeds());
         }
@@ -2149,6 +2351,8 @@ export function mountStage1Game(
         mealsTasted: gameState.getMealsTasted(),
         unlockedShortcuts: saveSnap.unlockedShortcuts,
         storyBeats: saveSnap.storyBeats,
+        climax: gameState.getClimaxState(),
+        endingCompleted: gameState.isEndingCompleted(),
         activeTarget,
         nearbyInteraction: lastWorldSnap?.nearbyInteraction ?? null,
         settings: settingsStore.get(),
@@ -2167,12 +2371,12 @@ export function mountStage1Game(
       savesSinceBackup: backupReminder.getState().savesSinceBackup,
       dirtyPending: dirtySinceLastSave || saveInFlight !== null || saveQueued,
     }),
-    getSurfaceIds: () => world?.getSurfaceIds() ?? STAGE3C_ALL_SURFACES.map((s) => s.surfaceId),
+    getSurfaceIds: () => world?.getSurfaceIds() ?? STAGE3D_ALL_SURFACES.map((s) => s.surfaceId),
     getAllSurfaceIds: () =>
-      world?.getAllSurfaceIds?.() ?? STAGE3C_ALL_SURFACES.map((s) => s.surfaceId),
+      world?.getAllSurfaceIds?.() ?? STAGE3D_ALL_SURFACES.map((s) => s.surfaceId),
     getZoneSurfaceIds: (zoneId: ZoneId) =>
       world?.getZoneSurfaceIds?.(zoneId) ??
-      STAGE3C_ALL_SURFACES.filter((s) => (s.zoneId ?? 'kitchen') === zoneId).map((s) => s.surfaceId),
+      STAGE3D_ALL_SURFACES.filter((s) => (s.zoneId ?? 'kitchen') === zoneId).map((s) => s.surfaceId),
     getSurfaceCleanRatio: (surfaceId: string) => gameState.getSurfaceCleanRatio(surfaceId),
     getSurfaceScreenPoint: (surfaceId: string) => {
       if (!world) return null;
@@ -2226,7 +2430,7 @@ export function mountStage1Game(
     world = options.worldFactory
       ? options.worldFactory(stageEl, currentSettings)
       : mountStage1World(stageEl, {
-          surfaceOverrides: STAGE3C_ALL_SURFACES,
+          surfaceOverrides: STAGE3D_ALL_SURFACES,
           initialSettings: {
             frameRatePreference: currentSettings.frameRatePreference,
             reducedMotion: currentSettings.reducedMotion,
@@ -2280,6 +2484,7 @@ export function mountStage1Game(
           kind === 'harbour_to_yard' ||
           kind === 'harbour_cliff_shortcut' ||
           kind === 'greenhouse_canopy_shortcut' ||
+          kind === 'peak_cablecar_shortcut' ||
           kind === 'enter_region' ||
           kind === 'yard_orchard_gate' ||
           kind === 'enter_shrine' ||

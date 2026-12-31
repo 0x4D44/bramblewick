@@ -496,7 +496,7 @@ describe('mountStage1Game (Stage1Controller)', () => {
     });
 
     await handle.ready;
-    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(79);
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(101);
     // Mid-game save must never fire Kitchen Cold-Open dialogue pill
     expect(
       (host.querySelector('[data-testid="hud-dialogue-pill"]') as HTMLElement).classList.contains(
@@ -783,7 +783,7 @@ describe('mountStage1Game (Stage1Controller)', () => {
     await handle.ready;
     const snap = window.__bramblewick?.getStateSnapshot();
     expect(snap?.zoneId).toBe('pebblecove_harbour');
-    expect(Object.keys(snap?.shrines ?? {}).length).toBe(9);
+    expect(Object.keys(snap?.shrines ?? {}).length).toBe(12);
 
     // 1. 1-thumb Kettle-Hopper button is visible & passes Feather Hop multiplier on tap
     const hopBtn = host.querySelector('[data-testid="hud-hop-btn"]') as HTMLButtonElement;
@@ -831,9 +831,9 @@ describe('mountStage1Game (Stage1Controller)', () => {
     expect(window.__bramblewick?.getStateSnapshot().storyBeats).toContain('harbour_notebook_found');
     expect(host.querySelector('[data-testid="toast-harbour-notebook"]')).not.toBeNull();
 
-    // 4. Almanac 1-tap Signpost Travel lists all 14 zones and travels to Shrine of the Singing Bell!
+    // 4. Almanac 1-tap Signpost Travel lists all 18 zones and travels to Shrine of the Singing Bell!
     (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
-    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(14);
+    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(18);
     (host.querySelector('[data-testid="almanac-travel-shrine_singing_bell"]') as HTMLButtonElement).click();
     expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('shrine_singing_bell');
     expect(setZoneSpy).toHaveBeenCalledWith('shrine_singing_bell');
@@ -917,7 +917,7 @@ describe('mountStage1Game (Stage1Controller)', () => {
 
     await handle.ready;
     expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('mossglass_greenhouse');
-    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(79);
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(101);
 
     // 1. 6-gadget tray renders as roomy 2-row grid (#94)
     const trayEl = host.querySelector('[data-testid="hud-gadget-tray"]') as HTMLElement;
@@ -962,10 +962,145 @@ describe('mountStage1Game (Stage1Controller)', () => {
 
     // 4. Almanac 1-tap Signpost Travel visits Shrine of the Lantern Grove!
     (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
-    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(14);
+    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(18);
     (host.querySelector('[data-testid="almanac-travel-shrine_lantern_grove"]') as HTMLButtonElement).click();
     expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('shrine_lantern_grove');
     expect(setZoneSpy).toHaveBeenCalledWith('shrine_lantern_grove');
+
+    handle.dispose();
+    await store.close();
+  });
+
+  it('wires Stage 3D Teapot Peak: 2x4 8-gadget tray, Royal Crust smart-swap, Climax -> Honest Soup Ending overlay -> seamless Keep Playing post-game', async () => {
+    const uniqueDb = `bramblewick-preview-stage3d-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const store = new SaveStore({ config });
+
+    const seed3d: SaveData = {
+      ...createFreshSaveData(),
+      player: {
+        regionId: 'teapot_peak',
+        zoneId: 'teapot_peak',
+        position: { x: 0, y: 0, z: 2 },
+        yawRad: 0,
+        equippedGadget: 'brass_nozzle',
+      },
+      resources: { sparkleDew: 400, brassCogs: 8, goldenKettleCharms: 12 },
+      unlockedRegions: [
+        'farmstead',
+        'sunmallow_orchard',
+        'pebblecove_harbour',
+        'mossglass_greenhouse',
+        'teapot_peak',
+      ],
+      unlockedShortcuts: [
+        'orchard_gate',
+        'orchard_bridge_shortcut',
+        'harbour_cliff_shortcut',
+        'greenhouse_canopy_shortcut',
+      ],
+      cleanedSurfaceIds: [
+        'yard:orchard_gate',
+        'peak:roast_mist_vents',
+        'peak:roast_royal_shell',
+        'peak:roast_gravy_core',
+      ],
+      storyBeats: ['roast_climax_started', 'roast_climax_cleaned'],
+      gadgets: {
+        brass_nozzle: { unlocked: true, tier: 3, fuelCharge: 1 },
+        suds_cannon: { unlocked: true, tier: 3, fuelCharge: 1 },
+        pressure_lance: { unlocked: true, tier: 3, fuelCharge: 1 },
+        kettle_hopper: { unlocked: true, tier: 3, fuelCharge: 1 },
+        steam_wand: { unlocked: true, tier: 3, fuelCharge: 1 },
+        whisk_spinner: { unlocked: true, tier: 3, fuelCharge: 1 },
+        gale_bellows: { unlocked: true, tier: 2, fuelCharge: 1 },
+        prism_sprayer: { unlocked: true, tier: 1, fuelCharge: 1 },
+      },
+    };
+    await store.saveGame(seed3d);
+
+    const mock = createMockWorld();
+    let currentZone:
+      | 'kitchen'
+      | 'farmstead_yard'
+      | 'teapot_peak'
+      | 'shrine_four_winds'
+      | 'shrine_prism_arch'
+      | 'shrine_grand_kettle' = 'teapot_peak';
+    const setZoneSpy = vi.fn((z: typeof currentZone) => {
+      currentZone = z;
+    });
+    const setEndingSpy = vi.fn();
+    mock.world.setZone = setZoneSpy;
+    mock.world.getZone = () => currentZone;
+    mock.world.setEndingCompleted = setEndingSpy;
+    const baseUpdate = mock.world.update;
+    mock.world.update = vi.fn((dt, input, ctx) => ({
+      ...baseUpdate(dt, input, ctx),
+      zoneId: currentZone,
+    }));
+
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+    expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('teapot_peak');
+    expect(window.__bramblewick?.getStateSnapshot().climax.readyForEnding).toBe(true);
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(101);
+
+    // 1. 8-gadget tray renders as 2x4 grid
+    const trayEl = host.querySelector('[data-testid="hud-gadget-tray"]') as HTMLElement;
+    expect(trayEl.classList.contains('is-grid-4')).toBe(true);
+    expect(trayEl.querySelectorAll('button').length).toBe(8);
+
+    // 2. Spray Royal Crust (Highland Bell-Arch) with Brass Nozzle -> smart-swap pill swaps to Prism Sprayer!
+    mock.setNextAimHit({
+      surfaceId: 'peak:bell_arch',
+      displayName: 'Highland Bell-Arch',
+      material: 'stone',
+      u: 0.5,
+      v: 0.5,
+      worldPoint: { x: 0, y: 1.8, z: -2.5 },
+      worldNormal: { x: 0, y: 0, z: 1 },
+      distance: 2.2,
+      cleanRatio: 0,
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    let t = performance.now() + 200;
+    stepFrame(t);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    const smartSwapBtn = host.querySelector('[data-testid="hud-smart-swap-btn"]') as HTMLButtonElement;
+    expect(smartSwapBtn.hidden).toBe(false);
+    expect(smartSwapBtn.textContent).toContain('Royal Crust');
+    expect(smartSwapBtn.textContent).toContain('Prism Sprayer');
+    smartSwapBtn.click();
+    expect(window.__bramblewick?.getStateSnapshot().equippedGadget).toBe('prism_sprayer');
+
+    // 3. Ending-ready banner takes Maren home to Kitchen, opens Storybook Ending, and Keep Playing unlocks post-game!
+    const endingBanner = host.querySelector('[data-testid="banner-ending-ready"]') as HTMLElement;
+    expect(endingBanner).not.toBeNull();
+    (endingBanner.querySelector('button') as HTMLButtonElement).click();
+
+    expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('kitchen');
+    expect(window.__bramblewick?.getStateSnapshot().endingCompleted).toBe(true);
+    expect(window.__bramblewick?.getStateSnapshot().teaRitual.wrongCupServed).toBe(false);
+    expect(setEndingSpy).toHaveBeenCalledWith(true);
+    expect((host.querySelector('[data-testid="ending-overlay"]') as HTMLElement).hidden).toBe(false);
+
+    // Click Keep Playing -> returns seamlessly to post-ending Kitchen play
+    (host.querySelector('[data-testid="ending-keep-playing-btn"]') as HTMLButtonElement).click();
+    expect((host.querySelector('[data-testid="ending-overlay"]') as HTMLElement).hidden).toBe(true);
+    expect(window.__bramblewick?.getStateSnapshot().storyBeats).toContain('post_game_unlocked');
 
     handle.dispose();
     await store.close();
