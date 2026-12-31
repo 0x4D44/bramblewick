@@ -496,7 +496,7 @@ describe('mountStage1Game (Stage1Controller)', () => {
     });
 
     await handle.ready;
-    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(40);
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(59);
     // Mid-game save must never fire Kitchen Cold-Open dialogue pill
     expect(
       (host.querySelector('[data-testid="hud-dialogue-pill"]') as HTMLElement).classList.contains(
@@ -698,6 +698,145 @@ describe('mountStage1Game (Stage1Controller)', () => {
     (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
     (host.querySelector('[data-testid="meal-cook-meal_mint"]') as HTMLButtonElement).click();
     expect(window.__bramblewick?.getStateSnapshot().activeBuffs.some((b) => b.kind === 'dew_magnet')).toBe(true);
+
+    handle.dispose();
+    await store.close();
+  });
+
+  it('wires Stage 3B Pebblecove Harbour: Baked Crust smart-swap, Kettle-Hopper button & Feather Hop, Lighthouse notebook beat, Sparkle Eye 82% ping, and 10-zone Almanac fast travel', async () => {
+    const uniqueDb = `bramblewick-preview-stage3b-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const store = new SaveStore({ config });
+
+    const seed3b: SaveData = {
+      ...createFreshSaveData(),
+      player: {
+        regionId: 'pebblecove_harbour',
+        zoneId: 'pebblecove_harbour',
+        position: { x: 0, y: 0, z: 2 },
+        yawRad: 0,
+        equippedGadget: 'brass_nozzle',
+      },
+      resources: { sparkleDew: 240, brassCogs: 5, goldenKettleCharms: 6 },
+      unlockedRegions: ['farmstead', 'sunmallow_orchard', 'pebblecove_harbour'],
+      unlockedShortcuts: ['orchard_gate', 'orchard_bridge_shortcut'],
+      cleanedSurfaceIds: ['yard:orchard_gate', 'harbour:bed_north'],
+      unlockedSeeds: ['fizzberry', 'honey_turnip', 'cloud_mint', 'snap_pea', 'puff_kelp', 'salt_fig'],
+      cropInventory: { snap_pea: 4, puff_kelp: 4, salt_fig: 4 },
+      gadgets: {
+        brass_nozzle: { unlocked: true, tier: 2, fuelCharge: 1 },
+        suds_cannon: { unlocked: true, tier: 2, fuelCharge: 1 },
+        pressure_lance: { unlocked: true, tier: 1, fuelCharge: 1 },
+        kettle_hopper: { unlocked: true, tier: 1, fuelCharge: 1 },
+      },
+      activeBuffs: [
+        { kind: 'feather_hop', label: 'Feather Hop (+25% Hop)', remainingSec: 180, durationSec: 180 },
+      ],
+    };
+    await store.saveGame(seed3b);
+
+    const mock = createMockWorld();
+    let currentZone:
+      | 'kitchen'
+      | 'farmstead_yard'
+      | 'sunmallow_orchard'
+      | 'pebblecove_harbour'
+      | 'shrine_cracked_shell'
+      | 'shrine_harbour_rooftops'
+      | 'shrine_singing_bell' = 'pebblecove_harbour';
+    const setZoneSpy = vi.fn((z: typeof currentZone) => {
+      currentZone = z;
+    });
+    const observedUpdateContexts: Array<{
+      kettleHopUnlocked?: boolean;
+      hopHeightMultiplier?: number;
+      hopPressed?: boolean;
+    }> = [];
+    mock.world.setZone = setZoneSpy;
+    mock.world.getZone = () => currentZone;
+    const baseUpdate = mock.world.update;
+    mock.world.update = vi.fn((dt, input, ctx) => {
+      observedUpdateContexts.push({
+        kettleHopUnlocked: ctx?.kettleHopUnlocked,
+        hopHeightMultiplier: ctx?.hopHeightMultiplier,
+        hopPressed: input.hopPressed,
+      });
+      return {
+        ...baseUpdate(dt, input, ctx),
+        zoneId: currentZone,
+      };
+    });
+
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+    const snap = window.__bramblewick?.getStateSnapshot();
+    expect(snap?.zoneId).toBe('pebblecove_harbour');
+    expect(Object.keys(snap?.shrines ?? {}).length).toBe(6);
+
+    // 1. 1-thumb Kettle-Hopper button is visible & passes Feather Hop multiplier on tap
+    const hopBtn = host.querySelector('[data-testid="hud-hop-btn"]') as HTMLButtonElement;
+    expect(hopBtn.hidden).toBe(false);
+    hopBtn.click();
+    let t = performance.now() + 200;
+    stepFrame(t);
+    expect(observedUpdateContexts.some((c) => c.hopPressed && c.kettleHopUnlocked && c.hopHeightMultiplier === 1.25)).toBe(
+      true,
+    );
+
+    // 2. Spray Baked Crust (Tidal Clocktower) with Brass Nozzle -> Baked Crust smart-swap pill swaps to Pressure Lance!
+    mock.setNextAimHit({
+      surfaceId: 'harbour:tidal_clocktower',
+      displayName: 'Tidal Clocktower',
+      material: 'stone',
+      u: 0.5,
+      v: 0.5,
+      worldPoint: { x: 2, y: 1.5, z: -2 },
+      worldNormal: { x: 0, y: 0, z: 1 },
+      distance: 2.0,
+      cleanRatio: 0,
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    t += 40;
+    stepFrame(t);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    const smartSwapBtn = host.querySelector('[data-testid="hud-smart-swap-btn"]') as HTMLButtonElement;
+    expect(smartSwapBtn.hidden).toBe(false);
+    expect(smartSwapBtn.textContent).toContain('Baked Crust');
+    expect(smartSwapBtn.textContent).toContain('Pressure Lance');
+    smartSwapBtn.click();
+    expect(window.__bramblewick?.getStateSnapshot().equippedGadget).toBe('pressure_lance');
+
+    // 3. Reading Lighthouse sticky note triggers Act 2A harbour_notebook_found beat + notebook toast!
+    mock.setNextNearbyPoi({
+      kind: 'sticky_note',
+      label: 'Lighthouse Note',
+      distance: 0.9,
+      targetId: 'note:harbour_lighthouse',
+    });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().storyBeats).toContain('harbour_notebook_found');
+    expect(host.querySelector('[data-testid="toast-harbour-notebook"]')).not.toBeNull();
+
+    // 4. Almanac 1-tap Signpost Travel lists all 10 zones and travels to Shrine of the Singing Bell!
+    (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
+    expect(host.querySelectorAll('[data-testid^="almanac-zone-"]').length).toBe(10);
+    (host.querySelector('[data-testid="almanac-travel-shrine_singing_bell"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('shrine_singing_bell');
+    expect(setZoneSpy).toHaveBeenCalledWith('shrine_singing_bell');
 
     handle.dispose();
     await store.close();

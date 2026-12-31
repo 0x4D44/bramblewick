@@ -5,7 +5,6 @@ import {
   GameState,
   SaveStore,
   SettingsStore,
-  WASH_THRESHOLDS,
   createFreshSaveData,
   exportFarmBackup,
   parseAndValidateBackup,
@@ -21,6 +20,7 @@ import {
   type GadgetId,
   type GadgetProgress,
   type GameEvent,
+  type GrimeType,
   type MealId,
   type PlayerSettings,
   type RegionProgressSummary,
@@ -49,7 +49,8 @@ import {
   MEALS_CATALOG,
   SHRINE_MAP,
 } from '../data/catalog';
-import { ALL_ZONE_LABELS, STAGE3A_ALL_SURFACES, STAGE3A_SURFACE_MAP } from '../data/orchard';
+import { STAGE3B_ALL_SURFACES, STAGE3B_SURFACE_MAP } from '../data/harbour';
+import { ALL_ZONE_LABELS } from '../data/orchard';
 import { PERSONAL_DETAILS } from '../data/personal';
 import {
   APP_BUILD_ID,
@@ -99,6 +100,10 @@ const ZONE_HUD_LABELS: Readonly<Record<string, string>> = {
   sunmallow_orchard: 'Orchard',
   shrine_foam_bridge: 'Foam Bridge',
   shrine_three_kettles: 'Three Kettles',
+  pebblecove_harbour: 'Harbour',
+  shrine_cracked_shell: 'Cracked Shell',
+  shrine_harbour_rooftops: 'Rooftops',
+  shrine_singing_bell: 'Singing Bell',
 };
 
 const SURFACE_TO_BED_ID: Readonly<Record<string, string>> = {
@@ -108,12 +113,49 @@ const SURFACE_TO_BED_ID: Readonly<Record<string, string>> = {
   'yard:bed_se': 'bed:garden_se',
   'orchard:bed_west': 'bed:orchard_west',
   'orchard:bed_east': 'bed:orchard_east',
+  'harbour:bed_north': 'bed:harbour_north',
+  'harbour:bed_south': 'bed:harbour_south',
 };
 
 const SHRINE_ZONE_TO_ID: Readonly<Record<string, ShrineId>> = {
   shrine_turning_wheel: 'shrine_turning_wheel',
   shrine_foam_bridge: 'shrine_foam_bridge',
   shrine_three_kettles: 'shrine_three_kettles',
+  shrine_cracked_shell: 'shrine_cracked_shell',
+  shrine_harbour_rooftops: 'shrine_harbour_rooftops',
+  shrine_singing_bell: 'shrine_singing_bell',
+};
+
+const ACTIVE_SHRINE_IDS: readonly ShrineId[] = [
+  'shrine_turning_wheel',
+  'shrine_foam_bridge',
+  'shrine_three_kettles',
+  'shrine_cracked_shell',
+  'shrine_harbour_rooftops',
+  'shrine_singing_bell',
+] as const;
+
+const REGION_DISPLAY_LABELS: Readonly<Record<string, string>> = {
+  farmstead: 'Bramblewick Farm',
+  sunmallow_orchard: 'Sunmallow Orchard',
+  pebblecove_harbour: 'Pebblecove Harbour',
+  mossglass_greenhouse: 'Mossglass Greenhouse',
+  teapot_peak: 'Teapot Peak',
+};
+
+const GRIME_DISPLAY_LABELS: Readonly<Record<GrimeType, string>> = {
+  roast_grime: 'Roast Grime',
+  sticky_glaze: 'Sticky Glaze',
+  baked_crust: 'Baked Crust',
+  taffy_vine: 'Taffy Vine',
+  royal_crust: 'Royal Crust',
+};
+
+const GADGET_TRAY_SHORT_LABELS: Readonly<Partial<Record<GadgetId, string>>> = {
+  brass_nozzle: 'Nozzle',
+  suds_cannon: 'Suds',
+  pressure_lance: 'Lance',
+  kettle_hopper: 'Hopper',
 };
 
 function zoneToMusicTheme(zoneId: ZoneId): MusicThemeId {
@@ -128,12 +170,27 @@ function zoneToMusicTheme(zoneId: ZoneId): MusicThemeId {
       return 'shrine_foam_bridge';
     case 'shrine_three_kettles':
       return 'shrine_three_kettles';
+    case 'pebblecove_harbour':
+      return 'pebblecove_harbour';
+    case 'shrine_cracked_shell':
+      return 'shrine_cracked_shell';
+    case 'shrine_harbour_rooftops':
+      return 'shrine_harbour_rooftops';
+    case 'shrine_singing_bell':
+      return 'shrine_singing_bell';
     default:
       return 'kitchen';
   }
 }
 
 function parentZoneForShrine(zoneId: ZoneId): ZoneId {
+  if (
+    zoneId === 'shrine_cracked_shell' ||
+    zoneId === 'shrine_harbour_rooftops' ||
+    zoneId === 'shrine_singing_bell'
+  ) {
+    return 'pebblecove_harbour';
+  }
   if (zoneId === 'shrine_foam_bridge' || zoneId === 'shrine_three_kettles') {
     return 'sunmallow_orchard';
   }
@@ -302,7 +359,7 @@ export function mountStage1Game(
   let world: Stage1WorldController | null = null;
   let input: InputManager | null = null;
   let swHandle: SwRegistrationHandle | null = null;
-  let gameState: GameState = new GameState(createFreshSaveData(), STAGE3A_ALL_SURFACES, performance.now());
+  let gameState: GameState = new GameState(createFreshSaveData(), STAGE3B_ALL_SURFACES, performance.now());
   let unsubGameEvents: (() => void) | null = null;
 
   // Save orchestration state
@@ -461,7 +518,7 @@ export function mountStage1Game(
     const curios = CURIO_TEACUPS_CATALOG.map((c) => ({
       curioId: c.curioId,
       name: c.name,
-      regionLabel: c.regionId === 'sunmallow_orchard' ? 'Sunmallow Orchard' : c.regionId,
+      regionLabel: REGION_DISPLAY_LABELS[c.regionId] ?? c.regionId,
       found: foundCurios.has(c.curioId),
     }));
 
@@ -545,9 +602,15 @@ export function mountStage1Game(
         syncHudStatsImmediate();
         hud.renderWorkbench(buildWorkbenchViewModel());
         const def = GADGET_MAP.get(gadgetId);
+        const unlockTip =
+          gadgetId === 'pressure_lance'
+            ? 'Try it on Baked Crust!'
+            : gadgetId === 'kettle_hopper'
+              ? 'Tap Hop for cosy steam hops & rooftop glides!'
+              : 'Try it on Sticky Glaze!';
         hud.showInfoToast(
           res.newlyUnlocked
-            ? `✨ ${def?.name ?? gadgetId} fixed and ready! Try it on Sticky Glaze!`
+            ? `✨ ${def?.name ?? gadgetId} fixed and ready! ${unlockTip}`
             : `✨ ${def?.name ?? gadgetId} upgraded to Mk ${res.newTier}!`,
           'warm',
           4200,
@@ -589,6 +652,10 @@ export function mountStage1Game(
         if (gameState.isZoneFastTravelUnlocked(zoneId)) {
           transitionToZone(zoneId);
         }
+      },
+      onHopClick: () => {
+        audio.unlock();
+        input?.triggerHop();
       },
       onPauseOpenChange: (open) => {
         paused = open;
@@ -722,17 +789,23 @@ export function mountStage1Game(
       switch (ev.type) {
         case 'surface_spotless': {
           world?.snapSurfaceSpotless(ev.surfaceId, true);
-          const def = STAGE3A_SURFACE_MAP.get(ev.surfaceId);
+          const def = STAGE3B_SURFACE_MAP.get(ev.surfaceId);
           if (ev.surfaceId.startsWith('shrine1:')) {
             audio.playWaterwheelSpin();
             syncShrineVisualsFromState();
-          } else if (ev.surfaceId.startsWith('shrine3:')) {
+          } else if (ev.surfaceId.startsWith('shrine3:') || ev.surfaceId.startsWith('shrine5:')) {
             const idx = ev.surfaceId.endsWith('low') ? 0 : ev.surfaceId.endsWith('mid') ? 1 : 2;
             audio.playKettleChime(idx);
             syncShrineVisualsFromState();
-          } else if (ev.surfaceId.startsWith('shrine2:')) {
+          } else if (ev.surfaceId.startsWith('shrine6:')) {
+            const idx = ev.surfaceId.endsWith('base') ? 0 : ev.surfaceId.endsWith('balcony') ? 1 : 2;
+            audio.playTidalBell(idx);
+            syncShrineVisualsFromState();
+          } else if (ev.surfaceId.startsWith('shrine2:') || ev.surfaceId.startsWith('shrine4:')) {
             audio.playSpotlessChord();
             syncShrineVisualsFromState();
+          } else if (ev.surfaceId === 'harbour:lighthouse') {
+            audio.playTidalBell(2);
           } else {
             audio.playSpotlessChord();
           }
@@ -790,6 +863,12 @@ export function mountStage1Game(
               'warm',
               4600,
             );
+          } else if (ev.shortcutId === 'harbour_cliff_shortcut') {
+            hud.showInfoToast(
+              '⛰ Coastal Cliff Steps spotless! Direct shortcut back to Bramblewick Farmyard unlocked!',
+              'warm',
+              4600,
+            );
           }
           updateContextualPrompts();
           break;
@@ -818,7 +897,11 @@ export function mountStage1Game(
           world?.triggerShrineCelebration?.();
           audio.playShrineComplete();
           const perkNote =
-            ev.charmsTotal === 3 ? 'Copper Polish (+10% wash flow) unlocked!' : undefined;
+            ev.charmsTotal === 3
+              ? 'Copper Polish (+10% wash flow) unlocked!'
+              : ev.charmsTotal === 6
+                ? 'Sunny Reservoir (+50% buff duration) unlocked!'
+                : undefined;
           hud.showShrineCompletedToast(def?.name ?? 'Pocket Shrine', def?.dewReward ?? 50, perkNote);
           syncHudStatsImmediate();
           dirtySinceLastSave = true;
@@ -832,6 +915,12 @@ export function mountStage1Game(
               'warm',
               5000,
             );
+          } else if (ev.perkId === 'sunny_reservoir') {
+            hud.showInfoToast(
+              '☀️ 6 Golden Kettle Charms — Sunny Reservoir active (+50% duration on tea & meal buffs)!',
+              'warm',
+              5200,
+            );
           }
           break;
         }
@@ -839,6 +928,14 @@ export function mountStage1Game(
           if (ev.beatId === 'orchard_restored') {
             world?.triggerMarenCelebration();
             hud.showRegionRestoredToast('Sunmallow Orchard & Millstream');
+          } else if (ev.beatId === 'harbour_notebook_found') {
+            hud.showHarbourNotebookToast(
+              "Bram's Harbour Notebook",
+              'Three nights of sketches for an anniversary feast — he really just wanted to give you an evening off.',
+            );
+          } else if (ev.beatId === 'harbour_restored') {
+            world?.triggerMarenCelebration();
+            hud.showRegionRestoredToast('Pebblecove Harbour & Tidepools');
           }
           break;
         }
@@ -862,16 +959,19 @@ export function mountStage1Game(
           const suggested = ev.suggestedGadget ?? state.getSuggestedGadgetForGrime(ev.grimeType);
           const unlocked = state.getGadgetProgress(suggested).unlocked;
           const gadgetDef = GADGET_MAP.get(suggested);
+          const grimeLabel = GRIME_DISPLAY_LABELS[ev.grimeType] ?? 'Tough Grime';
+          const icon = gadgetDef?.iconEmoji ?? '🫧';
+          const gadgetName = gadgetDef?.shortName ?? 'Gadget';
           if (unlocked) {
             hud.showSmartSwapPrompt({
               visible: true,
-              label: `${gadgetDef?.iconEmoji ?? '🫧'} Sticky Glaze! Try ${gadgetDef?.shortName ?? 'Suds Cannon'}?`,
+              label: `${icon} ${grimeLabel}! Try ${gadgetName}?`,
               targetGadgetId: suggested,
             });
           } else {
             hud.showSmartSwapPrompt({
               visible: true,
-              label: `🫧 Sticky Glaze! Fix ${gadgetDef?.shortName ?? 'Suds Cannon'} at Workbench`,
+              label: `${icon} ${grimeLabel}! Fix ${gadgetName} at Workbench`,
               targetGadgetId: null,
             });
           }
@@ -896,7 +996,7 @@ export function mountStage1Game(
   function hydrateGameState(save: ReturnType<typeof createFreshSaveData>, isFresh: boolean): void {
     hud.clearDialoguePill();
     hud.hideSmartSwapPrompt();
-    gameState = new GameState(save, STAGE3A_ALL_SURFACES, performance.now());
+    gameState = new GameState(save, STAGE3B_ALL_SURFACES, performance.now());
     attachGameStateEvents(gameState);
     if (
       isFresh &&
@@ -1005,7 +1105,7 @@ export function mountStage1Game(
       syncAllCreaturesToWorld();
       world?.syncFarmSpruceUps?.(gameState.getUnlockedSpruceUps());
       world?.setOrchardGateOpen?.(gameState.isShortcutUnlocked('orchard_gate'));
-    } else if (nextZone === 'sunmallow_orchard') {
+    } else if (nextZone === 'sunmallow_orchard' || nextZone === 'pebblecove_harbour') {
       world?.syncFarmBeds?.(gameState.getFarmBeds());
       syncAllCreaturesToWorld();
     } else if (SHRINE_ZONE_TO_ID[nextZone]) {
@@ -1030,6 +1130,10 @@ export function mountStage1Game(
     world?.setGadgetTier?.(gadgetId, gameState.getGadgetProgress(gadgetId).tier);
     if (gadgetId === 'suds_cannon') {
       audio.playSudsPuff();
+    } else if (gadgetId === 'pressure_lance') {
+      audio.playPressureLanceClick();
+    } else if (gadgetId === 'kettle_hopper') {
+      audio.playKettleHop(false);
     } else {
       audio.playUiTap();
     }
@@ -1102,6 +1206,36 @@ export function mountStage1Game(
         } else if (gameState.getGadgetProgress('suds_cannon').unlocked) {
           equipGadgetAction('suds_cannon');
           hud.showInfoToast('🫧 Spray the Sticky Glaze off Old Stone Bridge to open this shortcut!', 'sage', 3600);
+        }
+        return;
+      }
+
+      case 'harbour_to_yard':
+        transitionToZone('farmstead_yard');
+        return;
+
+      case 'harbour_cliff_shortcut': {
+        if (gameState.isShortcutUnlocked('harbour_cliff_shortcut')) {
+          transitionToZone('farmstead_yard');
+        } else if (gameState.getGadgetProgress('pressure_lance').unlocked) {
+          equipGadgetAction('pressure_lance');
+          hud.showInfoToast('💦 Spray the Baked Crust off Coastal Cliff Steps to open this shortcut!', 'sage', 3800);
+        } else {
+          hud.showInfoToast(
+            '💦 Baked Crust seals these steps — fix the Pressure Lance at Bram’s Workbench!',
+            'warm',
+            4200,
+          );
+        }
+        return;
+      }
+
+      case 'enter_region': {
+        const targetZone = (poi.targetId as ZoneId | undefined) ?? 'pebblecove_harbour';
+        if (gameState.isZoneFastTravelUnlocked(targetZone)) {
+          transitionToZone(targetZone);
+        } else {
+          hud.showInfoToast('Clean nearby landmarks to open this coastal path!', 'sage', 3600);
         }
         return;
       }
@@ -1266,6 +1400,7 @@ export function mountStage1Game(
   function syncGadgetTrayImmediate(): void {
     const unlocked = gameState.getUnlockedGadgets();
     const equipped = gameState.getPlayerPose().equippedGadget;
+    hud.setHopButtonVisible(gameState.getGadgetProgress('kettle_hopper').unlocked);
     const key = unlocked
       .map((id) => `${id}:${gameState.getGadgetProgress(id).tier}:${id === equipped ? 1 : 0}`)
       .join('|');
@@ -1277,7 +1412,7 @@ export function mountStage1Game(
       const prog = gameState.getGadgetProgress(id);
       return {
         gadgetId: id,
-        shortLabel: id === 'suds_cannon' ? 'Suds' : 'Nozzle',
+        shortLabel: GADGET_TRAY_SHORT_LABELS[id] ?? def?.shortName ?? id,
         icon: def?.iconEmoji ?? '💧',
         tier: prog.tier,
         equipped: id === equipped,
@@ -1346,6 +1481,23 @@ export function mountStage1Game(
             : '🫧 Clean Bridge Glaze for Shortcut';
           contextKind = 'orchard_bridge_shortcut';
           break;
+        case 'harbour_to_yard':
+          contextLabel = '🌿 Return to Farmstead';
+          contextKind = 'harbour_to_yard';
+          break;
+        case 'harbour_cliff_shortcut':
+          contextLabel = gameState.isShortcutUnlocked('harbour_cliff_shortcut')
+            ? '⛰ Climb Cliff Steps to Farmstead'
+            : '💦 Clean Baked Crust for Shortcut';
+          contextKind = 'harbour_cliff_shortcut';
+          break;
+        case 'enter_region': {
+          const targetZone = (poi.targetId as ZoneId | undefined) ?? 'pebblecove_harbour';
+          const label = ALL_ZONE_LABELS[targetZone as keyof typeof ALL_ZONE_LABELS] ?? 'Next Region';
+          contextLabel = `🧭 Travel to ${label}`;
+          contextKind = `enter_${targetZone}`;
+          break;
+        }
         case 'yard_workbench':
           contextLabel = "🔧 Open Bram's Workbench";
           contextKind = 'yard_workbench';
@@ -1388,7 +1540,11 @@ export function mountStage1Game(
         case 'shrine_exit': {
           const parent = parentZoneForShrine(zoneId);
           contextLabel =
-            parent === 'sunmallow_orchard' ? '🍎 Return to Sunmallow Orchard' : '🌿 Return to Farmstead';
+            parent === 'pebblecove_harbour'
+              ? '⚓ Return to Pebblecove Harbour'
+              : parent === 'sunmallow_orchard'
+                ? '🍎 Return to Sunmallow Orchard'
+                : '🌿 Return to Farmstead';
           contextKind = 'shrine_exit';
           break;
         }
@@ -1460,19 +1616,20 @@ export function mountStage1Game(
       hud.setPlantSeedPicker(plantOptions);
     }
 
+    const pingThreshold = gameState.getPipPingThreshold();
     let pingEligible = false;
     if (
       activeTarget &&
       !activeTarget.spotless &&
       !activeTarget.surfaceId.startsWith('creature:') &&
-      activeTarget.cleanRatio >= WASH_THRESHOLDS.pipPingRatio
+      activeTarget.cleanRatio >= pingThreshold
     ) {
       pingEligible = true;
     } else {
       const progress = gameState.getZoneProgress(zoneId);
       for (let i = 0; i < progress.surfaces.length; i += 1) {
         const s = progress.surfaces[i];
-        if (!s.spotless && s.cleanRatio >= WASH_THRESHOLDS.pipPingRatio) {
+        if (!s.spotless && s.cleanRatio >= pingThreshold) {
           pingEligible = true;
           break;
         }
@@ -1528,6 +1685,9 @@ export function mountStage1Game(
     }
 
     const equippedGadget = gameState.getPlayerPose().equippedGadget;
+    const kettleHopUnlocked = gameState.getGadgetProgress('kettle_hopper').unlocked;
+    const featherHopActive = gameState.hasBuff('feather_hop');
+    const hopHeightMultiplier = featherHopActive ? 1.25 : 1.0;
     const tierMults = getActiveGadgetWorldMultipliers(equippedGadget);
     const properCuppaActive = gameState.hasBuff('proper_cuppa');
     const buffFanMult =
@@ -1535,10 +1695,16 @@ export function mountStage1Game(
     const totalFanMult = tierMults.radiusMult * buffFanMult;
     const moveSpeedMultiplier = gameState.hasBuff('bubble_boots') ? 1.2 : 1.0;
 
+    if (!paused && frameInput.hopPressed && (kettleHopUnlocked || equippedGadget === 'kettle_hopper')) {
+      audio.playKettleHop(featherHopActive);
+    }
+
     const worldSnap = world.update(dt, frameInput, {
       fanWidthScale: totalFanMult,
       moveSpeedMultiplier,
       equippedGadget,
+      kettleHopUnlocked,
+      hopHeightMultiplier,
       properCuppaActive,
       waterJetActive: !paused && frameInput.spraying,
     });
@@ -1588,13 +1754,15 @@ export function mountStage1Game(
 
       // 2. Live Tactile Surface Washing + Raised Bed 2x Splash Boost
       if (!washedCreatureThisFrame && frameInput.spraying && hit) {
-        const def = STAGE3A_SURFACE_MAP.get(hit.surfaceId);
+        const def = STAGE3B_SURFACE_MAP.get(hit.surfaceId);
         const tier: SurfaceMaskTier = def?.maskTier ?? 'medium';
         const penScale = frameInput.mode === 'pencil' ? 0.78 + frameInput.penPressure * 0.44 : 1.0;
         const baseRadiusUv = BRUSH_RADIUS_BY_TIER[tier] * penScale;
         const worldRadiusUv = baseRadiusUv * totalFanMult;
         const baseStrength = clamp(dt * 38, 0.38, 0.95);
-        const worldStrength = clamp(baseStrength * tierMults.strengthMult, 0.05, 1.0);
+        const crustBuffMult =
+          def?.grimeType === 'baked_crust' && gameState.hasBuff('crisp_pressure') ? 1.4 : 1.0;
+        const worldStrength = clamp(baseStrength * tierMults.strengthMult * crustBuffMult, 0.05, 1.0);
 
         const stampRes = gameState.stampSurface(
           {
@@ -1683,7 +1851,7 @@ export function mountStage1Game(
           stickyWashRemainingSec > 0 &&
           !gameState.isSurfaceSpotless(stickyWashSurfaceId)
         ) {
-          const def = STAGE3A_SURFACE_MAP.get(stickyWashSurfaceId);
+          const def = STAGE3B_SURFACE_MAP.get(stickyWashSurfaceId);
           activeTarget = {
             surfaceId: stickyWashSurfaceId,
             displayName:
@@ -1752,7 +1920,7 @@ export function mountStage1Game(
         syncGadgetTrayImmediate();
         updateContextualPrompts();
         const z = gameState.getCurrentZone();
-        if (z === 'farmstead_yard' || z === 'sunmallow_orchard') {
+        if (z === 'farmstead_yard' || z === 'sunmallow_orchard' || z === 'pebblecove_harbour') {
           world.syncFarmBeds?.(gameState.getFarmBeds());
         }
       }
@@ -1817,7 +1985,7 @@ export function mountStage1Game(
       const zoneId = gameState.getCurrentZone();
       const saveSnap = gameState.toSaveData();
       const shrines: Partial<Record<ShrineId, ShrineProgressSummary>> = {};
-      for (const sid of ['shrine_turning_wheel', 'shrine_foam_bridge', 'shrine_three_kettles'] as const) {
+      for (const sid of ACTIVE_SHRINE_IDS) {
         const sp = gameState.getShrineProgress(sid);
         if (sp) shrines[sid] = sp;
       }
@@ -1872,12 +2040,12 @@ export function mountStage1Game(
       savesSinceBackup: backupReminder.getState().savesSinceBackup,
       dirtyPending: dirtySinceLastSave || saveInFlight !== null || saveQueued,
     }),
-    getSurfaceIds: () => world?.getSurfaceIds() ?? STAGE3A_ALL_SURFACES.map((s) => s.surfaceId),
+    getSurfaceIds: () => world?.getSurfaceIds() ?? STAGE3B_ALL_SURFACES.map((s) => s.surfaceId),
     getAllSurfaceIds: () =>
-      world?.getAllSurfaceIds?.() ?? STAGE3A_ALL_SURFACES.map((s) => s.surfaceId),
+      world?.getAllSurfaceIds?.() ?? STAGE3B_ALL_SURFACES.map((s) => s.surfaceId),
     getZoneSurfaceIds: (zoneId: ZoneId) =>
       world?.getZoneSurfaceIds?.(zoneId) ??
-      STAGE3A_ALL_SURFACES.filter((s) => (s.zoneId ?? 'kitchen') === zoneId).map((s) => s.surfaceId),
+      STAGE3B_ALL_SURFACES.filter((s) => (s.zoneId ?? 'kitchen') === zoneId).map((s) => s.surfaceId),
     getSurfaceCleanRatio: (surfaceId: string) => gameState.getSurfaceCleanRatio(surfaceId),
     getSurfaceScreenPoint: (surfaceId: string) => {
       if (!world) return null;
@@ -1931,7 +2099,7 @@ export function mountStage1Game(
     world = options.worldFactory
       ? options.worldFactory(stageEl, currentSettings)
       : mountStage1World(stageEl, {
-          surfaceOverrides: STAGE3A_ALL_SURFACES,
+          surfaceOverrides: STAGE3B_ALL_SURFACES,
           initialSettings: {
             frameRatePreference: currentSettings.frameRatePreference,
             reducedMotion: currentSettings.reducedMotion,
@@ -1982,6 +2150,9 @@ export function mountStage1Game(
           kind === 'yard_to_kitchen' ||
           kind === 'orchard_to_yard' ||
           kind === 'orchard_bridge_shortcut' ||
+          kind === 'harbour_to_yard' ||
+          kind === 'harbour_cliff_shortcut' ||
+          kind === 'enter_region' ||
           kind === 'yard_orchard_gate' ||
           kind === 'enter_shrine' ||
           kind === 'shrine_exit' ||
