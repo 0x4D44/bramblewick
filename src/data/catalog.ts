@@ -18,12 +18,12 @@ import type {
 
 /**
  * ============================================================================
- * BRAMBLEWICK — Modular World Content Catalog (Stage 3A: Farmstead + Orchard)
+ * BRAMBLEWICK — Modular World Content Catalog (Stage 3B: Farm + Orchard + Harbour)
  * ============================================================================
  * Single source of truth for Crops, Gadgets & Mk I-III upgrades, Bram's
  * Terrible Meals, Creatures, Pocket Shrines, Curio Teacups, Sticky Notes,
  * Golden Kettle Charm Perks, and Cosy Farm Spruce-Ups.
- * Stage 3B-3D regions append cleanly to these registries without breaking IDs.
+ * Stage 3C-3D regions append cleanly to these registries without breaking IDs.
  * ============================================================================
  */
 
@@ -64,6 +64,39 @@ export const CROPS_CATALOG: readonly CropDefinition[] = [
     accentHex: '#F2FFF9',
     description: 'Fluffy pale-mint scalloped leaves dusted with cool orchard dew.',
     fuelRole: 'Powers Mk III Orchard nozzle upgrades and Dew Magnet sorbet loaf.',
+  },
+  {
+    cropId: 'snap_pea',
+    name: 'Snap-Pea Pod',
+    regionId: 'pebblecove_harbour',
+    growTimeSec: 65,
+    harvestYield: 4,
+    primaryHex: '#49B664',
+    accentHex: '#D6F7D8',
+    description: 'Springy bright-emerald curled pods that pop gently when ripe.',
+    fuelRole: 'Powers the Pea-Shot Pressure Lance and Crisp Pressure terrine.',
+  },
+  {
+    cropId: 'puff_kelp',
+    name: 'Puff-Kelp',
+    regionId: 'pebblecove_harbour',
+    growTimeSec: 75,
+    harvestYield: 4,
+    primaryHex: '#49A9A6',
+    accentHex: '#C7F2EE',
+    description: 'Buoyant sea-teal air-bladder fronds swaying like tiny harbour balloons.',
+    fuelRole: 'Powers the Kettle-Jet Hopper and Feather Hop kelp meringue.',
+  },
+  {
+    cropId: 'salt_fig',
+    name: 'Salt-Fig',
+    regionId: 'pebblecove_harbour',
+    growTimeSec: 80,
+    harvestYield: 4,
+    primaryHex: '#84558E',
+    accentHex: '#F7EEF9',
+    description: 'Glossy plum-violet teardrops dusted with crisp white sea-salt sparkles.',
+    fuelRole: 'Upgrades coastal gadgets (Mk II–III) and fuels Sparkle Eye tartare.',
   },
 ] as const;
 
@@ -164,6 +197,94 @@ export const GADGETS_CATALOG: readonly GadgetDefinition[] = [
       },
     ],
   },
+  {
+    gadgetId: 'pressure_lance',
+    name: 'Pea-Shot Pressure Lance',
+    shortName: 'Pressure Lance',
+    bramOriginalName: 'High-Velocity Neural Jet',
+    regionId: 'pebblecove_harbour',
+    primaryCrop: 'snap_pea',
+    effectiveAgainst: ['roast_grime', 'baked_crust'],
+    description: 'Crisp narrow high-pressure stream that cracks Baked Crust and reaches coastal eaves.',
+    iconEmoji: '🎯',
+    accentHex: '#4AA3CC',
+    tiers: [
+      {
+        tier: 1,
+        label: 'Mk I — Crisp Crust-Cracker',
+        sparkleDew: 30,
+        brassCogs: 1,
+        crops: { snap_pea: 3 },
+        perkSummary: 'Shatters Baked Crust cleanly on clocktowers, crabs, and lighthouse walls.',
+        radiusMultiplier: 1.0,
+        strengthMultiplier: 1.2,
+      },
+      {
+        tier: 2,
+        label: 'Mk II — Long-Reach Harbour Jet',
+        sparkleDew: 65,
+        brassCogs: 2,
+        crops: { snap_pea: 4, salt_fig: 2 },
+        perkSummary: '+30% wider pressure fan & instant Baked Crust fracture.',
+        radiusMultiplier: 1.3,
+        strengthMultiplier: 1.45,
+      },
+      {
+        tier: 3,
+        label: 'Mk III — Ricochet Brass Lance',
+        sparkleDew: 95,
+        brassCogs: 2,
+        crops: { snap_pea: 5, salt_fig: 3 },
+        perkSummary: 'Gleaming high-pressure cascade that splashes effortlessly round corners!',
+        radiusMultiplier: 1.55,
+        strengthMultiplier: 1.7,
+      },
+    ],
+  },
+  {
+    gadgetId: 'kettle_hopper',
+    name: 'Kettle-Jet Hopper',
+    shortName: 'Kettle Hopper',
+    bramOriginalName: 'Predictive Verticality Engine',
+    regionId: 'pebblecove_harbour',
+    primaryCrop: 'puff_kelp',
+    effectiveAgainst: ['roast_grime', 'sticky_glaze'],
+    description: 'Cosy whistling steam-hop & soft parasol glide with gentle downward wash mist!',
+    iconEmoji: '☂️',
+    accentHex: '#62BFA8',
+    tiers: [
+      {
+        tier: 1,
+        label: 'Mk I — Steam-Puff Hop',
+        sparkleDew: 35,
+        brassCogs: 1,
+        crops: { puff_kelp: 3 },
+        perkSummary: '1-thumb cosy steam-hop & gentle float onto harbour buoys and balconies.',
+        radiusMultiplier: 1.1,
+        strengthMultiplier: 1.05,
+      },
+      {
+        tier: 2,
+        label: 'Mk II — Hover-Mist Umbrella',
+        sparkleDew: 70,
+        brassCogs: 2,
+        crops: { puff_kelp: 4, salt_fig: 2 },
+        perkSummary: 'Higher steam lift + broader frothy mist while drifting overhead.',
+        radiusMultiplier: 1.35,
+        strengthMultiplier: 1.25,
+      },
+      {
+        tier: 3,
+        label: 'Mk III — Double-Puff Cruiser',
+        sparkleDew: 100,
+        brassCogs: 2,
+        crops: { puff_kelp: 5, salt_fig: 3 },
+        perkSummary: 'Effortless rooftop cruising with sparkling double steam-hop!',
+        radiusMultiplier: 1.6,
+        strengthMultiplier: 1.45,
+      },
+    ],
+  },
 ] as const;
 
 export const GADGET_MAP: ReadonlyMap<GadgetId, GadgetDefinition> = new Map(
@@ -234,6 +355,48 @@ export const MEALS_CATALOG: readonly MealDefinition[] = [
     primaryHex: '#7BC9A8',
     accentHex: '#ECFFF7',
   },
+  {
+    mealId: 'meal_pea',
+    cropId: 'snap_pea',
+    bramName: 'Gradient-Descent Pea-Pod Terrine',
+    shortName: 'Pea-Pod Terrine',
+    visualLook: 'Bright emerald geometric pyramid studded with upright snap-peas.',
+    pipNote: 'Every pea is pointing magnetic north.',
+    buffKind: 'crisp_pressure',
+    buffLabel: 'Crisp Pressure (+40% Crust)',
+    buffDescription: 'Cracks Baked Crust 40% faster for 3 minutes (stacks with Proper Cuppa!).',
+    durationSec: 180,
+    primaryHex: '#49B664',
+    accentHex: '#E2FBE5',
+  },
+  {
+    mealId: 'meal_kelp',
+    cropId: 'puff_kelp',
+    bramName: 'Transformer-Infused Kelp Meringue',
+    shortName: 'Kelp Meringue',
+    visualLook: 'Iridescent seafoam puff gently hovering two centimetres above its plate.',
+    pipNote: 'It tried to float out of the scullery.',
+    buffKind: 'feather_hop',
+    buffLabel: 'Feather Hop (+25% Lift)',
+    buffDescription: '+25% Kettle-Hopper steam jump lift & softest glide for 3 minutes!',
+    durationSec: 180,
+    primaryHex: '#49A9A6',
+    accentHex: '#E0F9F7',
+  },
+  {
+    mealId: 'meal_fig',
+    cropId: 'salt_fig',
+    bramName: 'Attention-Head Salted-Fig Tartare',
+    shortName: 'Salted-Fig Tartare',
+    visualLook: 'Stacked plum cubes glued together with sparkling sea-salt caramel.',
+    pipNote: 'Twelve attention heads, zero recipe sense — surprisingly good jam.',
+    buffKind: 'sparkle_eye',
+    buffLabel: 'Sparkle Eye (Ping at 82%)',
+    buffDescription: "Pip's Ping lights up remaining smudges early at 82% clean for 3 minutes!",
+    durationSec: 180,
+    primaryHex: '#84558E',
+    accentHex: '#F7EEF9',
+  },
 ] as const;
 
 export const MEAL_MAP: ReadonlyMap<MealId, MealDefinition> = new Map(
@@ -241,7 +404,7 @@ export const MEAL_MAP: ReadonlyMap<MealId, MealDefinition> = new Map(
 );
 
 // ---------------------------------------------------------------------------
-// 4. Grime Creatures -> Sweet Farm Animals (1-4: Farmstead + Orchard)
+// 4. Grime Creatures -> Sweet Farm Animals (1-8: Farmstead + Orchard + Harbour)
 // ---------------------------------------------------------------------------
 
 export const CREATURES_CATALOG: readonly CreatureDefinition[] = [
@@ -301,6 +464,62 @@ export const CREATURES_CATALOG: readonly CreatureDefinition[] = [
     dewReward: 30,
     petDewBonus: 5,
   },
+  {
+    creatureId: 'harbour_seal',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    grimeFormName: 'Crusty Flop-Sausage',
+    cleanName: 'Mackerel the Harbour Seal Pup',
+    speciesLabel: 'Harbour Seal Pup',
+    farmHome: 'Duck Pond Bank',
+    quirk: 'Claps his flippers joyfully whenever Maren strolls past the duck pond!',
+    grimeType: 'baked_crust',
+    seedGift: 'snap_pea',
+    dewReward: 30,
+    petDewBonus: 5,
+  },
+  {
+    creatureId: 'puffin_chick',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    grimeFormName: 'Sooty Waddle-Beak',
+    cleanName: 'Pebble the Puffin Chick',
+    speciesLabel: 'Puffin Chick',
+    farmHome: 'Garden Stone Wall Post',
+    quirk: 'Hops excitedly with a tiny shiny pebble tucked in its beak.',
+    grimeType: 'roast_grime',
+    seedGift: 'puff_kelp',
+    dewReward: 25,
+    petDewBonus: 5,
+  },
+  {
+    creatureId: 'teacup_crab',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    grimeFormName: 'Gravy-Pot Scuttler',
+    cleanName: 'Crumpet the Teacup Hermit Crab',
+    speciesLabel: 'Teacup Hermit Crab',
+    farmHome: 'Duck Pond Stepping Stones',
+    quirk: 'Lives proudly inside a tiny floral china teacup shell and waves one claw!',
+    grimeType: 'baked_crust',
+    seedGift: 'salt_fig',
+    dewReward: 30,
+    petDewBonus: 5,
+  },
+  {
+    creatureId: 'coastal_otter',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    grimeFormName: 'Slick Dipper-Tube',
+    cleanName: 'Salty the Coastal Otter',
+    speciesLabel: 'Coastal Otter',
+    farmHome: 'Sunlit Duck Pond',
+    quirk: 'Floats serenely on his back balancing a glittering sea-glass pebble.',
+    grimeType: 'sticky_glaze',
+    seedGift: 'puff_kelp',
+    dewReward: 30,
+    petDewBonus: 5,
+  },
 ] as const;
 
 export const CREATURE_MAP: ReadonlyMap<CreatureId, CreatureDefinition> = new Map(
@@ -308,7 +527,7 @@ export const CREATURE_MAP: ReadonlyMap<CreatureId, CreatureDefinition> = new Map
 );
 
 // ---------------------------------------------------------------------------
-// 5. Pocket Shrines (2-4 min tactile puzzles, zero stressful timers)
+// 5. Pocket Shrines (1-6: Orchard + Harbour, zero stressful timers)
 // ---------------------------------------------------------------------------
 
 export const SHRINES_CATALOG: readonly ShrineDefinition[] = [
@@ -353,6 +572,42 @@ export const SHRINES_CATALOG: readonly ShrineDefinition[] = [
     description:
       'Wash clean all three melodic copper tipping-kettles so their rising steam chord rings open the orchard charm vault!',
   },
+  {
+    shrineId: 'shrine_cracked_shell',
+    name: 'Shrine of the Cracked Shell',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'shrine_cracked_shell',
+    spotlightGadget: 'pressure_lance',
+    stepSurfaceIds: ['shrine4:weight_west', 'shrine4:weight_east', 'shrine4:drawbridge_latch'],
+    charmReward: 1,
+    dewReward: 50,
+    description:
+      'Crack Baked Crust off the pier counterweights and tidepool drawbridge latch with the Pea-Shot Pressure Lance!',
+  },
+  {
+    shrineId: 'shrine_harbour_rooftops',
+    name: 'Shrine of the Harbour Rooftops',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'shrine_harbour_rooftops',
+    spotlightGadget: 'kettle_hopper',
+    stepSurfaceIds: ['shrine5:chime_low', 'shrine5:chime_mid', 'shrine5:chime_high'],
+    charmReward: 1,
+    dewReward: 50,
+    description:
+      'Bounce effortlessly across wide cork buoys with the Kettle-Jet Hopper and rinse all three hanging sea-chimes spotless!',
+  },
+  {
+    shrineId: 'shrine_singing_bell',
+    name: 'Shrine of the Singing Bell',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'shrine_singing_bell',
+    spotlightGadget: 'pressure_lance',
+    stepSurfaceIds: ['shrine6:tower_base', 'shrine6:tower_balcony', 'shrine6:brass_fogbell'],
+    charmReward: 1,
+    dewReward: 50,
+    description:
+      'Clean the miniature lighthouse base, gallery rail, and crusty brass fog-bell to ring out Golden Kettle Charm #6!',
+  },
 ] as const;
 
 export const SHRINE_MAP: ReadonlyMap<ShrineId, ShrineDefinition> = new Map(
@@ -376,6 +631,20 @@ export const FARM_SPRUCE_UPS_CATALOG: readonly FarmSpruceUpDefinition[] = [
     name: 'Garden Pergola Fairy Lights',
     description: 'Warm honey-gold lantern bulbs strung along the raised garden archway.',
     dewCost: 55,
+    zoneId: 'farmstead_yard',
+  },
+  {
+    spruceId: 'spruce_pond_stones',
+    name: 'Duck-Pond Stepping Stones',
+    description: 'Smooth coastal slate stepping stones & reed lanterns beside the pond.',
+    dewCost: 45,
+    zoneId: 'farmstead_yard',
+  },
+  {
+    spruceId: 'spruce_sea_glass_chimes',
+    name: 'Porch Sea-Glass Wind Chimes',
+    description: 'Tinkling turquoise and coral sea-glass chimes hanging from the cottage eaves.',
+    dewCost: 65,
     zoneId: 'farmstead_yard',
   },
 ] as const;
@@ -419,6 +688,36 @@ export const CURIO_TEACUPS_CATALOG: readonly CurioTeacupDefinition[] = [
     primaryHex: '#B69ED6',
     accentHex: '#F7F1FF',
   },
+  {
+    curioId: 'curio:harbour_seashell',
+    name: 'Sea-Glass Scallop Cup',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    surfaceId: 'harbour:curio_pier',
+    description: 'Fluted seafoam porcelain cup resting beside the driftwood pier.',
+    primaryHex: '#7BC4B2',
+    accentHex: '#F4FBF8',
+  },
+  {
+    curioId: 'curio:harbour_beacon',
+    name: 'Striped Lighthouse Cup',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    surfaceId: 'harbour:curio_lighthouse',
+    description: 'Coral-and-cream hooped china cup topped with a tiny golden lantern rim.',
+    primaryHex: '#E4735D',
+    accentHex: '#F9F4E8',
+  },
+  {
+    curioId: 'curio:harbour_coral',
+    name: 'Coral Tidepool Cup',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    surfaceId: 'harbour:curio_tidepool',
+    description: 'Warm coastal coral stoneware cup glazed with tiny turquoise wave rings.',
+    primaryHex: '#E8927C',
+    accentHex: '#52A9B8',
+  },
 ] as const;
 
 export const CURIO_TEACUP_MAP: ReadonlyMap<string, CurioTeacupDefinition> = new Map(
@@ -450,6 +749,27 @@ export const STICKY_NOTES_CATALOG: readonly StickyNoteDefinition[] = [
     zoneId: 'sunmallow_orchard',
     title: 'Crumpled Orchard Shopping List',
     text: "Pick the sweetest apples & mint before Thursday's surprise dinner!! (Don't tell M!)",
+  },
+  {
+    noteId: 'note:harbour_lighthouse',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    title: "Bram's Anniversary Dinner Sketch",
+    text: "She works so hard for everyone — I'll train Roast 2.0 to cook the warmest feast ever! — B",
+  },
+  {
+    noteId: 'note:harbour_boathouse',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    title: 'Boathouse Nozzle Memo',
+    text: 'Sun-baked coastal gravy turned rock hard! Snap-Peas + Pressure Lance should crack it. — B',
+  },
+  {
+    noteId: 'note:harbour_conservatory',
+    regionId: 'pebblecove_harbour',
+    zoneId: 'pebblecove_harbour',
+    title: 'Puff-Kelp Buoyancy Log',
+    text: 'Tied three Puff-Kelp fronds to the tea kettle. It floated straight up to the rafters! — B',
   },
 ] as const;
 

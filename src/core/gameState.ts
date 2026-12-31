@@ -17,6 +17,13 @@ import {
 } from '../data/catalog';
 import { STAGE2_BANTER_POOLS, type Stage2BanterPoolKey } from '../data/farmstead';
 import {
+  HARBOUR_HERO_LANDMARK_IDS,
+  INITIAL_STAGE3B_FARM_BEDS,
+  STAGE3B_ALL_SURFACES,
+  STAGE3B_BANTER_POOLS,
+  type Stage3BBanterPoolKey,
+} from '../data/harbour';
+import {
   KITCHEN_BANTER_POOLS,
   SURFACE_SPOTLESS_OVERRIDES,
   type DialogueLine,
@@ -24,9 +31,7 @@ import {
 } from '../data/kitchen';
 import {
   ALL_ZONE_LABELS,
-  INITIAL_STAGE3A_FARM_BEDS,
   ORCHARD_HERO_LANDMARK_IDS,
-  STAGE3A_ALL_SURFACES,
   STAGE3A_BANTER_POOLS,
   type Stage3ABanterPoolKey,
 } from '../data/orchard';
@@ -204,7 +209,11 @@ export interface AlmanacSummary {
 }
 
 export type GameEventListener = (event: GameEvent) => void;
-type AnyBanterPoolKey = KitchenBanterPoolKey | Stage2BanterPoolKey | Stage3ABanterPoolKey;
+type AnyBanterPoolKey =
+  | KitchenBanterPoolKey
+  | Stage2BanterPoolKey
+  | Stage3ABanterPoolKey
+  | Stage3BBanterPoolKey;
 
 interface SurfaceRuntime {
   readonly def: WashableSurfaceDefinition;
@@ -241,7 +250,7 @@ interface MutableShrine {
 function isGadgetEffectiveAgainstGrime(gadgetId: GadgetId, grimeType: GrimeType): boolean {
   if (grimeType === 'roast_grime') return true;
   if (gadgetId === 'prism_sprayer') return true;
-  if (grimeType === 'sticky_glaze') return gadgetId === 'suds_cannon';
+  if (grimeType === 'sticky_glaze') return gadgetId === 'suds_cannon' || gadgetId === 'kettle_hopper';
   if (grimeType === 'baked_crust') return gadgetId === 'pressure_lance';
   if (grimeType === 'taffy_vine') return gadgetId === 'steam_wand';
   if (grimeType === 'royal_crust') return gadgetId === 'gale_bellows' || gadgetId === 'pressure_lance';
@@ -281,15 +290,22 @@ const SHRINE_BY_ZONE: Readonly<Partial<Record<ZoneId, ShrineId>>> = {
   shrine_turning_wheel: 'shrine_turning_wheel',
   shrine_foam_bridge: 'shrine_foam_bridge',
   shrine_three_kettles: 'shrine_three_kettles',
+  shrine_cracked_shell: 'shrine_cracked_shell',
+  shrine_harbour_rooftops: 'shrine_harbour_rooftops',
+  shrine_singing_bell: 'shrine_singing_bell',
 };
 
-const ACTIVE_STAGE3A_ZONES: readonly KnownZoneId[] = [
+const ACTIVE_ZONES: readonly KnownZoneId[] = [
   'kitchen',
   'farmstead_yard',
   'sunmallow_orchard',
+  'pebblecove_harbour',
   'shrine_turning_wheel',
   'shrine_foam_bridge',
   'shrine_three_kettles',
+  'shrine_cracked_shell',
+  'shrine_harbour_rooftops',
+  'shrine_singing_bell',
 ] as const;
 
 /**
@@ -348,7 +364,7 @@ export class GameState {
 
   constructor(
     initialSave: SaveData = createFreshSaveData(),
-    surfaces: readonly WashableSurfaceDefinition[] = STAGE3A_ALL_SURFACES,
+    surfaces: readonly WashableSurfaceDefinition[] = STAGE3B_ALL_SURFACES,
     nowMs = 0,
   ) {
     this.baseSave = initialSave;
@@ -379,8 +395,8 @@ export class GameState {
       }
     }
 
-    // Hydrate farm beds (always ensure Stage 3A beds exist)
-    for (const defBed of INITIAL_STAGE3A_FARM_BEDS) {
+    // Hydrate farm beds (always ensure Stage 3B beds exist)
+    for (const defBed of INITIAL_STAGE3B_FARM_BEDS) {
       this.farmBeds.set(defBed.bedId, { ...defBed });
     }
     for (const savedBed of initialSave.farmBeds) {
@@ -540,6 +556,13 @@ export class GameState {
       }
     }
 
+    if (zoneId === 'pebblecove_harbour' && fromZoneId !== 'pebblecove_harbour') {
+      const harbourProg = this.getZoneProgress('pebblecove_harbour');
+      if (harbourProg.spotlessCount === 0) {
+        this.enqueueAmbientLine(this.nextFromPool('harbourEntered'));
+      }
+    }
+
     const shrineId = SHRINE_BY_ZONE[zoneId];
     if (shrineId) {
       const shrine = this.shrines.get(shrineId);
@@ -683,6 +706,10 @@ export class GameState {
     if (gadgetId === 'suds_cannon' && newlyUnlocked) {
       this.unlockStoryBeat('suds_cannon_fixed');
       this.enqueueAmbientLine(this.nextFromPool('sudsCannonFixed'));
+    } else if (gadgetId === 'pressure_lance' && newlyUnlocked) {
+      this.enqueueAmbientLine(this.nextFromPool('pressureLanceFixed'));
+    } else if (gadgetId === 'kettle_hopper' && newlyUnlocked) {
+      this.enqueueAmbientLine(this.nextFromPool('kettleHopperFixed'));
     }
 
     return {
@@ -707,6 +734,9 @@ export class GameState {
     if (!this.stickyNotesRead.has(noteId)) {
       this.stickyNotesRead.add(noteId);
       this.emit({ type: 'sticky_note_read', noteId });
+    }
+    if (noteId === 'note:harbour_lighthouse' && this.unlockStoryBeat('harbour_notebook_found')) {
+      this.enqueueAmbientLine(this.nextFromPool('harbourNotebookFound'));
     }
     return def;
   }
@@ -749,11 +779,30 @@ export class GameState {
         Boolean(this.shrines.get('shrine_three_kettles')?.discovered)
       );
     }
+    if (zoneId === 'pebblecove_harbour') {
+      return (
+        this.unlockedRegions.has('pebblecove_harbour') ||
+        this.storyBeats.has('orchard_restored') ||
+        this.unlockedShortcuts.has('orchard_bridge_shortcut') ||
+        this.unlockedShortcuts.has('harbour_cliff_shortcut')
+      );
+    }
+    if (
+      zoneId === 'shrine_cracked_shell' ||
+      zoneId === 'shrine_harbour_rooftops' ||
+      zoneId === 'shrine_singing_bell'
+    ) {
+      const sid = SHRINE_BY_ZONE[zoneId];
+      return (
+        this.isZoneFastTravelUnlocked('pebblecove_harbour') ||
+        Boolean(sid && this.shrines.get(sid)?.discovered)
+      );
+    }
     return false;
   }
 
   getUnlockedFastTravelZones(): readonly FastTravelZoneEntry[] {
-    return ACTIVE_STAGE3A_ZONES.map((zoneId) => {
+    return ACTIVE_ZONES.map((zoneId) => {
       const prog = this.getZoneProgress(zoneId);
       return {
         zoneId,
@@ -1032,9 +1081,13 @@ export class GameState {
       this.unlockSeed(def.seedGift);
       this.emit({ type: 'creature_rescued', creatureId });
       this.unlockStoryBeat('first_creature_befriended');
-      this.enqueueAmbientLine(
-        this.nextFromPool(creatureId === 'wool_lamb' ? 'barnabyRescued' : 'orchardCreatureRescued'),
-      );
+      const rescuePool: AnyBanterPoolKey =
+        creatureId === 'wool_lamb'
+          ? 'barnabyRescued'
+          : def.regionId === 'pebblecove_harbour'
+            ? 'harbourCreatureRescued'
+            : 'orchardCreatureRescued';
+      this.enqueueAmbientLine(this.nextFromPool(rescuePool));
       return {
         creatureId,
         previousProgress,
@@ -1164,6 +1217,12 @@ export class GameState {
           this.enqueueAmbientLine(this.nextFromPool('shrineFoamDone'));
         } else if (def.shrineId === 'shrine_three_kettles') {
           this.enqueueAmbientLine(this.nextFromPool('shrineKettlesDone'));
+        } else if (def.shrineId === 'shrine_cracked_shell') {
+          this.enqueueAmbientLine(this.nextFromPool('shrineCrackedDone'));
+        } else if (def.shrineId === 'shrine_harbour_rooftops') {
+          this.enqueueAmbientLine(this.nextFromPool('shrineRooftopsDone'));
+        } else if (def.shrineId === 'shrine_singing_bell') {
+          this.enqueueAmbientLine(this.nextFromPool('shrineBellDone'));
         }
       }
     }
@@ -1177,8 +1236,22 @@ export class GameState {
     const allSpotless = ORCHARD_HERO_LANDMARK_IDS.every((id) => this.surfaceMap.get(id)?.spotless);
     if (!allSpotless) return false;
 
+    this.unlockedRegions.add('pebblecove_harbour');
     this.unlockStoryBeat('orchard_restored');
     this.enqueueAmbientLine(this.nextFromPool('orchardRestored'));
+    return true;
+  }
+
+  private checkHarbourRestored(): boolean {
+    if (this.storyBeats.has('harbour_restored')) return false;
+    const allMounted = HARBOUR_HERO_LANDMARK_IDS.every((id) => this.surfaceMap.has(id));
+    if (!allMounted) return false;
+    const allSpotless = HARBOUR_HERO_LANDMARK_IDS.every((id) => this.surfaceMap.get(id)?.spotless);
+    if (!allSpotless) return false;
+
+    this.unlockedRegions.add('mossglass_greenhouse');
+    this.unlockStoryBeat('harbour_restored');
+    this.enqueueAmbientLine(this.nextFromPool('harbourRestored'));
     return true;
   }
 
@@ -1349,6 +1422,9 @@ export class GameState {
       if (rt.def.grimeType === 'sticky_glaze' && this.clockMs - this.lastGlazeHintMs > 8000) {
         this.lastGlazeHintMs = this.clockMs;
         this.enqueueAmbientLine(this.nextFromPool('stickyGlazeHint'));
+      } else if (rt.def.grimeType === 'baked_crust' && this.clockMs - this.lastGlazeHintMs > 8000) {
+        this.lastGlazeHintMs = this.clockMs;
+        this.enqueueAmbientLine(this.nextFromPool('bakedCrustHint'));
       }
       return {
         surfaceId: rt.def.surfaceId,
@@ -1366,8 +1442,13 @@ export class GameState {
       tierStats.radiusMult *
       (this.hasBuff('proper_cuppa') ? 1.15 : 1) *
       (this.hasBuff('wide_sweep') ? 1.25 : 1);
+    const crustBuffMult =
+      rt.def.grimeType === 'baked_crust' && this.hasBuff('crisp_pressure') ? 1.4 : 1.0;
     const effectiveRadiusUv = Math.max(0.01, Math.min(0.5, stamp.radiusUv * radiusMultiplier));
-    const effectiveStrength = Math.max(0.05, Math.min(1, stamp.strength * tierStats.strengthMult));
+    const effectiveStrength = Math.max(
+      0.05,
+      Math.min(1, stamp.strength * tierStats.strengthMult * crustBuffMult),
+    );
 
     const cx = stamp.u * rt.width;
     const cy = stamp.v * rt.height;
@@ -1551,21 +1632,33 @@ export class GameState {
       if (unlockedShortcutId === 'orchard_gate') {
         this.unlockedRegions.add('sunmallow_orchard');
         this.unlockStoryBeat('orchard_gate_opened');
+      } else if (unlockedShortcutId === 'orchard_bridge_shortcut') {
+        this.unlockedRegions.add('pebblecove_harbour');
       }
+    }
+
+    let foundLighthouseNotebook = false;
+    if (rt.def.surfaceId === 'harbour:lighthouse' && this.unlockStoryBeat('harbour_notebook_found')) {
+      foundLighthouseNotebook = true;
     }
 
     const completedShrine = this.checkShrineCompletions();
     const restoredOrchard = this.checkOrchardRestored();
+    const restoredHarbour = this.checkHarbourRestored();
 
     // Queue appropriate warm non-interrupting banter
-    if (completedShrine || restoredOrchard) {
+    if (completedShrine || restoredOrchard || restoredHarbour) {
       // Already queued milestone banter
+    } else if (foundLighthouseNotebook) {
+      this.enqueueAmbientLine(this.nextFromPool('harbourNotebookFound'));
     } else if (foundCurio) {
       this.enqueueAmbientLine(this.nextFromPool('curioFound'));
     } else if (unlockedShortcutId === 'orchard_gate') {
       this.enqueueAmbientLine(this.nextFromPool('orchardGateOpened'));
     } else if (unlockedShortcutId === 'orchard_bridge_shortcut') {
       this.enqueueAmbientLine(this.nextFromPool('orchardBridgeShortcut'));
+    } else if (unlockedShortcutId === 'harbour_cliff_shortcut') {
+      this.enqueueAmbientLine(this.nextFromPool('harbourCliffShortcut'));
     } else if (unlockedBed && this.unlockStoryBeat('farm_bed_reclaimed')) {
       this.enqueueAmbientLine(this.nextFromPool('bedUnlocked'));
     } else if (rt.zoneId === 'kitchen' && this.unlockStoryBeat('kitchen_first_spotless')) {
@@ -1584,16 +1677,21 @@ export class GameState {
     return true;
   }
 
+  getPipPingThreshold(): number {
+    return this.hasBuff('sparkle_eye') ? 0.82 : WASH_THRESHOLDS.pipPingRatio;
+  }
+
   /**
    * Pip's Ping: highlights the dirtiest remaining patch on a surface in the
-   * current zone (or explicit target) that is >= 85% clean (zero pixel-hunting!).
+   * current zone (or explicit target) that is >= 85% clean (82% with Sparkle Eye!).
    */
   requestPipPing(targetSurfaceId?: string): PipPingResult | null {
+    const pingThreshold = this.getPipPingThreshold();
     let chosen: SurfaceRuntime | null = null;
 
     if (targetSurfaceId) {
       const candidate = this.surfaceMap.get(targetSurfaceId);
-      if (candidate && !candidate.spotless && candidate.cleanRatio >= WASH_THRESHOLDS.pipPingRatio) {
+      if (candidate && !candidate.spotless && candidate.cleanRatio >= pingThreshold) {
         chosen = candidate;
       }
     }
@@ -1601,7 +1699,7 @@ export class GameState {
     if (!chosen) {
       for (const rt of this.surfaceMap.values()) {
         if (rt.zoneId !== this.playerZoneId) continue;
-        if (rt.spotless || rt.cleanRatio < WASH_THRESHOLDS.pipPingRatio) continue;
+        if (rt.spotless || rt.cleanRatio < pingThreshold) continue;
         if (!chosen || rt.cleanRatio > chosen.cleanRatio) {
           chosen = rt;
         }
@@ -1733,7 +1831,9 @@ export class GameState {
         ? KITCHEN_BANTER_POOLS[poolKey as KitchenBanterPoolKey]
         : poolKey in STAGE2_BANTER_POOLS
           ? STAGE2_BANTER_POOLS[poolKey as Stage2BanterPoolKey]
-          : STAGE3A_BANTER_POOLS[poolKey as Stage3ABanterPoolKey];
+          : poolKey in STAGE3A_BANTER_POOLS
+            ? STAGE3A_BANTER_POOLS[poolKey as Stage3ABanterPoolKey]
+            : STAGE3B_BANTER_POOLS[poolKey as Stage3BBanterPoolKey];
     const cursor = this.poolCursor.get(poolKey) ?? 0;
     const line = pool[cursor % pool.length];
     this.poolCursor.set(poolKey, cursor + 1);

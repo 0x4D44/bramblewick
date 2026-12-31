@@ -1,5 +1,6 @@
 import { CREATURES_CATALOG, SHRINES_CATALOG } from '../data/catalog';
 import { INITIAL_STAGE2_FARM_BEDS } from '../data/farmstead';
+import { INITIAL_STAGE3B_FARM_BEDS } from '../data/harbour';
 import { INITIAL_STAGE3A_FARM_BEDS } from '../data/orchard';
 import { decodeHalfWashedMask } from './maskCodec';
 import {
@@ -66,7 +67,7 @@ const LEGACY_ZONE_REMAP: Readonly<Record<string, ZoneId>> = {
 };
 
 function cloneInitialBeds(): FarmBedState[] {
-  return INITIAL_STAGE3A_FARM_BEDS.map((b) => ({ ...b }));
+  return INITIAL_STAGE3B_FARM_BEDS.map((b) => ({ ...b }));
 }
 
 function createInitialCreatures(): Partial<Record<CreatureId, CreatureState>> {
@@ -294,6 +295,47 @@ function migrateV2ToV3(working: Record<string, unknown>): void {
 }
 
 /**
+ * Lossless v3 -> v4 migration step (Stage 3A -> Stage 3B Pebblecove Harbour).
+ * Preserves every Stage 1, 2 & 3A surface, mask, bed, gadget, curio, note,
+ * creature, shrine, and buff while merging Harbour beds, Creatures #5-8,
+ * and Shrines #4-6.
+ */
+function migrateV3ToV4(working: Record<string, unknown>): void {
+  mergeMissingBeds(working, INITIAL_STAGE3B_FARM_BEDS);
+
+  if (!isPlainObject(working.creatures)) {
+    working.creatures = {};
+  }
+  const creatures = working.creatures as Record<string, unknown>;
+  for (const def of CREATURES_CATALOG) {
+    if (!isPlainObject(creatures[def.creatureId])) {
+      creatures[def.creatureId] = {
+        creatureId: def.creatureId,
+        rescued: false,
+        washProgress: 0,
+        timesPetted: 0,
+      };
+    }
+  }
+
+  if (!isPlainObject(working.shrines)) {
+    working.shrines = {};
+  }
+  const shrines = working.shrines as Record<string, unknown>;
+  for (const def of SHRINES_CATALOG) {
+    if (!isPlainObject(shrines[def.shrineId])) {
+      shrines[def.shrineId] = {
+        shrineId: def.shrineId,
+        discovered: false,
+        completed: false,
+      };
+    }
+  }
+
+  working.schemaVersion = 4;
+}
+
+/**
  * Pure, non-mutating migration & validation pipeline.
  * Steps forward cleanly from historical golden saves (v1 -> v2 -> v3 -> CURRENT)
  * without losing player progress, and rejects unknown future schema versions cleanly.
@@ -357,6 +399,10 @@ export function migrateSaveData(raw: unknown): MigrationResult {
   if (stepVersion === 2) {
     migrateV2ToV3(working);
     stepVersion = 3;
+  }
+  if (stepVersion === 3) {
+    migrateV3ToV4(working);
+    stepVersion = 4;
   }
 
   // Validate required top-level fields

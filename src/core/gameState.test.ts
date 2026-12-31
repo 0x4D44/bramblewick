@@ -15,11 +15,18 @@ import {
   SHRINE_TURNING_WHEEL_SURFACES,
   STAGE2_BANTER_POOLS,
 } from '../data/farmstead';
+import {
+  PEBBLECOVE_HARBOUR_SURFACES,
+  SHRINE_CRACKED_SHELL_SURFACES,
+  SHRINE_HARBOUR_ROOFTOPS_SURFACES,
+  SHRINE_SINGING_BELL_SURFACES,
+  STAGE3B_ALL_SURFACES,
+  STAGE3B_BANTER_POOLS,
+} from '../data/harbour';
 import { KITCHEN_BANTER_POOLS, KITCHEN_SURFACES } from '../data/kitchen';
 import {
   SHRINE_FOAM_BRIDGE_SURFACES,
   SHRINE_THREE_KETTLES_SURFACES,
-  STAGE3A_ALL_SURFACES,
   STAGE3A_BANTER_POOLS,
   SUNMALLOW_ORCHARD_SURFACES,
 } from '../data/orchard';
@@ -45,7 +52,19 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     expect(state.getZoneProgress('shrine_three_kettles').totalCount).toBe(
       SHRINE_THREE_KETTLES_SURFACES.length,
     );
-    expect(state.getRegionProgress().totalCount).toBe(STAGE3A_ALL_SURFACES.length);
+    expect(state.getZoneProgress('pebblecove_harbour').totalCount).toBe(
+      PEBBLECOVE_HARBOUR_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_cracked_shell').totalCount).toBe(
+      SHRINE_CRACKED_SHELL_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_harbour_rooftops').totalCount).toBe(
+      SHRINE_HARBOUR_ROOFTOPS_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_singing_bell').totalCount).toBe(
+      SHRINE_SINGING_BELL_SURFACES.length,
+    );
+    expect(state.getRegionProgress().totalCount).toBe(STAGE3B_ALL_SURFACES.length);
 
     // Paint a clear circle onto the stove (half-washed)
     const hit = state.stampSurface(
@@ -234,27 +253,55 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     const events: GameEvent[] = [];
     state.subscribe((ev) => events.push(ev));
 
-    // Verify Stage 3A expanded catalogs (Region 1 builds smoothly on Stage 2)
-    expect(CROPS_CATALOG.map((c) => c.cropId)).toEqual(['fizzberry', 'honey_turnip', 'cloud_mint']);
-    expect(GADGETS_CATALOG.map((g) => g.gadgetId)).toEqual(['brass_nozzle', 'suds_cannon']);
-    expect(MEALS_CATALOG.map((m) => m.mealId)).toEqual(['meal_fizzberry', 'meal_turnip', 'meal_mint']);
+    // Verify Stage 3B expanded catalogs (Regions 1 & 2 build smoothly on Stage 2)
+    expect(CROPS_CATALOG.map((c) => c.cropId)).toEqual([
+      'fizzberry',
+      'honey_turnip',
+      'cloud_mint',
+      'snap_pea',
+      'puff_kelp',
+      'salt_fig',
+    ]);
+    expect(GADGETS_CATALOG.map((g) => g.gadgetId)).toEqual([
+      'brass_nozzle',
+      'suds_cannon',
+      'pressure_lance',
+      'kettle_hopper',
+    ]);
+    expect(MEALS_CATALOG.map((m) => m.mealId)).toEqual([
+      'meal_fizzberry',
+      'meal_turnip',
+      'meal_mint',
+      'meal_pea',
+      'meal_kelp',
+      'meal_fig',
+    ]);
     expect(CREATURES_CATALOG.map((c) => c.creatureId)).toEqual([
       'wool_lamb',
       'speckled_hen',
       'hedge_piglet',
       'orchard_bunny',
+      'harbour_seal',
+      'puffin_chick',
+      'teacup_crab',
+      'coastal_otter',
     ]);
     expect(SHRINES_CATALOG.map((s) => s.shrineId)).toEqual([
       'shrine_turning_wheel',
       'shrine_foam_bridge',
       'shrine_three_kettles',
+      'shrine_cracked_shell',
+      'shrine_harbour_rooftops',
+      'shrine_singing_bell',
     ]);
-    expect(CURIO_TEACUPS_CATALOG).toHaveLength(3);
-    expect(STICKY_NOTES_CATALOG).toHaveLength(3);
+    expect(CURIO_TEACUPS_CATALOG).toHaveLength(6);
+    expect(STICKY_NOTES_CATALOG).toHaveLength(6);
     expect(CHARM_PERKS_CATALOG).toHaveLength(4);
     expect(FARM_SPRUCE_UPS_CATALOG.map((s) => s.spruceId)).toEqual([
       'spruce_flowerboxes',
       'spruce_fairy_lights',
+      'spruce_pond_stones',
+      'spruce_sea_glass_chimes',
     ]);
 
     // 1. Kitchen tea swap -> Proper Cuppa
@@ -507,6 +554,137 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
 
     // Stage 3A banter lines stay concise
     for (const line of Object.values(STAGE3A_BANTER_POOLS).flat()) {
+      expect(line.text.length).toBeLessThanOrEqual(110);
+    }
+  });
+
+  it('plays through Stage 3B Pebblecove Harbour: baked_crust, Pressure Lance, Kettle Hopper, Creatures 5-8, Shrines 4-6 & 6-Charm Sunny Reservoir', () => {
+    const state = new GameState();
+    const events: GameEvent[] = [];
+    state.subscribe((ev) => events.push(ev));
+
+    // Unlock Harbour via Orchard bridge shortcut
+    state.snapSurfaceSpotless('orchard:old_stone_bridge');
+    expect(state.isZoneFastTravelUnlocked('pebblecove_harbour')).toBe(true);
+    state.setZone('pebblecove_harbour', { x: 0, y: 0, z: 4 }, 0);
+
+    // Baked Crust resists both brass_nozzle and suds_cannon -> suggests pressure_lance!
+    const resistCrust = state.stampSurface(
+      {
+        surfaceId: 'harbour:tidal_clocktower',
+        u: 0.5,
+        v: 0.5,
+        radiusUv: 0.25,
+        strength: 1,
+        gadgetId: 'brass_nozzle',
+      },
+      DEFAULT_PLAYER_SETTINGS,
+      5000,
+    );
+    expect(resistCrust.resistedByGrimeType).toBe('baked_crust');
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'grime_resisted' &&
+          e.grimeType === 'baked_crust' &&
+          e.suggestedGadget === 'pressure_lance',
+      ),
+    ).toBe(true);
+
+    // Reclaim coastal beds + boathouse -> grow Snap-Peas & Puff-Kelp -> craft Pressure Lance & Kettle Hopper!
+    state.snapSurfaceSpotless('harbour:boathouse');
+    state.snapSurfaceSpotless('harbour:bed_north');
+    state.snapSurfaceSpotless('harbour:bed_south');
+    state.snapSurfaceSpotless('orchard:waterwheel_mill'); // extra cogs & dew
+    expect(state.plantCrop('bed:harbour_north', 'snap_pea')).toBe(true);
+    expect(state.plantCrop('bed:harbour_south', 'puff_kelp')).toBe(true);
+    state.tick(80, 85_000);
+    expect(state.harvestCrop('bed:harbour_north')).toEqual({ ok: true, cropId: 'snap_pea', count: 4 });
+    expect(state.harvestCrop('bed:harbour_south')).toEqual({ ok: true, cropId: 'puff_kelp', count: 4 });
+
+    expect(state.craftOrUpgradeGadget('pressure_lance')).toMatchObject({
+      ok: true,
+      gadgetId: 'pressure_lance',
+      newTier: 1,
+      newlyUnlocked: true,
+    });
+    expect(state.craftOrUpgradeGadget('kettle_hopper')).toMatchObject({
+      ok: true,
+      gadgetId: 'kettle_hopper',
+      newTier: 1,
+      newlyUnlocked: true,
+    });
+
+    // Pressure Lance cracks Baked Crust cleanly!
+    const crackHit = state.stampSurface(
+      {
+        surfaceId: 'harbour:tidal_clocktower',
+        u: 0.5,
+        v: 0.5,
+        radiusUv: 0.28,
+        strength: 1,
+        gadgetId: 'pressure_lance',
+      },
+      DEFAULT_PLAYER_SETTINGS,
+      90_000,
+    );
+    expect(crackHit.resistedByGrimeType).toBeUndefined();
+    expect(crackHit.pixelsChanged).toBeGreaterThan(0);
+
+    // Wash Creatures #5-8 (Mackerel, Pebble, Crumpet, Salty)
+    expect(state.washCreature('harbour_seal', 0.5, 'brass_nozzle', 91_000).resistedByGrimeType).toBe('baked_crust');
+    expect(state.washCreature('harbour_seal', 1.0, 'pressure_lance', 92_000).becameRescued).toBe(true);
+    expect(state.washCreature('puffin_chick', 1.0, 'brass_nozzle', 93_000).becameRescued).toBe(true);
+    expect(state.washCreature('teacup_crab', 1.0, 'pressure_lance', 94_000).becameRescued).toBe(true);
+    expect(state.washCreature('coastal_otter', 1.0, 'kettle_hopper', 95_000).becameRescued).toBe(true);
+    expect(state.petCreature('teacup_crab').ok).toBe(true);
+
+    // Restore Harbour landmarks + Lighthouse -> triggers Act 2A beats & Cliff Steps shortcut!
+    state.snapSurfaceSpotless('harbour:tidal_clocktower');
+    state.snapSurfaceSpotless('harbour:conservatory');
+    state.snapSurfaceSpotless('harbour:lighthouse');
+    state.snapSurfaceSpotless('harbour:cliff_steps');
+    expect(state.hasStoryBeat('harbour_notebook_found')).toBe(true);
+    expect(state.hasStoryBeat('harbour_restored')).toBe(true);
+    expect(state.isShortcutUnlocked('harbour_cliff_shortcut')).toBe(true);
+
+    // Collect Curios #4-6 + unlock new Farm Spruce-Ups
+    state.snapSurfaceSpotless('harbour:curio_pier');
+    state.snapSurfaceSpotless('harbour:curio_lighthouse');
+    state.snapSurfaceSpotless('harbour:curio_tidepool');
+    expect(state.getCurioTeacupsFound()).toContain('curio:harbour_beacon');
+    expect(state.unlockFarmSpruceUp('spruce_pond_stones')).toBe(true);
+
+    // Complete Shrines 1-6 -> 6 Golden Kettle Charms -> Sunny Reservoir (+50% buff length!)
+    for (const sid of [
+      'shrine1:wheel_west', 'shrine1:wheel_center', 'shrine1:wheel_east', 'shrine1:sluice_arch',
+      'shrine2:buoy_west', 'shrine2:buoy_east', 'shrine2:foam_chimes',
+      'shrine3:kettle_low', 'shrine3:kettle_mid', 'shrine3:kettle_high',
+      'shrine4:weight_west', 'shrine4:weight_east', 'shrine4:drawbridge_latch',
+      'shrine5:chime_low', 'shrine5:chime_mid', 'shrine5:chime_high',
+      'shrine6:tower_base', 'shrine6:tower_balcony', 'shrine6:brass_fogbell',
+    ]) {
+      state.snapSurfaceSpotless(sid);
+    }
+    expect(state.getResources().goldenKettleCharms).toBe(6);
+    expect(state.getActiveCharmPerks().find((p) => p.id === 'sunny_reservoir')?.unlocked).toBe(true);
+
+    // Verify Sunny Reservoir +50% buff duration & meal_fig Sparkle Eye (82% Pip Ping!)
+    const tea = state.swapTeaCups();
+    expect(tea.buff.durationSec).toBe(360); // 240 * 1.5!
+
+    state.plantCrop('bed:harbour_north', 'salt_fig');
+    state.tick(85, 180_000);
+    state.harvestCrop('bed:harbour_north');
+    const figMeal = state.cookAndEatMeal('meal_fig');
+    expect(figMeal.ok).toBe(true);
+    expect(figMeal.buff?.durationSec).toBe(270); // 180 * 1.5!
+    expect(state.getPipPingThreshold()).toBe(0.82);
+    expect(state.hasBuff('proper_cuppa')).toBe(true);
+    expect(state.hasBuff('sparkle_eye')).toBe(true);
+
+    // Stage 3B banter lines stay concise
+    for (const line of Object.values(STAGE3B_BANTER_POOLS).flat()) {
       expect(line.text.length).toBeLessThanOrEqual(110);
     }
   });
