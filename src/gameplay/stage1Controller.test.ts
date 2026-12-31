@@ -496,7 +496,7 @@ describe('mountStage1Game (Stage1Controller)', () => {
     });
 
     await handle.ready;
-    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(24);
+    expect(window.__bramblewick?.getAllSurfaceIds().length).toBe(40);
     // Mid-game save must never fire Kitchen Cold-Open dialogue pill
     expect(
       (host.querySelector('[data-testid="hud-dialogue-pill"]') as HTMLElement).classList.contains(
@@ -594,6 +594,110 @@ describe('mountStage1Game (Stage1Controller)', () => {
     stepFrame(t);
     (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
     expect(petCreatureSpy).toHaveBeenCalledWith('wool_lamb');
+
+    handle.dispose();
+    await store.close();
+  });
+
+  it('wires Stage 3A Sunmallow Orchard: Almanac fast-travel, Curio Tea-Shelf sync, Sticky Notes, Cloud-Mint meal, Mk III trim & Orchard creatures', async () => {
+    const uniqueDb = `bramblewick-preview-stage3a-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const store = new SaveStore({ config });
+
+    const seed3a: SaveData = {
+      ...createFreshSaveData(),
+      player: {
+        regionId: 'sunmallow_orchard',
+        zoneId: 'sunmallow_orchard',
+        position: { x: 0, y: 0, z: 2 },
+        yawRad: 0,
+        equippedGadget: 'suds_cannon',
+      },
+      resources: { sparkleDew: 200, brassCogs: 4, goldenKettleCharms: 2 },
+      unlockedRegions: ['farmstead', 'sunmallow_orchard'],
+      unlockedShortcuts: ['orchard_gate'],
+      cleanedSurfaceIds: ['yard:orchard_gate', 'orchard:bed_west'],
+      unlockedSeeds: ['fizzberry', 'honey_turnip', 'cloud_mint'],
+      cropInventory: { fizzberry: 5, honey_turnip: 5, cloud_mint: 5 },
+      gadgets: {
+        brass_nozzle: { unlocked: true, tier: 2, fuelCharge: 1 },
+        suds_cannon: { unlocked: true, tier: 2, fuelCharge: 1 },
+      },
+    };
+    await store.saveGame(seed3a);
+
+    const mock = createMockWorld();
+    let currentZone:
+      | 'kitchen'
+      | 'farmstead_yard'
+      | 'shrine_turning_wheel'
+      | 'sunmallow_orchard'
+      | 'shrine_foam_bridge'
+      | 'shrine_three_kettles' = 'sunmallow_orchard';
+    const setZoneSpy = vi.fn((z: typeof currentZone) => {
+      currentZone = z;
+    });
+    const setGadgetTierSpy = vi.fn();
+    const syncCurioSpy = vi.fn();
+    const petSpy = vi.fn();
+    mock.world.setZone = setZoneSpy;
+    mock.world.getZone = () => currentZone;
+    mock.world.setGadgetTier = setGadgetTierSpy;
+    mock.world.syncCurioTeacups = syncCurioSpy;
+    mock.world.triggerCreaturePet = petSpy;
+    const baseUpdate = mock.world.update;
+    mock.world.update = vi.fn((dt, input, ctx) => ({
+      ...baseUpdate(dt, input, ctx),
+      zoneId: currentZone,
+    }));
+
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+
+    // 1. Read Bram's Sticky Note in Sunmallow Orchard
+    mock.setNextNearbyPoi({ kind: 'sticky_note', label: 'Note', distance: 1.0, targetId: 'note:orchard_mill' });
+    let t = performance.now() + 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().stickyNotesRead).toContain('note:orchard_mill');
+    expect(host.querySelector('[data-testid="toast-sticky-note"]')).not.toBeNull();
+
+    // 2. Open Farm Almanac & Map drawer and fast-travel straight to Shrine of the Three Kettles
+    (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
+    expect(host.querySelector('[data-testid="almanac-drawer"]')).not.toBeNull();
+    (host.querySelector('[data-testid="almanac-travel-shrine_three_kettles"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('shrine_three_kettles');
+    expect(setZoneSpy).toHaveBeenCalledWith('shrine_three_kettles');
+
+    // 3. Upgrade Brass Nozzle to Mk III at Workbench -> triggers setGadgetTier('brass_nozzle', 3)
+    mock.setNextNearbyPoi({ kind: 'yard_workbench', label: 'Workbench', distance: 0.9 });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="workbench-craft-brass_nozzle"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="workbench-close-btn"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().gadgets.brass_nozzle?.tier).toBe(3);
+    expect(setGadgetTierSpy).toHaveBeenCalledWith('brass_nozzle', 3);
+
+    // 4. Cook Cloud-Mint meal (meal_mint -> dew_magnet)
+    mock.setNextNearbyPoi({ kind: 'stove_meals', label: 'Meals', distance: 0.9 });
+    t += 200;
+    stepFrame(t);
+    (host.querySelector('[data-testid="hud-context-action-btn"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="meal-cook-meal_mint"]') as HTMLButtonElement).click();
+    expect(window.__bramblewick?.getStateSnapshot().activeBuffs.some((b) => b.kind === 'dew_magnet')).toBe(true);
 
     handle.dispose();
     await store.close();
