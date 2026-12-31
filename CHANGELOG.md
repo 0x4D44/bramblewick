@@ -2,6 +2,14 @@
 
 All notable changes to Bramblewick are documented in this file.
 
+## [1.0.2] - 2026-12-31
+
+### Final Climax & 101-Surface Touch-Reachability Fixes
+- Fixed `worldCenter` transform across all 15 scene builders to apply `propGroup.matrixWorld` after `updateWorldMatrix(true, false)`, correcting the 4.35m world-center offset on Teapot Peak Final Climax surfaces (`peak:roast_mist_vents`, `peak:roast_royal_shell`, `peak:roast_gravy_core`) for accurate Pip Ping, Wash Assist, and Spotless bursts.
+- Fixed Climax cross-mesh occlusion and unreachable downward/overhead `LatheGeometry` UV caps across `peak:roast_royal_shell`, `peak:roast_gravy_core`, `shrine12:kettle_crown`, `shrineThreeKettles`, `shrine6:brass_fogbell`, `kitchen:copper_kettle`, `kitchen:roast_machine`, and all 12 Curio Teacups (keeping static non-washable shells/skirts intact).
+- Added automated 101-surface `worldCenter` (`< 0.05m` drift) and true player-camera UV-texel reachability (`>= 96.5%` unobstructed front-facing coverage from player camera heights) regression tests across all 18 zones (`src/world/stage4Polish.test.ts`).
+- Published `v1.0.2` live to `https://0x4d44.github.io/bramblewick/`, automatically snapshotting `v1.0.1` into `rollback/` on `gh-pages` (tags `v1.0.0` and `v1.0.1` preserved intact).
+
 ## [1.0.1] - 2026-12-31
 
 ### Live Touch-Only Verification Fixes
