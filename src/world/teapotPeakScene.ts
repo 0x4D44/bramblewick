@@ -242,6 +242,14 @@ export function buildTeapotPeakScene(
       roughness: 0.66,
     }),
   );
+  const copperMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.hammeredCopper,
+      vertexColors: true,
+      metalness: 0.74,
+      roughness: 0.26,
+    }),
+  );
   const glowMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#FFE588',
@@ -600,15 +608,27 @@ export function buildTeapotPeakScene(
       castShadow: true,
     }, 2.0);
 
-    // Matching back half of giant cauldron
+    // Matching hammered-copper back half + bevelled brass waist collar (seamless copper flank, 0 new programs!)
     shellGroup.add(
       new THREE.Mesh(
         trackGeo(
           mergeColoredGeometries([
-            { geometry: new THREE.LatheGeometry(bellyProfile, 14, Math.PI * 0.5, Math.PI), color: '#E38B52' },
+            {
+              geometry: applyWarmVertexAo(
+                new THREE.LatheGeometry(bellyProfile, 16, Math.PI * 0.5, Math.PI),
+                0.0,
+                1.75,
+                0.14,
+              ),
+              color: '#E38B52',
+            },
+            {
+              geometry: transformGeometry(new THREE.TorusGeometry(1.28, 0.065, 8, 24), [0, 1.74, 0], [Math.PI / 2, 0, 0]),
+              color: '#F2C75C',
+            },
           ]),
         ),
-        decorMat,
+        copperMat,
       ),
     );
   }
@@ -643,10 +663,18 @@ export function buildTeapotPeakScene(
       new THREE.Mesh(
         trackGeo(
           mergeColoredGeometries([
-            { geometry: new THREE.LatheGeometry(crownProfile, 14, Math.PI * 0.5, Math.PI), color: '#F0B654' },
+            {
+              geometry: applyWarmVertexAo(
+                new THREE.LatheGeometry(crownProfile, 16, Math.PI * 0.5, Math.PI),
+                0.0,
+                1.05,
+                0.12,
+              ),
+              color: '#F0B654',
+            },
           ]),
         ),
-        decorMat,
+        copperMat,
       ),
     );
   }
@@ -723,6 +751,9 @@ export function buildTeapotPeakScene(
     { id: 'roast_summit', minX: -2.4, maxX: 2.4, minZ: -6.8, maxZ: -2.35 },
     { id: 'wool_windmills', minX: -7.1, maxX: -3.8, minZ: -6.0, maxZ: -2.75 },
     { id: 'cable_car', minX: -7.6, maxX: -5.6, minZ: -0.6, maxZ: 1.65 },
+    { id: 'bakery_hearth', minX: 4.58, maxX: 6.42, minZ: 0.25, maxZ: 1.85 },
+    // Stage 4 polish (#119/#120): collider for Alpine Tea-Terrace pedestal at (0, 4.65)
+    { id: 'alpine_tea_table', minX: -0.56, maxX: 0.56, minZ: 4.09, maxZ: 5.21 },
   ];
 
   const pois: KitchenPoi[] = [

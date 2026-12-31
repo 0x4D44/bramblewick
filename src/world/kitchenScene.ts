@@ -1011,18 +1011,30 @@ export function buildFarmhouseKitchenScene(
       1.15,
     );
 
-    // Clean back shells (color-matched #E08C58 to washable front so zero two-tone flank seam!), antennae & dial
+    // Clean back shells (matching warm AO + #E08C58 copper to washable front so zero two-tone flank seam!), antennae & dial
+    const backChimneyGeo = applyWarmVertexAo(
+      new THREE.CylinderGeometry(0.11, 0.15, 0.44, 14, 1, false, Math.PI, Math.PI),
+      -0.22,
+      0.22,
+      0.12,
+    );
+    backChimneyGeo.applyMatrix4(
+      new THREE.Matrix4()
+        .makeTranslation(0.1, 1.78, 0.0)
+        .multiply(new THREE.Matrix4().makeRotationZ(-0.18)),
+    );
     const roastTrimParts: ColoredGeoPart[] = [
-      { geometry: new THREE.LatheGeometry(cauldronProfile, 14, Math.PI, Math.PI), color: '#E08C58' },
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.94, 0.54, 0.9), [-0.01, 0.37, -0.01]), color: '#E08C58' },
       {
-        geometry: transformGeometry(
-          new THREE.CylinderGeometry(0.11, 0.15, 0.44, 12, 1, false, Math.PI, Math.PI),
-          [0.1, 1.78, 0.0],
-          [0, 0, -0.18],
+        geometry: applyWarmVertexAo(
+          new THREE.LatheGeometry(cauldronProfile, 20, Math.PI, Math.PI),
+          0.64,
+          1.7,
+          0.16,
         ),
         color: '#E08C58',
       },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.94, 0.54, 0.9), [-0.01, 0.37, -0.01]), color: '#E08C58' },
+      { geometry: backChimneyGeo, color: '#E08C58' },
       { geometry: transformGeometry(new THREE.TorusGeometry(0.14, 0.024, 8, 18), [0.51, 1.08, 0.04], [0, Math.PI / 2, 0]), color: '#FFE4A8' },
       { geometry: transformGeometry(new THREE.CircleGeometry(0.125, 16), [0.515, 1.08, 0.04], [0, Math.PI / 2, 0]), color: '#FFF8EA' },
       { geometry: transformGeometry(new THREE.TorusGeometry(0.115, 0.02, 8, 16), [0.14, 1.98, 0], [Math.PI / 2, -0.18, 0]), color: '#FFE4A8' },

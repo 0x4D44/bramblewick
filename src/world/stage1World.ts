@@ -698,38 +698,46 @@ export function mountStage1World(
     bounds: { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number },
     obstacles: readonly KitchenObstacleBox[],
   ): void {
-    pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, pos.x));
-    pos.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, pos.z));
+    // Stage 4 polish (#119/#120): 3-pass obstacle push-out with gentle clearance margin
+    // so restored saves (even older archived fixtures!) NEVER clip Maren inside furniture/tables.
+    for (let pass = 0; pass < 3; pass += 1) {
+      pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, pos.x));
+      pos.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, pos.z));
 
-    for (let i = 0; i < obstacles.length; i += 1) {
-      const box = obstacles[i];
-      const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
-      const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
-      const dx = pos.x - closestX;
-      const dz = pos.z - closestZ;
-      const distSq = dx * dx + dz * dz;
-      if (distSq < MAREN_COLLISION_RADIUS * MAREN_COLLISION_RADIUS) {
-        if (distSq > 1e-6) {
-          const dist = Math.sqrt(distSq);
-          const push = MAREN_COLLISION_RADIUS - dist;
-          pos.x += (dx / dist) * push;
-          pos.z += (dz / dist) * push;
-        } else {
-          const dMinX = Math.abs(pos.x - box.minX);
-          const dMaxX = Math.abs(box.maxX - pos.x);
-          const dMinZ = Math.abs(pos.z - box.minZ);
-          const dMaxZ = Math.abs(box.maxZ - pos.z);
-          const minD = Math.min(dMinX, dMaxX, dMinZ, dMaxZ);
-          if (minD === dMinX) pos.x = box.minX - MAREN_COLLISION_RADIUS;
-          else if (minD === dMaxX) pos.x = box.maxX + MAREN_COLLISION_RADIUS;
-          else if (minD === dMinZ) pos.z = box.minZ - MAREN_COLLISION_RADIUS;
-          else pos.z = box.maxZ + MAREN_COLLISION_RADIUS;
+      let pushed = false;
+      for (let i = 0; i < obstacles.length; i += 1) {
+        const box = obstacles[i];
+        const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
+        const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+        const dx = pos.x - closestX;
+        const dz = pos.z - closestZ;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < MAREN_COLLISION_RADIUS * MAREN_COLLISION_RADIUS) {
+          pushed = true;
+          if (distSq > 1e-6) {
+            const dist = Math.sqrt(distSq);
+            const push = MAREN_COLLISION_RADIUS - dist;
+            pos.x += (dx / dist) * push;
+            pos.z += (dz / dist) * push;
+          } else {
+            const ejectMargin = MAREN_COLLISION_RADIUS + 0.04;
+            const dMinX = Math.abs(pos.x - box.minX);
+            const dMaxX = Math.abs(box.maxX - pos.x);
+            const dMinZ = Math.abs(pos.z - box.minZ);
+            const dMaxZ = Math.abs(box.maxZ - pos.z);
+            const minD = Math.min(dMinX, dMaxX, dMinZ, dMaxZ);
+            if (minD === dMinX) pos.x = box.minX - ejectMargin;
+            else if (minD === dMaxX) pos.x = box.maxX + ejectMargin;
+            else if (minD === dMinZ) pos.z = box.minZ - ejectMargin;
+            else pos.z = box.maxZ + ejectMargin;
+          }
         }
       }
-    }
 
-    pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, pos.x));
-    pos.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, pos.z));
+      pos.x = Math.max(bounds.minX, Math.min(bounds.maxX, pos.x));
+      pos.z = Math.max(bounds.minZ, Math.min(bounds.maxZ, pos.z));
+      if (!pushed) break;
+    }
   }
 
   function buildHitResult(chosen: THREE.Intersection): WashAimHit | null {
