@@ -1,0 +1,190 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_PLAYER_SETTINGS } from '../core/types';
+import { AudioEngine } from './audioEngine';
+
+class FakeAudioParam {
+  public value = 0;
+  public lastTarget: number | null = null;
+  public setValueAtTime = vi.fn((v: number) => {
+    this.value = v;
+  });
+  public linearRampToValueAtTime = vi.fn((v: number) => {
+    this.value = v;
+  });
+  public exponentialRampToValueAtTime = vi.fn((v: number) => {
+    this.value = v;
+  });
+  public setTargetAtTime = vi.fn((v: number) => {
+    this.value = v;
+    this.lastTarget = v;
+  });
+}
+
+class FakeAudioNode {
+  public connect = vi.fn();
+  public disconnect = vi.fn();
+}
+
+class FakeGainNode extends FakeAudioNode {
+  public gain = new FakeAudioParam();
+}
+
+class FakeBiquadFilterNode extends FakeAudioNode {
+  public type: BiquadFilterType = 'lowpass';
+  public frequency = new FakeAudioParam();
+  public Q = new FakeAudioParam();
+}
+
+class FakeOscillatorNode extends FakeAudioNode {
+  public type: OscillatorType = 'sine';
+  public frequency = new FakeAudioParam();
+  public start = vi.fn();
+  public stop = vi.fn();
+}
+
+class FakeBufferSourceNode extends FakeAudioNode {
+  public buffer: AudioBuffer | null = null;
+  public loop = false;
+  public start = vi.fn();
+  public stop = vi.fn();
+}
+
+class FakeAudioContext {
+  public state: string = 'suspended';
+  public currentTime = 1.0;
+  public sampleRate = 44100;
+  public destination = new FakeAudioNode();
+  public createdFilters: FakeBiquadFilterNode[] = [];
+  public createdGains: FakeGainNode[] = [];
+  public createdOscillators: FakeOscillatorNode[] = [];
+
+  public resume = vi.fn(async () => {
+    this.state = 'running';
+  });
+  public suspend = vi.fn(async () => {
+    this.state = 'suspended';
+  });
+  public close = vi.fn(async () => {
+    this.state = 'closed';
+  });
+
+  public createGain(): FakeGainNode {
+    const g = new FakeGainNode();
+    this.createdGains.push(g);
+    return g;
+  }
+
+  public createBiquadFilter(): FakeBiquadFilterNode {
+    const f = new FakeBiquadFilterNode();
+    this.createdFilters.push(f);
+    return f;
+  }
+
+  public createOscillator(): FakeOscillatorNode {
+    const o = new FakeOscillatorNode();
+    this.createdOscillators.push(o);
+    return o;
+  }
+
+  public createBufferSource(): FakeBufferSourceNode {
+    return new FakeBufferSourceNode();
+  }
+
+  public createBuffer(_channels: number, length: number, _sampleRate: number): AudioBuffer {
+    const channelData = new Float32Array(length);
+    return {
+      getChannelData: () => channelData,
+    } as unknown as AudioBuffer;
+  }
+}
+
+describe('AudioEngine', () => {
+  const originalAudioContext = (window as unknown as { AudioContext?: unknown }).AudioContext;
+
+  afterEach(() => {
+    (window as unknown as { AudioContext?: unknown }).AudioContext = originalAudioContext;
+    vi.restoreAllMocks();
+  });
+
+  it('safely degrades to no-op when Web Audio API is unavailable', () => {
+    (window as unknown as { AudioContext?: unknown }).AudioContext = undefined;
+    const engine = new AudioEngine();
+    expect(() => {
+      engine.unlock();
+      engine.updateSpray(true, 0.5, 'ceramic', 0.6);
+      engine.playSpotlessChord();
+      engine.playTeaSwap();
+      engine.playPipPing();
+      engine.playDialoguePip('pip');
+      engine.dispose();
+    }).not.toThrow();
+    expect(engine.getContextState()).toBe('uninitialized');
+  });
+
+  it('unlocks on gesture, recovers from Safari interrupted state, and rises spray pitch with cleanliness', async () => {
+    let instance: FakeAudioContext | null = null;
+    class CapturingFakeAudioContext extends FakeAudioContext {
+      constructor() {
+        super();
+        instance = this;
+      }
+    }
+    (window as unknown as { AudioContext?: unknown }).AudioContext = CapturingFakeAudioContext;
+
+    const engine = new AudioEngine();
+    engine.unlock();
+    await Promise.resolve();
+
+    expect(instance).not.toBeNull();
+    const ctx = instance as unknown as FakeAudioContext;
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+    expect(engine.isUnlocked()).toBe(true);
+    expect(engine.hasSynthGraph()).toBe(true);
+
+    // Simulate iOS Safari 'interrupted' AudioContext state after lock/notification
+    ctx.state = 'interrupted';
+    window.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+    expect(ctx.state).toBe('running');
+
+    // Spray pitch rises as cleanRatio increases from 0.1 to 0.9
+    const bandpass = ctx.createdFilters[0];
+    engine.updateSpray(true, 0.1, 'ceramic', 0.5);
+    const lowCleanFreq = bandpass.frequency.lastTarget ?? 0;
+
+    engine.updateSpray(true, 0.9, 'ceramic', 0.5);
+    const highCleanFreq = bandpass.frequency.lastTarget ?? 0;
+    expect(highCleanFreq).toBeGreaterThan(lowCleanFreq + 600);
+
+    // Material shimmer switches cleanly across materials
+    engine.updateSpray(true, 0.5, 'copper', 0.7);
+    engine.updateSpray(true, 0.5, 'wood', 0.4);
+    engine.updateSpray(true, 0.5, 'terracotta', 0.5);
+    engine.updateSpray(true, 0.5, 'enamel', 0.5);
+
+    // All procedural sound effects schedule oscillators cleanly
+    const oscBefore = ctx.createdOscillators.length;
+    engine.playSpotlessChord();
+    engine.playTeaSwap();
+    engine.playPipPing();
+    engine.playDialoguePip('bram');
+    engine.playDialoguePip('pip');
+    engine.playDialoguePip('maren');
+    engine.playUiTap();
+    engine.playGrimeResist();
+    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 18);
+
+    // Live-bound settings adjust gains
+    engine.applySettings({
+      ...DEFAULT_PLAYER_SETTINGS,
+      masterVolume: 0.4,
+      musicVolume: 0.2,
+      sfxVolume: 0.75,
+    });
+    expect(ctx.createdGains[0].gain.lastTarget).toBeCloseTo(0.4, 2);
+    expect(ctx.createdGains[2].gain.lastTarget).toBeCloseTo(0.75, 2);
+
+    engine.dispose();
+  });
+});
