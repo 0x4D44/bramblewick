@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Bramblewick (Preview)",
+  "short_name": "Bramblewick Prev",
+  "description": "A cosy 3D washing, farming, and tinkering island adventure.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4ead5",
+  "theme_color": "#3b6b59",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
