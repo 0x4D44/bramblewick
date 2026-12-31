@@ -190,30 +190,45 @@ describe('AudioEngine', () => {
     engine.playCreatureVoice('puffin_chick');
     engine.playCreatureVoice('teacup_crab');
     engine.playCreatureVoice('coastal_otter');
+    engine.playCreatureVoice('barn_owlet');
+    engine.playCreatureVoice('red_squirrel');
+    engine.playCreatureVoice('moss_tortoise');
+    engine.playCreatureVoice('woodland_fox');
     engine.playKettleChime(0);
     engine.playKettleChime(1);
     engine.playKettleChime(2);
     engine.playTidalBell(0);
     engine.playTidalBell(1);
     engine.playTidalBell(2);
+    engine.playLanternChime(0);
+    engine.playLanternChime(1);
+    engine.playLanternChime(2);
     engine.playPressureLanceClick();
+    engine.playSteamWandHiss();
+    engine.playWhiskSpinnerWhir();
     engine.playKettleHop(false);
     engine.playKettleHop(true);
     engine.playCurioFound();
-    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 85);
+    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 110);
 
-    // Frothy Suds Cannon & crisp Pressure Lance switch resonant curves cleanly
+    // Frothy Suds/Whisk, crisp Pressure Lance, and airy Steam Wand switch resonant curves cleanly
     engine.updateSpray(true, 0.5, 'wood', 0.6, 'suds_cannon');
     const sudsFreq = bandpass.frequency.lastTarget ?? 0;
     engine.updateSpray(true, 0.5, 'wood', 0.6, 'brass_nozzle');
     const waterFreq = bandpass.frequency.lastTarget ?? 0;
     engine.updateSpray(true, 0.5, 'wood', 0.6, 'pressure_lance');
     const lanceFreq = bandpass.frequency.lastTarget ?? 0;
+    engine.updateSpray(true, 0.5, 'wood', 0.6, 'steam_wand');
+    const steamFreq = bandpass.frequency.lastTarget ?? 0;
+    engine.updateSpray(true, 0.5, 'wood', 0.6, 'whisk_spinner');
+    const whiskFreq = bandpass.frequency.lastTarget ?? 0;
     engine.updateSpray(true, 0.5, 'wood', 0.6, 'kettle_hopper');
     expect(sudsFreq).toBeLessThan(waterFreq);
+    expect(whiskFreq).toBeLessThan(waterFreq);
     expect(lanceFreq).toBeGreaterThan(waterFreq);
+    expect(steamFreq).toBeGreaterThan(waterFreq);
 
-    // Zone music crossfading tracks active theme cleanly (Stage 2 + Stage 3A + Stage 3B)
+    // Zone music crossfading tracks active theme cleanly (Stages 2–3C)
     expect(engine.getMusicTheme()).toBe('kitchen');
     engine.setMusicTheme('farmstead_yard');
     expect(engine.getMusicTheme()).toBe('farmstead_yard');
@@ -233,6 +248,14 @@ describe('AudioEngine', () => {
     expect(engine.getMusicTheme()).toBe('shrine_harbour_rooftops');
     engine.setMusicTheme('shrine_singing_bell');
     expect(engine.getMusicTheme()).toBe('shrine_singing_bell');
+    engine.setMusicTheme('mossglass_greenhouse');
+    expect(engine.getMusicTheme()).toBe('mossglass_greenhouse');
+    engine.setMusicTheme('shrine_steamed_glass');
+    expect(engine.getMusicTheme()).toBe('shrine_steamed_glass');
+    engine.setMusicTheme('shrine_whirling_brush');
+    expect(engine.getMusicTheme()).toBe('shrine_whirling_brush');
+    engine.setMusicTheme('shrine_lantern_grove');
+    expect(engine.getMusicTheme()).toBe('shrine_lantern_grove');
 
     // Live-bound settings adjust gains
     engine.applySettings({

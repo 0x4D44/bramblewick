@@ -1160,6 +1160,9 @@ export class BramblewickHud {
       return;
     }
     this.gadgetTrayEl.hidden = false;
+    this.gadgetTrayEl.dataset.count = String(items.length);
+    this.gadgetTrayEl.classList.toggle('is-grid', items.length >= 5);
+    this.gadgetTrayEl.classList.toggle('is-grid-4', items.length >= 7);
     this.gadgetTrayEl.replaceChildren();
     for (const item of items) {
       const btn = document.createElement('button');
@@ -1354,6 +1357,13 @@ export class BramblewickHud {
       { label: 'Keep safe', primary: true, onClick: () => toast.remove() },
     ]);
     toast.dataset.testid = 'toast-harbour-notebook';
+  }
+
+  public showPipConfessionToast(title: string, text: string): void {
+    const toast = this.createToast(`🫖 ${title}: "${text}"`, 'warm', [
+      { label: 'Sweet Pip ♥', primary: true, onClick: () => toast.remove() },
+    ]);
+    toast.dataset.testid = 'toast-pip-confession';
   }
 
   public updateTargetSurface(target: TargetSurfaceSnapshot | null): void {

@@ -814,7 +814,27 @@
   background: rgba(251, 242, 220, 0.9);
   border: 2px solid var(--bw-border);
   box-shadow: 0 6px 18px rgba(58, 44, 35, 0.16);
+  max-width: min(440px, calc(100vw - 32px));
   pointer-events: auto;
+}
+
+.bw-gadget-tray.is-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(60px, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border-radius: 20px;
+}
+
+.bw-gadget-tray.is-grid.is-grid-4 {
+  grid-template-columns: repeat(4, minmax(56px, 1fr));
+}
+
+.bw-gadget-tray.is-grid .bw-gadget-btn {
+  min-height: 48px;
+  min-width: 56px;
+  padding: 5px 8px;
+  font-size: calc(11.8px * var(--bw-font-scale));
 }
 
 .bw-gadget-tray[hidden] {

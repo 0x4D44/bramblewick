@@ -459,6 +459,23 @@ describe('BramblewickHud', () => {
     hud.showHarbourNotebookToast("Bram's Harbour Notebook", 'A quiet scribble about the teapot crest.');
     expect(host.querySelector('[data-testid="toast-harbour-notebook"]')).not.toBeNull();
 
+    hud.showPipConfessionToast("Pip's Quiet Confession", 'I left the Sunday Roast dial on High so you would keep smiling.');
+    expect(host.querySelector('[data-testid="toast-pip-confession"]')).not.toBeNull();
+
+    // #94 multi-row responsive Gadget Tray switches to 2-row grid for 5–8 gadgets
+    hud.setGadgetTray([
+      { gadgetId: 'brass_nozzle', shortLabel: 'Nozzle', icon: '💧', tier: 3, equipped: true },
+      { gadgetId: 'suds_cannon', shortLabel: 'Suds', icon: '🫧', tier: 3, equipped: false },
+      { gadgetId: 'pressure_lance', shortLabel: 'Lance', icon: '🎯', tier: 2, equipped: false },
+      { gadgetId: 'kettle_hopper', shortLabel: 'Hopper', icon: '☁', tier: 2, equipped: false },
+      { gadgetId: 'steam_wand', shortLabel: 'Steam', icon: '♨', tier: 1, equipped: false },
+      { gadgetId: 'whisk_spinner', shortLabel: 'Whisk', icon: '🌀', tier: 1, equipped: false },
+    ]);
+    const trayEl = host.querySelector('[data-testid="hud-gadget-tray"]') as HTMLElement;
+    expect(trayEl.classList.contains('is-grid')).toBe(true);
+    expect(trayEl.classList.contains('is-grid-4')).toBe(false);
+    expect(trayEl.querySelectorAll('button').length).toBe(6);
+
     hud.dispose();
   });
 });
