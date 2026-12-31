@@ -4,6 +4,12 @@ All notable changes to Bramblewick are documented in this file.
 
 ## [Unreleased]
 
+### Stage 3A — Region 1: Sunmallow Orchard & Millstream
+- Bumped save schema to `v3` (`CURRENT_SAVE_SCHEMA_VERSION = 3`) with lossless multi-hop `v1 -> v2 -> v3` migration verified against both `stage1-v1.json` and `stage2-v2.json`, plus added Golden Save `tests/fixtures/golden-saves/stage3a-v3.json`.
+- Built Region 1 (`sunmallow_orchard`) and Shrines 2–3 (`shrine_foam_bridge`, `shrine_three_kettles`) with 16 new washable surfaces (40 total across 6 zones), Waterwheel Mill, Cider Press, Honeybee Pergola, Old Stone Bridge shortcut, 2 Orchard raised beds (`cloud_mint`), Meal #3 (`meal_mint` / `Dew Magnet`), Mk III upgrades (`brass_nozzle`, `suds_cannon`), 3 Porcelain Curio Teacups synced to the Kitchen Trophy Tea-Shelf, 3 Bram Sticky Notes, Creatures #2–4 (`Dot`, `Bramble`, `Clover`) moving to Farmstead Yard nooks once rescued, 3-Charm Copper Polish passive perk, and Act 1 `orchard_restored` beat.
+- Added compact Farm Almanac & Island Map drawer (`src/ui/almanacDrawer.ts`) with 1-tap Pip's Signpost fast travel across unlocked zones, original Sunmallow Orchard & Shrines 2–3 procedural music/SFX, and lower-left direct creature touch wash priority.
+- Upgraded `scripts/check-playthrough.mjs` to verify `stage1-v1.json`, `stage2-v2.json`, and `stage3a-v3.json` and execute the Stage 3A 6-zone playthrough & multi-hop migration suite.
+
 ### Stage 2 — Vertical Slice (Wash → Grow → Tinker → Explore)
 - Bumped save schema to `v2` (`CURRENT_SAVE_SCHEMA_VERSION = 2`) with lossless `v1 -> v2` migration verified directly against `tests/fixtures/golden-saves/stage1-v1.json`, plus added Stage 2 Golden Save `tests/fixtures/golden-saves/stage2-v2.json`.
 - Built modular Stage 2 catalogs (`src/data/catalog.ts`, `src/data/farmstead.ts`) and deterministic `GameState` support across 3 zones (`kitchen`, `farmstead_yard`, `shrine_turning_wheel`), 24 total washable surfaces, 4 raised garden beds, 2 crops (`fizzberry`, `honey_turnip`), 2 gadgets (`brass_nozzle`, `suds_cannon` Mk I–II), 2 stacking Terrible Meals (`Bubble Boots`, `Wide Sweep`), Barnaby the Woolly Lamb rescue & petting, 2 Farm Spruce-Ups, and the zero-timer Shrine of the Turning Wheel.

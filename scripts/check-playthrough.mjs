@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Automated playthrough & built-artifact verification gate for merge-to-main checks.
- * Stage 2: verifies built dist/ PWA/SW/subpath integrity, presence of Stage 1 & Stage 2
- * golden saves (stage1-v1.json, stage2-v2.json), and executes the full automated Stage 1+2
- * Wash -> Grow -> Tinker -> Explore playthrough, multi-zone world, and v1->v2 migration suite.
+ * Stage 3A: verifies built dist/ PWA/SW/subpath integrity, presence of Stage 1, Stage 2,
+ * and Stage 3A golden saves (stage1-v1.json, stage2-v2.json, stage3a-v3.json), and executes
+ * the full automated Stage 1–3A Wash -> Grow -> Tinker -> Explore playthrough, 6-zone
+ * world, and multi-hop v1 -> v2 -> v3 migration suite.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -71,8 +72,8 @@ if (jsAssets.length === 0) {
   fail('No JS bundles emitted in dist/assets');
 }
 
-// 5. Verify Stage 1 & Stage 2 Golden Save fixtures exist
-const goldenSaves = ['stage1-v1.json', 'stage2-v2.json'];
+// 5. Verify Stage 1, Stage 2, and Stage 3A Golden Save fixtures exist
+const goldenSaves = ['stage1-v1.json', 'stage2-v2.json', 'stage3a-v3.json'];
 for (const name of goldenSaves) {
   const fixturePath = path.resolve(process.cwd(), 'tests', 'fixtures', 'golden-saves', name);
   if (!fs.existsSync(fixturePath)) {
@@ -80,7 +81,7 @@ for (const name of goldenSaves) {
   }
 }
 
-// 6. Run automated Stage 1 + Stage 2 Wash -> Grow -> Tinker -> Explore playthrough & migration suite
+// 6. Run automated Stage 1–3A Wash -> Grow -> Tinker -> Explore playthrough & multi-hop migration suite
 const vitestBin = path.resolve(process.cwd(), 'node_modules', '.bin', 'vitest');
 try {
   execFileSync(
@@ -90,6 +91,7 @@ try {
       'src/gameplay/stage1Controller.test.ts',
       'src/world/stage1World.test.ts',
       'src/world/stage2World.test.ts',
+      'src/world/stage3aWorld.test.ts',
       'src/core/gameState.test.ts',
       'src/core/migrations.test.ts',
       'src/core/saveStore.test.ts',
@@ -97,9 +99,9 @@ try {
     { stdio: 'inherit' },
   );
 } catch {
-  fail('Automated Stage 2 playthrough & save-migration suite failed.');
+  fail('Automated Stage 3A playthrough & v1->v2->v3 save-migration suite failed.');
 }
 
 console.log(
-  `Playthrough gate PASS (Stage 2 Vertical Slice): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles, golden saves (${goldenSaves.join(', ')}), and Wash->Grow->Tinker->Explore playthrough suite.`,
+  `Playthrough gate PASS (Stage 3A Sunmallow Orchard): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles, golden saves (${goldenSaves.join(', ')}), and 6-zone playthrough + v1->v2->v3 migration suite.`,
 );
