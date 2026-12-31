@@ -1,6 +1,6 @@
 # Bramblewick — Project Status
 
-**Current stage:** Stage 3D — Region 4: Teapot Peak, Climax, Heartfelt Ending & Post-Ending Play *(Landed on `main` & live at `/preview/`, awaiting `@verifier` + `@playtester` Stage 3D sign-off)*
+**Current stage:** Stage 4 — Polish (Pacing, Balance, Personal Touches, Sound, Performance & Accessibility) *(Stage 3A–3D Full Island + Climax + Ending + Post-Game COMPLETE & tagged `stage-3d`)*
 **Repository:** `https://github.com/0x4D44/bramblewick`
 **Live release URL:** `https://0x4d44.github.io/bramblewick/` *(populated at Stage 5 v1.0 release; no placeholder page)*
 **Preview URL:** `https://0x4d44.github.io/bramblewick/preview/` *(updated on every green merge to `main`)*
@@ -14,8 +14,8 @@
 | 0 | Independent Stage 0 audit (`@verifier`) & playtest review (`@playtester`) | Complete | Both PASS (emulated WebKit/Chromium iPad Pro + full design review) |
 | 1 | Washing toy (filthy kitchen, husband, robot, tea) + bulletproof save & offline core | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-1` (`programs: 8`, `drawCalls: 87`, 0.78 MB raw) |
 | 2 | Vertical slice (one field, 2 crops, 2 gadgets, 1 shrine, 1 creature; 20 mins at final quality) | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-2` (`programs: 8`, `drawCalls: 43–87`, 0.88 MB raw, lossless `v1->v2`) |
-| 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | In review (3D) | **3A** (`stage-3a`), **3B** (`stage-3b`), **3C** (`stage-3c`) COMPLETE. **3D** (Teapot Peak, Climax, Ending & Post-Game — all 18 zones, 101 surfaces, 8 gadgets, 12 crops/meals/shrines/curios, 16 animals) landed on `origin/main` & live at `/preview/`; awaiting `@verifier` & `@playtester` PASS |
-| 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | Queued | |
+| 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | Complete | **3A** (`stage-3a`), **3B** (`stage-3b`), **3C** (`stage-3c`), **3D** (`stage-3d`) ALL first-shot PASS (`programs: 9`, `drawCalls: 35–91` across all 18 zones, 101 surfaces, 1.18 MB raw, lossless `v1->v6`) |
+| 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | In progress | `architect`, `world-art`, and `gameplay` running full Stage 4 polish sweep |
 | 5 | Release (v1.0 live at `/bramblewick/`, rollback snapshot, Almanac entry in `0x4d44.github.io`, `HANDOVER.md`) | Queued | |
 
 ## Merge-to-`main` Quality Gates
