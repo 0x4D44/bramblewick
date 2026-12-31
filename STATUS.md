@@ -1,9 +1,9 @@
 # Bramblewick — Project Status
 
-**Current stage:** Stage 4 — Polish (Pacing, Balance, Personal Touches, Sound, Performance & Accessibility) *(Landed on `main` & live at `/preview/`, awaiting `@verifier` + `@playtester` Stage 4 sign-off)*
+**Current stage:** Stage 5 — Release (`v1.0.0` Live at `/bramblewick/`, awaiting final live Step 5B verification & Almanac entry)
 **Repository:** `https://github.com/0x4D44/bramblewick`
-**Live release URL:** `https://0x4d44.github.io/bramblewick/` *(populated at Stage 5 v1.0 release; no placeholder page)*
-**Preview URL:** `https://0x4d44.github.io/bramblewick/preview/` *(updated on every green merge to `main`)*
+**Live release URL:** `https://0x4d44.github.io/bramblewick/` *(v1.0.0 live release — storage prefix `bramblewick`, zero `PREVIEW` badge)*
+**Preview URL:** `https://0x4d44.github.io/bramblewick/preview/` *(updated on every green merge to `main` — isolated storage prefix `bramblewick-preview`)*
 
 ## Stage Checklist
 
@@ -15,8 +15,8 @@
 | 1 | Washing toy (filthy kitchen, husband, robot, tea) + bulletproof save & offline core | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-1` (`programs: 8`, `drawCalls: 87`, 0.78 MB raw) |
 | 2 | Vertical slice (one field, 2 crops, 2 gadgets, 1 shrine, 1 creature; 20 mins at final quality) | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-2` (`programs: 8`, `drawCalls: 43–87`, 0.88 MB raw, lossless `v1->v2`) |
 | 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | Complete | **3A** (`stage-3a`), **3B** (`stage-3b`), **3C** (`stage-3c`), **3D** (`stage-3d`) ALL first-shot PASS (`programs: 9`, `drawCalls: 35–91` across all 18 zones, 101 surfaces, 1.18 MB raw, lossless `v1->v6`) |
-| 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | In review | Landed on `origin/main` & live at `/preview/`; awaiting `@verifier` & `@playtester` Stage 4 PASS |
-| 5 | Release (v1.0 live at `/bramblewick/`, rollback snapshot, Almanac entry in `0x4d44.github.io`, `HANDOVER.md`) | Queued | |
+| 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | Complete | Both `@verifier` & `@playtester` first-shot PASS; tagged `stage-4` (`101/101` tests, 7 golden saves, 0%→100% economy proof) |
+| 5 | Release (v1.0 live at `/bramblewick/`, rollback snapshot, Almanac entry in `0x4d44.github.io`, `HANDOVER.md`) | In review (5B) | `v1.0.0` tagged & published live at `/bramblewick/`; `HANDOVER.md` authored; awaiting live Step 5B touch-only playthrough PASS before Almanac entry |
 
 ## Merge-to-`main` Quality Gates
 

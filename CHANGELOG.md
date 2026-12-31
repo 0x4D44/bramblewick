@@ -2,7 +2,11 @@
 
 All notable changes to Bramblewick are documented in this file.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-31
+
+### Release Highlights
+- Published **Bramblewick v1.0.0** live at `https://0x4d44.github.io/bramblewick/` (isolated `bramblewick` storage prefix, zero `PREVIEW` badge, offline PWA scoped to `./`, `~1.18 MB` raw / `~0.36 MB` gzipped total first download) alongside the isolated preview sandbox at `https://0x4d44.github.io/bramblewick/preview/`.
+- Authored `HANDOVER.md` with iPad Pro Safari Home Screen installation, honest physical-hardware verification checklist, `src/data/personal.ts` customization guide, and release/rollback commands.
 
 ### Stage 4 — Polish (Pacing, Balance, Personal Touches, Sound, Performance & Accessibility)
 - Verified `src/data/personal.ts` as the single source of truth across all code, data, dialogue, and UI (`endingOverlay.ts` fixed to `PERSONAL_DETAILS.herCup.name`, zero hardcoded mug/disaster/catchphrase duplicates), pinned by automated source-scan & runtime tests (`src/core/fullCampaign.test.ts`).
@@ -10,6 +14,7 @@ All notable changes to Bramblewick are documented in this file.
 - Added Alpine Tea-Terrace & Cloud Bakery colliders plus a 3-pass outward restore push-out solver (`src/world/stage1World.ts`) so no restored save can clip inside furniture/props, polished Sunday Roast 2.0 copper flanks with bevelled brass waist collars (0 new shader programs), and added an 18-zone budget + memory/dispose stability sweep (`src/world/stage4Polish.test.ts`).
 - Polished Safari touch & accessibility (`touch-action: none` / `-webkit-touch-callout: none` on `.bw-stage`, smooth `pan-y` scrollable drawers, OS `prefers-reduced-motion` fresh-boot default), cleared stale Target Progress pills on zone/Ending transitions, added non-nagging **"Pip's Note"** guidance in the Farm Almanac, and hardened click-free music crossfades during volume adjustments.
 - Fixed `stage3d-v6.json` metadata/position, added Golden Save `tests/fixtures/golden-saves/stage4-polished-v6.json`, and upgraded `scripts/check-playthrough.mjs` to verify all 7 golden saves, full campaign economy, and 18-zone stability.
+- Stage 4 verified first-shot PASS across WebKit & Chromium iPad Pro emulation (`@verifier`, 101/101 tests, 7 golden saves, all 18 zones `programs: 9`, `drawCalls: 37–92`, ~61 fps) and cosy playtest (`@playtester`), tagged `stage-4`.
 
 ### Stage 3D — Region 4: Teapot Peak, 3-Phase Climax, Heartfelt Ending & Post-Ending Play
 - Bumped save schema to `v6` (`CURRENT_SAVE_SCHEMA_VERSION = 6`) with lossless multi-hop `v1 -> v6` migration verified against ALL 5 prior golden saves (`stage1-v1.json` through `stage3c-v5.json`), plus added Golden Save `tests/fixtures/golden-saves/stage3d-v6.json`.
