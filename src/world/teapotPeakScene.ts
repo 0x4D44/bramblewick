@@ -194,10 +194,11 @@ export function buildTeapotPeakScene(
     mesh.userData.surfaceId = surfaceId;
     propGroup.add(mesh);
 
+    propGroup.updateWorldMatrix(true, false);
     geometry.computeBoundingBox();
     const worldCenter = new THREE.Vector3();
     if (geometry.boundingBox) geometry.boundingBox.getCenter(worldCenter);
-    worldCenter.add(propGroup.position);
+    worldCenter.applyMatrix4(propGroup.matrixWorld);
 
     const entry: KitchenSurfaceEntry = {
       surfaceId,
@@ -473,15 +474,21 @@ export function buildTeapotPeakScene(
     });
   }
 
-  // 7–9. Three Washable Alpine Porcelain Curio Teacups (Curios #10–12 -> 100% reachability!)
-  const curioCupProfile = [
+  // 7–9. Three Washable Alpine Porcelain Curio Teacups (Curios #10–12 -> 100% camera-reachable!)
+  const curioCupStaticProfile = [
     new THREE.Vector2(0.0, 0.66),
-    new THREE.Vector2(0.14, 0.67),
+    new THREE.Vector2(0.16, 0.67),
     new THREE.Vector2(0.24, 0.78),
     new THREE.Vector2(0.27, 0.94),
     new THREE.Vector2(0.28, 1.02),
     new THREE.Vector2(0.24, 1.03),
     new THREE.Vector2(0.0, 1.01),
+  ];
+  const curioCupWashableProfile = [
+    new THREE.Vector2(0.16, 0.67),
+    new THREE.Vector2(0.24, 0.78),
+    new THREE.Vector2(0.27, 0.91),
+    new THREE.Vector2(0.28, 1.02),
   ];
 
   const addPeakCurio = (surfaceId: string, x: number, z: number, cupColor: string, plinthColor: string): void => {
@@ -491,22 +498,24 @@ export function buildTeapotPeakScene(
 
     staticDecorParts.push(
       { geometry: transformGeometry(new THREE.CylinderGeometry(0.32, 0.38, 0.62, 12), [x, 0.31, z]), color: plinthColor },
-      { geometry: transformGeometry(new THREE.LatheGeometry(curioCupProfile, 12, Math.PI * 0.5, Math.PI), [x, 0, z]), color: cupColor },
+      { geometry: transformGeometry(new THREE.LatheGeometry(curioCupStaticProfile, 12, Math.PI * 0.5, Math.PI), [x, 0, z]), color: cupColor },
+      // Clean porcelain inner rim & underside base disc (keeps washable profile 100% outward-facing!)
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 12), [x, 1.0, z]), color: '#FFFDF7' },
       { geometry: transformGeometry(new THREE.TorusGeometry(0.11, 0.024, 6, 12), [x + 0.28, 0.85, z]), color: '#F2C75C' },
       { geometry: transformGeometry(new THREE.TorusGeometry(0.275, 0.018, 6, 16), [x, 1.02, z], [Math.PI / 2, 0, 0]), color: '#F2C75C' },
     );
 
     const saucerGeo = makePolarWashableDisc(
-      new THREE.RingGeometry(0.14, 0.42, 20).rotateX(-Math.PI / 2),
-      0.14,
-      0.42,
+      new THREE.RingGeometry(0.24, 0.44, 20).rotateX(-Math.PI / 2),
+      0.24,
+      0.44,
       'xz',
     );
     saucerGeo.translate(0, 0.65, 0);
     const sUv1 = saucerGeo.getAttribute('uv1');
     for (let i = 0; i < sUv1.count; i += 1) sUv1.setXY(i, sUv1.getX(i) * 0.5, sUv1.getY(i));
 
-    const bowlGeo = new THREE.LatheGeometry(curioCupProfile, 16, -Math.PI * 0.5, Math.PI);
+    const bowlGeo = new THREE.LatheGeometry(curioCupWashableProfile, 16, -Math.PI * 0.5, Math.PI);
     ensureWashUv1(bowlGeo);
     const bUv1 = bowlGeo.getAttribute('uv1');
     for (let i = 0; i < bUv1.count; i += 1) bUv1.setXY(i, 0.5 + bUv1.getX(i) * 0.5, bUv1.getY(i));
@@ -582,21 +591,27 @@ export function buildTeapotPeakScene(
   }
 
   // Phase 2: `peak:roast_royal_shell` (hero 128×128, Royal Crust) — Giant Copper Cauldron Belly!
+  // Starts cleanly above `peak:roast_mist_vents` top rim (y_local = 0.66) with ZERO bottom-cap UV!
   {
     const shellGroup = new THREE.Group();
     shellGroup.position.set(0, 0.35, 0);
     roastSummitGroup.add(shellGroup);
 
-    const bellyProfile = [
+    const bellyBaseProfile = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(1.25, 0.05),
-      new THREE.Vector2(1.55, 0.75),
-      new THREE.Vector2(1.48, 1.48),
+      new THREE.Vector2(1.53, 0.66),
+    ];
+    const bellyWashableProfile = [
+      new THREE.Vector2(1.53, 0.66),
+      new THREE.Vector2(1.55, 0.96),
+      new THREE.Vector2(1.5, 1.3),
+      new THREE.Vector2(1.42, 1.56),
       new THREE.Vector2(1.25, 1.75),
     ];
     const bellyFront = applyWarmVertexAo(
-      new THREE.LatheGeometry(bellyProfile, 22, -Math.PI * 0.5, Math.PI),
-      0.0,
+      new THREE.LatheGeometry(bellyWashableProfile, 22, -Math.PI * 0.5, Math.PI),
+      0.66,
       1.75,
       0.14,
     );
@@ -608,15 +623,24 @@ export function buildTeapotPeakScene(
       castShadow: true,
     }, 2.0);
 
-    // Matching hammered-copper back half + bevelled brass waist collar (seamless copper flank, 0 new programs!)
+    // Matching hammered-copper static lower skirt (behind mist vents) + back upper half + bevelled brass waist collar!
     shellGroup.add(
       new THREE.Mesh(
         trackGeo(
           mergeColoredGeometries([
             {
               geometry: applyWarmVertexAo(
-                new THREE.LatheGeometry(bellyProfile, 16, Math.PI * 0.5, Math.PI),
+                new THREE.LatheGeometry(bellyBaseProfile, 22),
                 0.0,
+                1.75,
+                0.14,
+              ),
+              color: '#E38B52',
+            },
+            {
+              geometry: applyWarmVertexAo(
+                new THREE.LatheGeometry(bellyWashableProfile, 16, Math.PI * 0.5, Math.PI),
+                0.66,
                 1.75,
                 0.14,
               ),
@@ -633,21 +657,27 @@ export function buildTeapotPeakScene(
     );
   }
 
-  // Phase 3: `peak:roast_gravy_core` (hero 128×128, Royal Crust) — Upper Crown Lid & Spout Core!
+  // Phase 3: `peak:roast_gravy_core` (hero 128×128, Royal Crust) — Upper Crown Lid & Dome!
+  // Flat high top finial cap (y > 3.0m) lives on static copper lid so 100% of washable crown faces Maren!
   {
     const coreGroup = new THREE.Group();
     coreGroup.position.set(0, 2.1, 0);
     roastSummitGroup.add(coreGroup);
 
-    const crownProfile = [
+    const crownWashableProfile = [
       new THREE.Vector2(1.28, 0.0),
-      new THREE.Vector2(1.36, 0.16),
-      new THREE.Vector2(1.05, 0.65),
-      new THREE.Vector2(0.68, 0.95),
+      new THREE.Vector2(1.36, 0.22),
+      new THREE.Vector2(1.22, 0.54),
+      new THREE.Vector2(0.98, 0.8),
+      new THREE.Vector2(0.7, 0.96),
+    ];
+    const crownTopCapProfile = [
+      new THREE.Vector2(0.7, 0.96),
+      new THREE.Vector2(0.36, 1.03),
       new THREE.Vector2(0.0, 1.05),
     ];
     const crownFront = applyWarmVertexAo(
-      new THREE.LatheGeometry(crownProfile, 20, -Math.PI * 0.5, Math.PI),
+      new THREE.LatheGeometry(crownWashableProfile, 20, -Math.PI * 0.5, Math.PI),
       0.0,
       1.05,
       0.12,
@@ -665,7 +695,16 @@ export function buildTeapotPeakScene(
           mergeColoredGeometries([
             {
               geometry: applyWarmVertexAo(
-                new THREE.LatheGeometry(crownProfile, 16, Math.PI * 0.5, Math.PI),
+                new THREE.LatheGeometry(crownWashableProfile, 16, Math.PI * 0.5, Math.PI),
+                0.0,
+                1.05,
+                0.12,
+              ),
+              color: '#F0B654',
+            },
+            {
+              geometry: applyWarmVertexAo(
+                new THREE.LatheGeometry(crownTopCapProfile, 18),
                 0.0,
                 1.05,
                 0.12,

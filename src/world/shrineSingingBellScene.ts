@@ -140,10 +140,11 @@ export function buildShrineSingingBellScene(
     mesh.userData.surfaceId = surfaceId;
     propGroup.add(mesh);
 
+    propGroup.updateWorldMatrix(true, false);
     geometry.computeBoundingBox();
     const worldCenter = new THREE.Vector3();
     if (geometry.boundingBox) geometry.boundingBox.getCenter(worldCenter);
-    worldCenter.add(propGroup.position);
+    worldCenter.applyMatrix4(propGroup.matrixWorld);
 
     const entry: KitchenSurfaceEntry = {
       surfaceId,
@@ -243,17 +244,28 @@ export function buildShrineSingingBellScene(
   bellPivot.position.set(0, 3.25, -2.25);
   root.add(bellPivot);
   {
-    const bellProfile = [
+    const bellStaticProfile = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.32, -0.08),
       new THREE.Vector2(0.42, -0.42),
       new THREE.Vector2(0.62, -0.82),
       new THREE.Vector2(0.68, -0.92),
     ];
+    // Outward-facing bell skirt ONLY (high overhead crown cap at y=3.25m lives on static cap!)
+    const bellWashableProfile = [
+      new THREE.Vector2(0.32, -0.08),
+      new THREE.Vector2(0.42, -0.42),
+      new THREE.Vector2(0.62, -0.82),
+      new THREE.Vector2(0.68, -0.92),
+    ];
+    const bellCrownCap = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.32, -0.08),
+    ];
     const bellFront = applyWarmVertexAo(
-      new THREE.LatheGeometry(bellProfile, 18, -Math.PI * 0.5, Math.PI),
+      new THREE.LatheGeometry(bellWashableProfile, 18, -Math.PI * 0.5, Math.PI),
       -0.92,
-      0.0,
+      -0.08,
       0.12,
     );
     registerWashable('shrine6:brass_fogbell', bellFront, bellPivot, {
@@ -263,12 +275,13 @@ export function buildShrineSingingBellScene(
       roughness: 0.24,
     }, 1.35);
 
-    // Matching back half + brass clapper ball
+    // Matching back half, overhead crown cap & brass clapper ball
     bellPivot.add(
       new THREE.Mesh(
         trackGeo(
           mergeColoredGeometries([
-            { geometry: new THREE.LatheGeometry(bellProfile, 12, Math.PI * 0.5, Math.PI), color: '#F2C14E' },
+            { geometry: new THREE.LatheGeometry(bellStaticProfile, 12, Math.PI * 0.5, Math.PI), color: '#F2C14E' },
+            { geometry: new THREE.LatheGeometry(bellCrownCap, 14), color: '#F2C14E' },
             { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 10, 8), [0, -0.96, 0]), color: '#E0AF4E' },
           ]),
         ),

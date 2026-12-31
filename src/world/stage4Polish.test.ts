@@ -409,4 +409,212 @@ describe('Stage 4 Polish: Obstacle Push-Out, Personal Cup Fidelity, 18-Zone Budg
     expect(totalSurfacesChecked).toBe(101);
     textures.dispose();
   });
+
+  it('guarantees accurate worldCenter (< 0.05m) and >= 96.5% true player-camera UV-texel reachability across ALL 101 surfaces (#176)', () => {
+    const textures = createKitchenTextureLibrary();
+    const builds = [
+      buildFarmhouseKitchenScene(textures),
+      buildFarmsteadYardScene(textures),
+      buildShrineTurningWheelScene(textures),
+      buildSunmallowOrchardScene(textures),
+      buildShrineFoamBridgeScene(textures),
+      buildShrineThreeKettlesScene(textures),
+      buildPebblecoveHarbourScene(textures),
+      buildShrineCrackedShellScene(textures),
+      buildShrineHarbourRooftopsScene(textures),
+      buildShrineSingingBellScene(textures),
+      buildMossglassGreenhouseScene(textures),
+      buildShrineSteamedGlassScene(textures),
+      buildShrineWhirlingBrushScene(textures),
+      buildShrineLanternGroveScene(textures),
+      buildTeapotPeakScene(textures),
+      buildShrineFourWindsScene(textures),
+      buildShrinePrismArchScene(textures),
+      buildShrineGrandKettleScene(textures),
+    ];
+
+    const GRID = 16;
+    const raycaster = new THREE.Raycaster();
+    const expectedCenter = new THREE.Vector3();
+    const camPos = new THREE.Vector3();
+    const rayDir = new THREE.Vector3();
+    const hits: THREE.Intersection[] = [];
+    const v0 = new THREE.Vector3();
+    const v1 = new THREE.Vector3();
+    const v2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3();
+    const e2 = new THREE.Vector3();
+    const triNormal = new THREE.Vector3();
+    const worldPt = new THREE.Vector3();
+
+    const edge2d = (ax: number, ay: number, bx: number, by: number, px: number, py: number) =>
+      (px - ax) * (by - ay) - (py - ay) * (bx - ax);
+
+    // Player-height camera offset directions around each texel (strictly y >= 1.15m, zero underground cameras!)
+    const camOffsets: ReadonlyArray<readonly [number, number, number]> = [
+      // South / East / West / North horizontal player eye & shoulder views
+      [0, 1.5, 2.6],
+      [2.0, 1.5, 1.8],
+      [-2.0, 1.5, 1.8],
+      [2.6, 1.5, 0],
+      [-2.6, 1.5, 0],
+      [0, 1.5, -2.6],
+      [1.8, 1.5, -2.0],
+      [-1.8, 1.5, -2.0],
+      // Elevated third-person camera ring (y ~ 2.8 - 3.6m)
+      [0, 3.2, 2.4],
+      [2.4, 3.2, 1.6],
+      [-2.4, 3.2, 1.6],
+      [2.4, 3.2, -1.6],
+      [-2.4, 3.2, -1.6],
+      [0, 3.2, -2.4],
+      // Close-up steep downward view for floors, saucers & beds
+      [0, 2.2, 0.45],
+      [0.45, 2.2, 0],
+      [-0.45, 2.2, 0],
+    ];
+
+    let totalChecked = 0;
+    for (const build of builds) {
+      build.root.updateMatrixWorld(true);
+      const allZoneWashMeshes = build.washableMeshes;
+
+      for (const entry of build.surfaces.values()) {
+        totalChecked += 1;
+        const geo = entry.mesh.geometry;
+        geo.computeBoundingBox();
+        expect(geo.boundingBox, `${entry.surfaceId} boundingBox`).not.toBeNull();
+        geo.boundingBox!.getCenter(expectedCenter).applyMatrix4(entry.mesh.matrixWorld);
+        expect(
+          entry.worldCenter.distanceTo(expectedCenter),
+          `${entry.surfaceId} worldCenter drift`,
+        ).toBeLessThan(0.05);
+
+        const pos = geo.getAttribute('position');
+        const uv = geo.getAttribute('uv1') ?? geo.getAttribute('uv');
+        const idx = geo.getIndex();
+        const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+
+        // Precompute world vertices & outward normals per triangle once per mesh
+        interface WorldTri {
+          u0: number; v0: number; u1: number; v1: number; u2: number; v2: number;
+          areaUv: number;
+          minU: number; maxU: number; minV: number; maxV: number;
+          p0: THREE.Vector3; p1: THREE.Vector3; p2: THREE.Vector3;
+          normal: THREE.Vector3;
+        }
+        const tris: WorldTri[] = [];
+        for (let t = 0; t < triCount; t += 1) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3;
+          const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+          const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          const u0 = uv.getX(i0);
+          const v0Uv = uv.getY(i0);
+          const u1 = uv.getX(i1);
+          const v1Uv = uv.getY(i1);
+          const u2 = uv.getX(i2);
+          const v2Uv = uv.getY(i2);
+          const areaUv = edge2d(u0, v0Uv, u1, v1Uv, u2, v2Uv);
+          if (Math.abs(areaUv) < 1e-8) continue;
+
+          v0.fromBufferAttribute(pos, i0).applyMatrix4(entry.mesh.matrixWorld);
+          v1.fromBufferAttribute(pos, i1).applyMatrix4(entry.mesh.matrixWorld);
+          v2.fromBufferAttribute(pos, i2).applyMatrix4(entry.mesh.matrixWorld);
+          e1.subVectors(v1, v0);
+          e2.subVectors(v2, v0);
+          triNormal.crossVectors(e1, e2);
+          if (triNormal.lengthSq() < 1e-10) continue;
+          triNormal.normalize();
+
+          tris.push({
+            u0, v0: v0Uv, u1, v1: v1Uv, u2, v2: v2Uv,
+            areaUv,
+            minU: Math.min(u0, u1, u2),
+            maxU: Math.max(u0, u1, u2),
+            minV: Math.min(v0Uv, v1Uv, v2Uv),
+            maxV: Math.max(v0Uv, v1Uv, v2Uv),
+            p0: v0.clone(),
+            p1: v1.clone(),
+            p2: v2.clone(),
+            normal: triNormal.clone(),
+          });
+        }
+
+        let reachableTexels = 0;
+        const totalTexels = GRID * GRID;
+        for (let gy = 0; gy < GRID; gy += 1) {
+          const tv = (gy + 0.5) / GRID;
+          for (let gx = 0; gx < GRID; gx += 1) {
+            const tu = (gx + 0.5) / GRID;
+
+            // Find covering triangle in UV space
+            let foundTri: WorldTri | null = null;
+            let b0 = 0;
+            let b1 = 0;
+            let b2 = 0;
+            for (let ti = 0; ti < tris.length; ti += 1) {
+              const tr = tris[ti];
+              if (tu < tr.minU - 0.005 || tu > tr.maxU + 0.005 || tv < tr.minV - 0.005 || tv > tr.maxV + 0.005) {
+                continue;
+              }
+              const w0 = edge2d(tr.u1, tr.v1, tr.u2, tr.v2, tu, tv) / tr.areaUv;
+              const w1 = edge2d(tr.u2, tr.v2, tr.u0, tr.v0, tu, tv) / tr.areaUv;
+              const w2 = 1 - w0 - w1;
+              if (w0 >= -0.02 && w1 >= -0.02 && w2 >= -0.02) {
+                foundTri = tr;
+                b0 = Math.max(0, Math.min(1, w0));
+                b1 = Math.max(0, Math.min(1, w1));
+                b2 = Math.max(0, Math.min(1, w2));
+                const sum = b0 + b1 + b2;
+                b0 /= sum;
+                b1 /= sum;
+                b2 /= sum;
+                break;
+              }
+            }
+            if (!foundTri) continue;
+
+            worldPt.set(
+              foundTri.p0.x * b0 + foundTri.p1.x * b1 + foundTri.p2.x * b2,
+              foundTri.p0.y * b0 + foundTri.p1.y * b1 + foundTri.p2.y * b2,
+              foundTri.p0.z * b0 + foundTri.p1.z * b1 + foundTri.p2.z * b2,
+            );
+
+            // Check if ANY player-height camera viewpoint sees this texel front-facing & unobstructed!
+            let texelReachable = false;
+            for (let ci = 0; ci < camOffsets.length; ci += 1) {
+              const [ox, camY, oz] = camOffsets[ci];
+              camPos.set(worldPt.x + ox, Math.max(1.15, camY), worldPt.z + oz);
+              rayDir.subVectors(worldPt, camPos);
+              const dist = rayDir.length();
+              if (dist < 0.05) continue;
+              rayDir.divideScalar(dist);
+
+              // Must be front-facing to camera (catches downward -Y Lathe bottom caps & flat high top caps!)
+              if (foundTri.normal.dot(rayDir) >= -0.04) continue;
+
+              raycaster.set(camPos, rayDir);
+              hits.length = 0;
+              raycaster.intersectObjects(allZoneWashMeshes, false, hits);
+              if (hits.length > 0 && hits[0].object === entry.mesh && Math.abs(hits[0].distance - dist) <= 0.1) {
+                texelReachable = true;
+                break;
+              }
+            }
+            if (texelReachable) reachableTexels += 1;
+          }
+        }
+
+        const reachRatio = reachableTexels / totalTexels;
+        expect(
+          reachRatio,
+          `${entry.surfaceId} player-camera UV reachability (${(reachRatio * 100).toFixed(1)}%)`,
+        ).toBeGreaterThanOrEqual(0.965);
+      }
+      build.dispose();
+    }
+
+    expect(totalChecked).toBe(101);
+    textures.dispose();
+  });
 });

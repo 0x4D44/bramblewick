@@ -201,12 +201,13 @@ export function buildSunmallowOrchardScene(
     mesh.userData.surfaceId = surfaceId;
     propGroup.add(mesh);
 
+    propGroup.updateWorldMatrix(true, false);
     geometry.computeBoundingBox();
     const worldCenter = new THREE.Vector3();
     if (geometry.boundingBox) {
       geometry.boundingBox.getCenter(worldCenter);
     }
-    worldCenter.add(propGroup.position);
+    worldCenter.applyMatrix4(propGroup.matrixWorld);
 
     const entry: KitchenSurfaceEntry = {
       surfaceId,
@@ -707,14 +708,20 @@ export function buildSunmallowOrchardScene(
 
   // 8–10. Three Washable Porcelain Curio Teacups on sunlit stone/oak display plinths!
   //       Edge-to-edge UV split (u in [0..0.5] polar saucer, u in [0.5..1.0] sculpted rounded teacup bowl -> 100% reachability!)
-  const curioCupProfile = [
+  const curioCupStaticProfile = [
     new THREE.Vector2(0.0, 0.66),
-    new THREE.Vector2(0.14, 0.67),
+    new THREE.Vector2(0.16, 0.67),
     new THREE.Vector2(0.24, 0.78),
     new THREE.Vector2(0.27, 0.94),
     new THREE.Vector2(0.28, 1.02),
     new THREE.Vector2(0.24, 1.03),
     new THREE.Vector2(0.0, 1.01),
+  ];
+  const curioCupWashableProfile = [
+    new THREE.Vector2(0.16, 0.67),
+    new THREE.Vector2(0.24, 0.78),
+    new THREE.Vector2(0.27, 0.91),
+    new THREE.Vector2(0.28, 1.02),
   ];
 
   const addCurioTeacupProp = (
@@ -728,19 +735,20 @@ export function buildSunmallowOrchardScene(
     curioGroup.position.set(x, 0, z);
     root.add(curioGroup);
 
-    // Clean decorative pedestal, matching back cup half & curved golden handle!
+    // Clean decorative pedestal, matching back cup half, inner cup disc & curved golden handle!
     staticDecorParts.push(
       { geometry: transformGeometry(new THREE.CylinderGeometry(0.32, 0.38, 0.62, 12), [x, 0.31, z]), color: plinthColor },
-      { geometry: transformGeometry(new THREE.LatheGeometry(curioCupProfile, 12, Math.PI * 0.5, Math.PI), [x, 0, z]), color: cupColor },
+      { geometry: transformGeometry(new THREE.LatheGeometry(curioCupStaticProfile, 12, Math.PI * 0.5, Math.PI), [x, 0, z]), color: cupColor },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 12), [x, 1.0, z]), color: '#FFFDF7' },
       { geometry: transformGeometry(new THREE.TorusGeometry(0.11, 0.024, 6, 12), [x + 0.28, 0.85, z]), color: '#F2C75C' },
       { geometry: transformGeometry(new THREE.TorusGeometry(0.275, 0.018, 6, 16), [x, 1.02, z], [Math.PI / 2, 0, 0]), color: '#F2C75C' },
     );
 
-    // Left UV half [0..0.5]: generous open porcelain saucer ring
+    // Left UV half [0..0.5]: generous open porcelain saucer ring (starts outside cup base -> 100% reachable!)
     const saucerGeo = makePolarWashableDisc(
-      new THREE.RingGeometry(0.14, 0.42, 20).rotateX(-Math.PI / 2),
-      0.14,
-      0.42,
+      new THREE.RingGeometry(0.24, 0.44, 20).rotateX(-Math.PI / 2),
+      0.24,
+      0.44,
       'xz',
     );
     saucerGeo.translate(0, 0.65, 0);
@@ -749,8 +757,8 @@ export function buildSunmallowOrchardScene(
       sUv1.setXY(i, sUv1.getX(i) * 0.5, sUv1.getY(i));
     }
 
-    // Right UV half [0.5..1.0]: 180-deg room-facing (+Z) sculpted rounded porcelain teacup bowl!
-    const bowlGeo = new THREE.LatheGeometry(curioCupProfile, 16, -Math.PI * 0.5, Math.PI);
+    // Right UV half [0.5..1.0]: 180-deg room-facing (+Z) sculpted rounded porcelain teacup bowl (zero flat bottom cap!)
+    const bowlGeo = new THREE.LatheGeometry(curioCupWashableProfile, 16, -Math.PI * 0.5, Math.PI);
     ensureWashUv1(bowlGeo);
     const bUv1 = bowlGeo.getAttribute('uv1');
     for (let i = 0; i < bUv1.count; i += 1) {

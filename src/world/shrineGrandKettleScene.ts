@@ -141,10 +141,11 @@ export function buildShrineGrandKettleScene(
     mesh.userData.surfaceId = surfaceId;
     propGroup.add(mesh);
 
+    propGroup.updateWorldMatrix(true, false);
     geometry.computeBoundingBox();
     const worldCenter = new THREE.Vector3();
     if (geometry.boundingBox) geometry.boundingBox.getCenter(worldCenter);
-    worldCenter.add(propGroup.position);
+    worldCenter.applyMatrix4(propGroup.matrixWorld);
 
     const entry: KitchenSurfaceEntry = {
       surfaceId,
@@ -227,18 +228,31 @@ export function buildShrineGrandKettleScene(
     crownGroup.position.set(0, 0.35, -2.65);
     root.add(crownGroup);
 
-    const profile = [
+    const staticProfile = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(1.15, 0.08),
       new THREE.Vector2(1.42, 0.85),
       new THREE.Vector2(1.25, 1.75),
-      new THREE.Vector2(0.75, 2.25),
+      new THREE.Vector2(0.84, 2.2),
+      new THREE.Vector2(0.0, 2.42),
+    ];
+    // Outward-facing belly & shoulder ONLY (zero unreachable bottom cap or flat overhead finial cap!)
+    const washableProfile = [
+      new THREE.Vector2(1.15, 0.08),
+      new THREE.Vector2(1.42, 0.72),
+      new THREE.Vector2(1.38, 1.3),
+      new THREE.Vector2(1.22, 1.78),
+      new THREE.Vector2(0.84, 2.2),
+    ];
+    const topCapProfile = [
+      new THREE.Vector2(0.84, 2.2),
+      new THREE.Vector2(0.45, 2.35),
       new THREE.Vector2(0.0, 2.42),
     ];
     const frontGeo = applyWarmVertexAo(
-      new THREE.LatheGeometry(profile, 22, -Math.PI * 0.5, Math.PI),
-      0.0,
-      2.42,
+      new THREE.LatheGeometry(washableProfile, 22, -Math.PI * 0.5, Math.PI),
+      0.08,
+      2.2,
       0.12,
     );
     registerWashable('shrine12:kettle_crown', frontGeo, crownGroup, {
@@ -250,7 +264,8 @@ export function buildShrineGrandKettleScene(
       new THREE.Mesh(
         trackGeo(
           mergeColoredGeometries([
-            { geometry: new THREE.LatheGeometry(profile, 14, Math.PI * 0.5, Math.PI), color: '#F2BC54' },
+            { geometry: new THREE.LatheGeometry(staticProfile, 14, Math.PI * 0.5, Math.PI), color: '#F2BC54' },
+            { geometry: new THREE.LatheGeometry(topCapProfile, 16), color: '#F2BC54' },
             { geometry: transformGeometry(new THREE.TorusGeometry(0.92, 0.1, 8, 18, Math.PI), [0, 2.25, 0]), color: '#FFE066' },
           ]),
         ),

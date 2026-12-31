@@ -149,10 +149,11 @@ export function buildShrineThreeKettlesScene(
     mesh.userData.surfaceId = surfaceId;
     propGroup.add(mesh);
 
+    propGroup.updateWorldMatrix(true, false);
     geometry.computeBoundingBox();
     const worldCenter = new THREE.Vector3();
     if (geometry.boundingBox) geometry.boundingBox.getCenter(worldCenter);
-    worldCenter.add(propGroup.position);
+    worldCenter.applyMatrix4(propGroup.matrixWorld);
 
     const entry: KitchenSurfaceEntry = {
       surfaceId,
@@ -249,20 +250,34 @@ export function buildShrineThreeKettlesScene(
     kettleGroup.position.set(ks.x, 1.38, ks.z);
     root.add(kettleGroup);
 
-    // 180-deg room-facing (+Z) sculpted copper kettle body -> 100% reachable from the sunlit vault floor!
-    const profile = [
+    // 180-deg room-facing (+Z) sculpted copper kettle body (zero unreachable bottom/top caps!)
+    const staticProfile = [
       new THREE.Vector2(0.0, -0.42 * ks.scale),
-      new THREE.Vector2(0.46 * ks.scale, -0.38 * ks.scale),
+      new THREE.Vector2(0.46 * ks.scale, -0.34 * ks.scale),
       new THREE.Vector2(0.58 * ks.scale, -0.05 * ks.scale),
-      new THREE.Vector2(0.48 * ks.scale, 0.34 * ks.scale),
-      new THREE.Vector2(0.32 * ks.scale, 0.46 * ks.scale),
+      new THREE.Vector2(0.52 * ks.scale, 0.24 * ks.scale),
+      new THREE.Vector2(0.36 * ks.scale, 0.44 * ks.scale),
       new THREE.Vector2(0.0, 0.5 * ks.scale),
+    ];
+    const washableProfile = [
+      new THREE.Vector2(0.46 * ks.scale, -0.34 * ks.scale),
+      new THREE.Vector2(0.58 * ks.scale, -0.05 * ks.scale),
+      new THREE.Vector2(0.52 * ks.scale, 0.24 * ks.scale),
+      new THREE.Vector2(0.36 * ks.scale, 0.44 * ks.scale),
+    ];
+    const topCapProfile = [
+      new THREE.Vector2(0.36 * ks.scale, 0.44 * ks.scale),
+      new THREE.Vector2(0.0, 0.5 * ks.scale),
+    ];
+    const bottomCapProfile = [
+      new THREE.Vector2(0.0, -0.42 * ks.scale),
+      new THREE.Vector2(0.46 * ks.scale, -0.34 * ks.scale),
     ];
     // Phi [-PI/2 .. +PI/2] faces strictly +Z (toward the vault center & camera!)
     const frontBody = applyWarmVertexAo(
-      new THREE.LatheGeometry(profile, 18, -Math.PI * 0.5, Math.PI),
-      -0.42 * ks.scale,
-      0.5 * ks.scale,
+      new THREE.LatheGeometry(washableProfile, 18, -Math.PI * 0.5, Math.PI),
+      -0.34 * ks.scale,
+      0.44 * ks.scale,
       0.12,
     );
     registerWashable(
@@ -278,13 +293,15 @@ export function buildShrineThreeKettlesScene(
       1.15,
     );
 
-    // Matching clean back shell + arching brass handle + spout (keeps zero seam & unmistakable teapot silhouette!)
+    // Matching clean back shell, caps, arching brass handle & side spout (zero occlusion on washable front!)
     const trimMesh = new THREE.Mesh(
       trackGeo(
         mergeColoredGeometries([
-          { geometry: new THREE.LatheGeometry(profile, 12, Math.PI * 0.5, Math.PI), color: ks.tint },
+          { geometry: new THREE.LatheGeometry(staticProfile, 12, Math.PI * 0.5, Math.PI), color: ks.tint },
+          { geometry: new THREE.LatheGeometry(topCapProfile, 14), color: ks.tint },
+          { geometry: new THREE.LatheGeometry(bottomCapProfile, 14), color: ks.tint },
           { geometry: transformGeometry(new THREE.TorusGeometry(0.42 * ks.scale, 0.045 * ks.scale, 8, 16, Math.PI), [0, 0.44 * ks.scale, 0]), color: '#E8BE5E' },
-          { geometry: transformGeometry(new THREE.CylinderGeometry(0.08 * ks.scale, 0.12 * ks.scale, 0.38 * ks.scale, 10), [0, 0.08 * ks.scale, 0.56 * ks.scale], [1.15, 0, 0]), color: '#E8BE5E' },
+          { geometry: transformGeometry(new THREE.CylinderGeometry(0.08 * ks.scale, 0.12 * ks.scale, 0.38 * ks.scale, 10), [0.56 * ks.scale, 0.08 * ks.scale, 0], [0, 0, -1.15]), color: '#E8BE5E' },
         ]),
       ),
       decorMat,

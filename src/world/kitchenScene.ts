@@ -645,7 +645,7 @@ export function buildFarmhouseKitchenScene(
     kettleGroup.position.set(-1.96, 0.99, -2.86);
     root.add(kettleGroup);
 
-    const kettleProfile = [
+    const kettleStaticProfile = [
       new THREE.Vector2(0.0, 0.0),
       new THREE.Vector2(0.18, 0.0),
       new THREE.Vector2(0.22, 0.08),
@@ -655,11 +655,20 @@ export function buildFarmhouseKitchenScene(
       new THREE.Vector2(0.04, 0.33),
       new THREE.Vector2(0.0, 0.35),
     ];
+    // Outward-facing kettle body ONLY (zero flat underside cap resting on stove hob!)
+    const kettleWashableProfile = [
+      new THREE.Vector2(0.18, 0.0),
+      new THREE.Vector2(0.22, 0.08),
+      new THREE.Vector2(0.2, 0.2),
+      new THREE.Vector2(0.12, 0.28),
+      new THREE.Vector2(0.13, 0.31),
+      new THREE.Vector2(0.04, 0.33),
+    ];
     // Front 180-deg washable copper arc facing straight into kitchen (+Z) + clean copper wall-facing back!
     const kettleGeo = applyWarmVertexAo(
-      new THREE.LatheGeometry(kettleProfile, 18, -Math.PI * 0.5, Math.PI),
+      new THREE.LatheGeometry(kettleWashableProfile, 18, -Math.PI * 0.5, Math.PI),
       0,
-      0.35,
+      0.33,
       0.16,
     );
     registerWashableMesh(
@@ -675,7 +684,7 @@ export function buildFarmhouseKitchenScene(
       0.42,
     );
 
-    // Sculpted back shell, arched brass handle & curved spout merged into 1 single kettle trim mesh!
+    // Sculpted back shell, lid knob cap, arched brass handle & curved spout merged into 1 single kettle trim mesh!
     const spoutCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.17, 0.1, 0),
       new THREE.Vector3(0.28, 0.17, 0),
@@ -684,7 +693,8 @@ export function buildFarmhouseKitchenScene(
     const kettleTrimMesh = new THREE.Mesh(
       trackGeo(
         mergeColoredGeometries([
-          { geometry: new THREE.LatheGeometry(kettleProfile, 14, Math.PI * 0.5, Math.PI), color: '#FFFFFF' },
+          { geometry: new THREE.LatheGeometry(kettleStaticProfile, 14, Math.PI * 0.5, Math.PI), color: '#FFFFFF' },
+          { geometry: transformGeometry(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 10), [0, 0.338, 0]), color: '#FFE4A8' },
           { geometry: transformGeometry(new THREE.TorusGeometry(0.17, 0.018, 8, 18, Math.PI), [0, 0.28, 0]), color: '#FFE4A8' },
           { geometry: new THREE.TubeGeometry(spoutCurve, 10, 0.025, 8, false), color: '#FFFFFF' },
         ]),
@@ -972,16 +982,27 @@ export function buildFarmhouseKitchenScene(
       new THREE.Vector2(0.24, 1.66),
       new THREE.Vector2(0.0, 1.7),
     ];
+    // Outward-facing cauldron body ONLY (drops flat bottom cap resting on breadmaker & top cap under chimney!)
+    const cauldronWashableProfile = [
+      new THREE.Vector2(0.36, 0.64),
+      new THREE.Vector2(0.52, 0.84),
+      new THREE.Vector2(0.54, 1.12),
+      new THREE.Vector2(0.45, 1.38),
+      new THREE.Vector2(0.49, 1.44),
+      new THREE.Vector2(0.42, 1.54),
+      new THREE.Vector2(0.24, 1.66),
+    ];
     // Phi in [0 .. PI] covers the entire +X kitchen-facing front hemisphere; back 180 deg against West wall stays clean copper!
     const cauldronGeo = applyWarmVertexAo(
-      new THREE.LatheGeometry(cauldronProfile, 20, 0, Math.PI),
+      new THREE.LatheGeometry(cauldronWashableProfile, 20, 0, Math.PI),
       0.64,
       1.7,
       0.16,
     );
 
+    // Open-ended chimney side sleeve (zero buried top/bottom discs inside cauldron!)
     const chimneyGeo = applyWarmVertexAo(
-      new THREE.CylinderGeometry(0.11, 0.15, 0.44, 14, 1, false, 0, Math.PI),
+      new THREE.CylinderGeometry(0.11, 0.15, 0.44, 14, 1, true, 0, Math.PI),
       -0.22,
       0.22,
       0.12,
