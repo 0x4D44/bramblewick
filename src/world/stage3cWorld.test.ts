@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { migrateSaveData, parseAndValidateBackup } from '../core';
 import { SURFACE_MASK_DIMENSIONS, type FrameInputState } from '../core/types';
+import {
+  MOSSGLASS_GREENHOUSE_SURFACES,
+  SHRINE_LANTERN_GROVE_SURFACES,
+  SHRINE_STEAMED_GLASS_SURFACES,
+  SHRINE_WHIRLING_BRUSH_SURFACES,
+} from '../data/greenhouse';
 import { createKitchenParticleSystem } from '../render/particles';
 import { createKitchenTextureLibrary } from '../render/textures';
 import { createMarenCharacter, createPipCharacter } from './characters';
@@ -37,19 +46,6 @@ afterAll(() => {
   getContextSpy?.mockRestore();
 });
 
-const EXPECTED_GH_IDS = [
-  'greenhouse:fern_pavilion',
-  'greenhouse:grand_dome',
-  'greenhouse:clockwork_apiary',
-  'greenhouse:canopy_ropeway',
-  'greenhouse:gravy_geyser',
-  'greenhouse:bed_west',
-  'greenhouse:bed_east',
-  'greenhouse:curio_skylight',
-  'greenhouse:curio_lantern',
-  'greenhouse:curio_birch',
-  'greenhouse:briar_bench',
-];
 const EXPECTED_SHRINE7_IDS = ['shrine7:shutter_west', 'shrine7:shutter_east', 'shrine7:prism_pedestal'];
 const EXPECTED_SHRINE8_IDS = ['shrine8:mosaic_outer', 'shrine8:mosaic_middle', 'shrine8:mosaic_center'];
 const EXPECTED_SHRINE9_IDS = ['shrine9:geyser_north', 'shrine9:geyser_south', 'shrine9:lantern_arch'];
@@ -168,10 +164,24 @@ describe('Stage 3C Region 3: Mossglass Greenhouse, Taffy-Vines, Steam Wand, Whis
     const s8 = buildShrineWhirlingBrushScene(textures);
     const s9 = buildShrineLanternGroveScene(textures);
 
-    expect(new Set(gh.surfaces.keys())).toEqual(new Set(EXPECTED_GH_IDS));
-    expect(Array.from(s7.surfaces.keys())).toEqual(EXPECTED_SHRINE7_IDS);
-    expect(Array.from(s8.surfaces.keys())).toEqual(EXPECTED_SHRINE8_IDS);
-    expect(Array.from(s9.surfaces.keys())).toEqual(EXPECTED_SHRINE9_IDS);
+    expect(new Set(gh.surfaces.keys())).toEqual(new Set(MOSSGLASS_GREENHOUSE_SURFACES.map((s) => s.surfaceId)));
+    expect(Array.from(s7.surfaces.keys())).toEqual(SHRINE_STEAMED_GLASS_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(s8.surfaces.keys())).toEqual(SHRINE_WHIRLING_BRUSH_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(s9.surfaces.keys())).toEqual(SHRINE_LANTERN_GROVE_SURFACES.map((s) => s.surfaceId));
+
+    for (const [defs, map] of [
+      [MOSSGLASS_GREENHOUSE_SURFACES, gh.surfaces],
+      [SHRINE_STEAMED_GLASS_SURFACES, s7.surfaces],
+      [SHRINE_WHIRLING_BRUSH_SURFACES, s8.surfaces],
+      [SHRINE_LANTERN_GROVE_SURFACES, s9.surfaces],
+    ] as const) {
+      for (const def of defs) {
+        const entry = map.get(def.surfaceId)!;
+        expect(entry.displayName).toBe(def.displayName);
+        expect(entry.maskTier).toBe(def.maskTier);
+        expect(entry.grimeType).toBe(def.grimeType);
+      }
+    }
 
     for (const entry of [
       ...gh.surfaces.values(),
@@ -319,6 +329,26 @@ describe('Stage 3C Region 3: Mossglass Greenhouse, Taffy-Vines, Steam Wand, Whis
       for (const id of ids) world.snapSurfaceSpotless(id, true);
       world.triggerShrineCelebration?.();
       world.update(1 / 60, IDLE_INPUT);
+    }
+
+    // Hydrate directly from real Stage 3C Golden Save (`stage3c-v5.json`)!
+    const fixturePath = path.resolve(process.cwd(), 'tests/fixtures/golden-saves/stage3c-v5.json');
+    const parsed = parseAndValidateBackup(fs.readFileSync(fixturePath, 'utf8'));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const migrated = migrateSaveData(parsed.envelope.data);
+      expect(migrated.ok).toBe(true);
+      if (migrated.ok) {
+        world.applySaveData(migrated.data);
+        expect(world.getZone?.()).toBe('mossglass_greenhouse');
+        for (const cleanId of migrated.data.cleanedSurfaceIds) {
+          expect(world.getSurfaceCleanRatio(cleanId), cleanId).toBe(1);
+        }
+        for (const half of migrated.data.halfWashedMasks) {
+          const ratio = world.getSurfaceCleanRatio(half.surfaceId);
+          expect(Math.abs(ratio - half.cleanRatio), half.surfaceId).toBeLessThan(0.02);
+        }
+      }
     }
 
     world.dispose();
