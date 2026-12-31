@@ -31,6 +31,7 @@ export interface AlmanacViewModel {
   readonly mugSwaps: number;
   readonly goldenKettleCharms: number;
   readonly charmPerkNote: string;
+  readonly nextStepNote?: string;
   readonly tastedMealsCount: number;
   readonly totalMealsCount: number;
   readonly unlockedSeedsCount: number;
@@ -59,6 +60,7 @@ export class AlmanacDrawer {
   private readonly backdropEl: HTMLDivElement;
   private readonly summaryEl: HTMLParagraphElement;
   private readonly perkEl: HTMLParagraphElement;
+  private readonly nextStepEl: HTMLParagraphElement;
   private readonly zonesListEl: HTMLDivElement;
   private readonly animalsListEl: HTMLDivElement;
   private readonly curiosListEl: HTMLDivElement;
@@ -115,7 +117,11 @@ export class AlmanacDrawer {
     this.perkEl = document.createElement('p');
     this.perkEl.className = 'bw-setting-hint';
     this.perkEl.dataset.testid = 'almanac-charm-perk';
-    overviewSec.append(overviewHeading, this.summaryEl, this.perkEl);
+    this.nextStepEl = document.createElement('p');
+    this.nextStepEl.className = 'bw-almanac-next-tip';
+    this.nextStepEl.dataset.testid = 'almanac-next-tip';
+    this.nextStepEl.hidden = true;
+    overviewSec.append(overviewHeading, this.summaryEl, this.perkEl, this.nextStepEl);
 
     const zonesSec = document.createElement('section');
     zonesSec.className = 'bw-section';
@@ -171,6 +177,12 @@ export class AlmanacDrawer {
       `🌱 ${model.unlockedSeedsCount}/${model.totalCropsCount} Crops · ` +
       `🍽 ${model.tastedMealsCount}/${model.totalMealsCount} Meals · ☕ ${model.mugSwaps} ${swapWord}`;
     this.perkEl.textContent = model.charmPerkNote;
+    if (model.nextStepNote) {
+      this.nextStepEl.textContent = model.nextStepNote;
+      this.nextStepEl.hidden = false;
+    } else {
+      this.nextStepEl.hidden = true;
+    }
 
     // 1. Zones & Fast Travel
     this.zonesListEl.replaceChildren();

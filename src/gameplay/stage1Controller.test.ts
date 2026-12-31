@@ -1086,21 +1086,24 @@ describe('mountStage1Game (Stage1Controller)', () => {
     smartSwapBtn.click();
     expect(window.__bramblewick?.getStateSnapshot().equippedGadget).toBe('prism_sprayer');
 
-    // 3. Ending-ready banner takes Maren home to Kitchen, opens Storybook Ending, and Keep Playing unlocks post-game!
+    // 3. Ending-ready banner takes Maren home to Kitchen, opens Storybook Ending, clears stale target pill (#120), and Keep Playing unlocks post-game!
     const endingBanner = host.querySelector('[data-testid="banner-ending-ready"]') as HTMLElement;
     expect(endingBanner).not.toBeNull();
     (endingBanner.querySelector('button') as HTMLButtonElement).click();
 
     expect(window.__bramblewick?.getStateSnapshot().zoneId).toBe('kitchen');
+    expect(window.__bramblewick?.getStateSnapshot().activeTarget).toBeNull();
     expect(window.__bramblewick?.getStateSnapshot().endingCompleted).toBe(true);
     expect(window.__bramblewick?.getStateSnapshot().teaRitual.wrongCupServed).toBe(false);
     expect(setEndingSpy).toHaveBeenCalledWith(true);
     expect((host.querySelector('[data-testid="ending-overlay"]') as HTMLElement).hidden).toBe(false);
 
-    // Click Keep Playing -> returns seamlessly to post-ending Kitchen play
+    // Click Keep Playing -> returns seamlessly to post-ending Kitchen play and Almanac shows Pip's cosy next-step note
     (host.querySelector('[data-testid="ending-keep-playing-btn"]') as HTMLButtonElement).click();
     expect((host.querySelector('[data-testid="ending-overlay"]') as HTMLElement).hidden).toBe(true);
     expect(window.__bramblewick?.getStateSnapshot().storyBeats).toContain('post_game_unlocked');
+    (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
+    expect(host.querySelector('[data-testid="almanac-next-tip"]')?.textContent).toContain("Pip's Note");
 
     handle.dispose();
     await store.close();

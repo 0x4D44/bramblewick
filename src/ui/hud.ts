@@ -1377,7 +1377,7 @@ export class BramblewickHud {
   public showEndingReadyBanner(onGoToKitchen: () => void): void {
     if (this.endingReadyBannerEl) return;
     const toast = this.createToast(
-      '🍲 Sunday Roast 2.0 powered down with a daisy on top! Bram has Honest Leek & Potato Soup and your Bee Mug waiting in the Kitchen!',
+      `🍲 Sunday Roast 2.0 powered down with a daisy on top! Bram has Honest Leek & Potato Soup and your ${PERSONAL_DETAILS.herCup.name} waiting in the Kitchen!`,
       'warm',
       [
         {
@@ -1474,8 +1474,8 @@ export class BramblewickHud {
     if (!state.visible) return;
     if (state.endingCompleted) {
       const swapWord = state.totalSwaps === 1 ? 'clink' : 'clinks';
-      this.teaTitleEl.textContent = 'Cheers! Her Bee Mug';
-      this.teaSubEl.textContent = `${PERSONAL_DETAILS.herCup.shortLabel} first try ✨ (${state.totalSwaps} ${swapWord})`;
+      this.teaTitleEl.textContent = `Cheers! ${PERSONAL_DETAILS.herCup.shortLabel}`;
+      this.teaSubEl.textContent = `${PERSONAL_DETAILS.herCup.name} first try ✨ (${state.totalSwaps} ${swapWord})`;
     } else if (state.wrongCupServed) {
       this.teaTitleEl.textContent = 'Swap Tea Cups';
       this.teaSubEl.textContent = `Claim ${PERSONAL_DETAILS.herCup.shortLabel} ⇄ ${PERSONAL_DETAILS.hisCup.shortLabel}`;

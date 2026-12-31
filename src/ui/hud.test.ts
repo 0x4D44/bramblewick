@@ -514,7 +514,8 @@ describe('BramblewickHud', () => {
     const overlay = host.querySelector('[data-testid="ending-overlay"]') as HTMLElement;
     expect(overlay.hidden).toBe(false);
     expect(overlay.textContent).toContain('Honest Soup');
-    expect(overlay.textContent).toContain(PERSONAL_DETAILS.herCup.shortLabel);
+    expect(overlay.textContent).toContain(PERSONAL_DETAILS.herCup.name);
+    expect(overlay.textContent).not.toContain('your Her Bee Mug');
 
     // Page 2 shows real postcard journey stats
     (host.querySelector('[data-testid="ending-next-btn"]') as HTMLButtonElement).click();
@@ -529,9 +530,14 @@ describe('BramblewickHud', () => {
     expect(overlay.hidden).toBe(true);
     expect(onEndingKeepPlaying).toHaveBeenCalledTimes(1);
 
-    // Post-ending Tea Prompt celebrates Her Bee Mug first try!
+    // Post-ending Tea Prompt celebrates Her Bee Mug first try using PERSONAL_DETAILS!
     hud.setTeaPrompt({ visible: true, wrongCupServed: false, totalSwaps: 7, endingCompleted: true });
-    expect(host.querySelector('[data-testid="hud-tea-swap-btn"]')?.textContent).toContain('Her Bee Mug');
+    expect(host.querySelector('[data-testid="hud-tea-swap-btn"]')?.textContent).toContain(
+      PERSONAL_DETAILS.herCup.shortLabel,
+    );
+    expect(host.querySelector('[data-testid="hud-tea-swap-btn"]')?.textContent).toContain(
+      PERSONAL_DETAILS.herCup.name,
+    );
 
     hud.dispose();
   });

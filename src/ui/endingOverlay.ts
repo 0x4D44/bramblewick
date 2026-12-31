@@ -154,7 +154,7 @@ export class EndingOverlay {
       const p2 = document.createElement('p');
       p2.className = 'bw-ending-quote';
       p2.textContent =
-        `Bram sets down two steaming mugs — and hands you your ${PERSONAL_DETAILS.herCup.shortLabel} ` +
+        `Bram sets down two steaming mugs — and hands you your ${PERSONAL_DETAILS.herCup.name} ` +
         `on the very first try. "Didn't even need a smart sensor this time, love."`;
 
       const p3 = document.createElement('p');

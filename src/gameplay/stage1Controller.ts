@@ -403,6 +403,21 @@ export function mountStage1Game(
 
   const storageConfig = options.storageConfig ?? ACTIVE_STORAGE_CONFIG;
   const settingsStore = options.settingsStore ?? new SettingsStore({ config: storageConfig });
+  // Respect OS prefers-reduced-motion as a gentle initial default on fresh boot (never overrides saved user choice)
+  if (
+    !options.settingsStore &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    try {
+      if (window.localStorage.getItem(storageConfig.settingsStorageKey) === null) {
+        settingsStore.update({ ...settingsStore.get(), reducedMotion: true });
+      }
+    } catch {
+      // Ignore private-mode storage reads
+    }
+  }
   const saveStore = options.saveStore ?? new SaveStore({ config: storageConfig });
   const backupReminder = options.backupReminder ?? new BackupReminderTracker({ config: storageConfig });
 
@@ -539,6 +554,13 @@ export function mountStage1Game(
     if (gameState.getCurrentZone() !== 'kitchen') {
       transitionToZone('kitchen');
     }
+    stickyWashSurfaceId = null;
+    stickyWashRemainingSec = 0;
+    spotlessFlashSurface = null;
+    spotlessFlashRemainingSec = 0;
+    floorOvershootSec = 0;
+    activeTarget = null;
+    hud.updateTargetSurface(null);
     world?.setEndingCompleted?.(true);
     world?.setTeaTrayState(false);
     world?.setProperCuppaActive(true);
@@ -580,6 +602,36 @@ export function mountStage1Game(
         };
       },
     );
+  }
+
+  function computeGentleNextStepNote(): string {
+    const overall = gameState.getRegionProgress();
+    if (overall.allSpotless) {
+      return `🫖 Pip's Note: Every single corner of Bramblewick gleams 100% spotless! Time for a well-earned cuppa in your ${PERSONAL_DETAILS.herCup.name}.`;
+    }
+    const climax = gameState.getClimaxState();
+    if (gameState.isEndingCompleted()) {
+      return "🫖 Pip's Note: Bramblewick is yours at your own pace — polish remaining corners, collect all 12 curios & pet all 16 farm friends!";
+    }
+    if (climax.readyForEnding) {
+      return "🫖 Pip's Note: Sunday Roast 2.0 is calm! Step home to the Farmhouse Kitchen for Bram's Honest Soup and a proper cuppa.";
+    }
+    if (gameState.isZoneFastTravelUnlocked('teapot_peak')) {
+      return "🫖 Pip's Note: Craft the Rainbow Prism Sprayer on Teapot Peak and wash all 3 phases of Bram's Sunday Roast 2.0!";
+    }
+    if (gameState.isZoneFastTravelUnlocked('mossglass_greenhouse')) {
+      return "🫖 Pip's Note: Grow Sun-Ginger for the Steam Wand, melt Taffy-Vines in Mossglass Greenhouse & open the Canopy Rope-Way to Teapot Peak.";
+    }
+    if (gameState.isZoneFastTravelUnlocked('pebblecove_harbour')) {
+      return "🫖 Pip's Note: Grow Snap-Peas for the Pressure Lance, crack Baked Crust in Pebblecove Harbour & wake the Lighthouse!";
+    }
+    if (gameState.isShortcutUnlocked('orchard_gate')) {
+      return "🫖 Pip's Note: Polish Sunmallow Orchard's landmarks & Old Stone Bridge to open the coastal path to Pebblecove Harbour.";
+    }
+    if (gameState.hasStoryBeat('yard_entered')) {
+      return "🫖 Pip's Note: Wash a Farmstead raised bed, grow Fizzberries & fix the Suds Cannon at Bram's Workbench to clear the Orchard Gate.";
+    }
+    return "🫖 Pip's Note: Polish a few cosy Kitchen corners, swap tea mugs with Bram, then step out the Dutch Door to your sunny Farmstead!";
   }
 
   function buildAlmanacViewModel(): AlmanacViewModel {
@@ -630,6 +682,7 @@ export function mountStage1Game(
       mugSwaps: summary.mugSwaps,
       goldenKettleCharms: summary.goldenKettleCharms,
       charmPerkNote,
+      nextStepNote: computeGentleNextStepNote(),
       tastedMealsCount: summary.mealsTastedCount,
       totalMealsCount: summary.totalMealsCount,
       unlockedSeedsCount: gameState.getUnlockedSeeds().length,
@@ -1221,6 +1274,11 @@ export function mountStage1Game(
     kitchenSpotlessCelebrated = gameState.getZoneProgress('kitchen').allSpotless;
     stickyWashSurfaceId = null;
     stickyWashRemainingSec = 0;
+    spotlessFlashSurface = null;
+    spotlessFlashRemainingSec = 0;
+    floorOvershootSec = 0;
+    activeTarget = null;
+    hud.updateTargetSurface(null);
     lastGadgetTrayKey = '';
     lastPlantBedId = null;
     lastPlantSeedsKey = '';
@@ -1348,6 +1406,9 @@ export function mountStage1Game(
 
     stickyWashSurfaceId = null;
     stickyWashRemainingSec = 0;
+    spotlessFlashSurface = null;
+    spotlessFlashRemainingSec = 0;
+    floorOvershootSec = 0;
     gentleGlowPingedSurfaces.clear();
     activeTarget = null;
     hud.updateTargetSurface(null);

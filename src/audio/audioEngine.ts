@@ -548,7 +548,6 @@ export class AudioEngine {
     }
 
     const now = this.ctx.currentTime;
-    const targetMusicGain = clamp01(this.settings.musicVolume) * 0.42;
 
     if (this.crossfadeTimerId !== null) {
       window.clearTimeout(this.crossfadeTimerId);
@@ -561,7 +560,11 @@ export class AudioEngine {
     this.crossfadeTimerId = window.setTimeout(() => {
       this.crossfadeTimerId = null;
       if (!this.ctx || !this.musicGain || this.disposed) return;
-      this.musicGain.gain.setTargetAtTime(targetMusicGain, this.ctx.currentTime, 0.14);
+      this.musicGain.gain.setTargetAtTime(
+        clamp01(this.settings.musicVolume) * 0.42,
+        this.ctx.currentTime,
+        0.14,
+      );
     }, 210);
   }
 
@@ -1749,7 +1752,9 @@ export class AudioEngine {
     if (!this.ctx || !this.masterGain || !this.musicGain || !this.sfxGain) return;
     const now = this.ctx.currentTime;
     this.masterGain.gain.setTargetAtTime(clamp01(this.settings.masterVolume), now, 0.03);
-    this.musicGain.gain.setTargetAtTime(clamp01(this.settings.musicVolume) * 0.42, now, 0.04);
+    if (this.crossfadeTimerId === null) {
+      this.musicGain.gain.setTargetAtTime(clamp01(this.settings.musicVolume) * 0.42, now, 0.04);
+    }
     this.sfxGain.gain.setTargetAtTime(clamp01(this.settings.sfxVolume), now, 0.03);
   }
 
