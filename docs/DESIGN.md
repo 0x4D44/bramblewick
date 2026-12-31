@@ -40,6 +40,7 @@
 - Whenever Maren returns to the Farmhouse Kitchen after completing a wash milestone or region trip, Bram waits cheerfully by the kitchen table with two steaming mugs on a wooden tray — having cheerfully put **His Tall Striped Tin Tankard** on her side and kept **Her Mint-Green Bee Mug** for himself.
 - Walking near or tapping the tray shows a gentle, non-blocking one-tap prompt: **`Swap Mugs`** (no timer, no guilt, zero penalty if she drinks as-is or walks past).
 - **If she swaps:** A cosy 1.4-second porcelain-and-tin *clink*, twin curls of steam, a warm laugh from Bram (*"Oh! Thought that handle felt suspiciously comfy!"*), a tiny approving Pip chime, and the **Proper Cuppa** buff: `+15%` wash fan width & golden kettle-steam trail for 4 minutes (or 3 spotless landmarks). Increments her Kitchen Almanac `mugSwaps` tally.
+- **Stacking & Post-Ending Ritual:** **Proper Cuppa** stacks happily alongside any active Terrible Meal buff (shown cleanly as separate steaming-mug and plate icons). After the Ending — once Bram proudly hands her **Her Mint-Green Bee Mug** straight away — tapping the tray shares a warm **"Cheers!" clink** that continues granting **Proper Cuppa** in post-game play!
 
 ---
 
@@ -50,6 +51,9 @@
 - **Zero Pixel-Hunting (Forgiving Finish):**
   - At **≥ 96%** clean (or **≥ 90%** with *Cosy Wash Assist* enabled in Settings), the surface automatically triggers **Sparkle Snap**: remaining flecks dissolve in a wave of iridescent bubbles, a warm harp-and-marimba chord plays, the prop gives a happy spring-bounce, colours bloom to full vibrancy, and **Sparkle Dew** + **Brass Cogs / Seeds** pop out.
   - At **≥ 85%** clean, tapping **Pip's Ping** emits a soft golden chime and rings any remaining grime patches with gentle firefly outlines for 4 seconds.
+- **Effortless 8-Gadget Switching on iPad Touch:**
+  - Unlocked gadgets open in a clean one-tap bottom-right **Gadget Tray** (`≥ 48 pt` rounded icons — never forcing tedious 1-by-1 cycling through 8 items).
+  - **Contextual Smart Prompt:** Spraying a resistant grime type (such as Sticky Glaze with Gran's Brass Nozzle) surfaces a calm, non-blocking `48 pt` pill beside the wash control (**`Try Suds Cannon?`**) — one tap equips it and keeps the wash flowing smoothly.
 - **Grime Types (Readable by Colour, Sheen & Texture):**
   1. **Roast-Grime (Base):** Glossy roasted-chestnut & amber gravy glaze — washed cleanly by **Gran's Brass Nozzle**.
   2. **Sticky Glaze (Region 1+):** Bubbly caramel-honey sheen with gooey stretch — needs a **Suds Cannon** foam soak (turns matte cream), then a quick rinse.
@@ -62,9 +66,18 @@
 - **Plant → Splash → Harvest:** Tap a bed to plant any unlocked seed (infinite seed supply once a crop is discovered; harvesting yields 3–5 crops per bed). Crops grow gently on their own in **60–120 seconds** of real play; splashing them with the backpack washer doubles growth speed with joyful leafy wiggle animations, and roaming rescued animals occasionally nuzzle beds to finish them early!
 - **Zero Stress:** Crops never rot, wither, or expire. Ready crops stay plump and glowing until picked.
 
-### 3.3 Tinkering & Bram's Terrible Meals
-- **Bram's Workbench (Tinker):** Spend harvested crops + salvaged Brass Cogs to convert Bram's "AI Prototypes" into Maren's **8 Gadgets**, and upgrade each across **3 Tiers (Mk I → Mk II → Mk III)**. Crop fuel is consumed smoothly on crafting/upgrading and can be topped up freely from her garden — gadgets **never** jam into a punishing empty state (if special crop charge runs low in the field, gadgets softly drop to standard efficiency and gently recharge via Gran's water tank or fresh crops, never stranding the player!).
-- **Bram's Kitchen Counter (Terrible Meals):** Hand Bram any of the **12 crops** and he triumphantly prepares its signature **Terrible Meal** (free, takes 2 seconds with comical steam puff & Pip deadpan comment). Eating one grants a playful **3-minute cosy buff** and harmless visual quirk. Only one meal buff is active at a time; eating a new one swaps cleanly.
+### 3.3 Tinkering, Currencies & Bram's Terrible Meals
+- **Bram's Workbench (Tinker & Zero-Fail Crop Fuel):** Spend harvested crops, **Sparkle Dew**, and salvaged **Brass Cogs** to convert Bram's "AI Prototypes" into Maren's **8 Gadgets** and upgrade each across **3 Tiers (Mk I → Mk II → Mk III)**.
+  - **Zero-Fail Guarantee:** Crops fuel gadget crafting, Mk I–III upgrades, and a joyful optional **Fresh-Crop Supercharge** (extra-sparkly wide flow for 3 minutes when topped up at the Farm/Workbench). Traversal and puzzle gadgets (`kettle_hopper`, `pressure_lance`, `steam_wand`, `gale_bellows`, `suds_cannon`, `whisk_spinner`, `prism_sprayer`) **never** run dry, jam, or fail a jump/crust/vine in the field, and never demand fiddly mid-field refuel menus!
+- **Clear Purpose for Every Reward (Zero Dead Counters):**
+  - **Sparkle Dew** (dropped by spotless surfaces, befriended animals, and shrines): Spent at Bram's Workbench alongside crops on **Gadget Mk II/III upgrades** and **Cosy Farm Spruce-Ups** (sunlit greenhouse awning, duck-pond stepping stones, fairy-light pergola, plush animal beds) that visibly enrich the home hub.
+  - **Brass Cogs** (from washing Bram's scattered AI relays and key landmarks): Unlock new gadget blueprints and physical island shortcuts.
+  - **Golden Kettle Charms** (12 total, 1 per Pocket Shrine): Each charm visibly dangles and softly clinks from **Gran's Copper Backpack Washer**, unlocking permanent passive cosy perks at **3 / 6 / 9 / 12** charms:
+    - **3 Charms — Copper Polish:** `+10%` wash flow across all gadgets.
+    - **6 Charms — Sunny Reservoir:** Fresh-Crop Supercharge and meal buffs last `+50%` longer.
+    - **9 Charms — Gentle Glow:** Pip's Ping softly auto-pulses remaining specks at `88%` clean.
+    - **12 Charms — Gran's Master Shine:** Celebratory golden-rainbow bubble burst on every spotless landmark.
+- **Bram's Kitchen Counter (Terrible Meals):** Hand Bram any of the **12 crops** and he triumphantly prepares its signature **Terrible Meal** (free, takes 2 seconds with comical steam puff & Pip deadpan comment). Eating one grants a playful **3-minute cosy buff** and harmless visual quirk. Only one meal buff is active at a time (eating a new meal swaps cleanly), and every meal buff **stacks with Proper Cuppa**! There is **zero stamina bar** anywhere in Bramblewick.
 
 ### 3.4 Light Combat — Washing Grime Creatures into Sweet Animals
 - **Zero violence, zero player damage:** Grime Creatures are adorable, goopy, gravy-covered island critters who have forgotten what they look like underneath. They bounce, waddle, curl into mud-balls, or toss harmless splats that briefly smudge the screen edge (cleared automatically in 1.5 s or with a quick wiggle).
@@ -131,17 +144,17 @@ Every meal looks hilariously alarming on a dainty ceramic plate, bears a deadpan
 
 | # | ID | Crop | Bram's Grand Name | Alarming Visual Look | Pip's Tasting Note | Useful Cosy Buff (3 min) |
 |---|---|---|---|---|---|---|
-| 1 | `meal_fizzberry` | Fizzberry | *Deep-Learning Fizzberry Aspic* | Neon-blue wobbling jelly cube with two raspberries floating mid-air | `"It vibrates when you speak near it."` | **Bubble Boots:** `+20%` walk speed + tiny popping bubble trail |
+| 1 | `meal_fizzberry` | Fizzberry | *Deep-Learning Fizzberry Aspic* | Luminous cobalt-sky wobbling jelly cube with two raspberries floating mid-air | `"It vibrates when you speak near it."` | **Bubble Boots:** `+20%` walk speed + tiny popping bubble trail |
 | 2 | `meal_turnip` | Honey-Turnip | *Neural-Network Turnip Foam Dome* | Towering beige soufflé shaped suspiciously like a beehive | `"Structural integrity: alarming. Flavour: mostly custard."` | **Wide Sweep:** `+25%` wash beam radius |
 | 3 | `meal_mint` | Cloud-Mint | *Cloud-Native Mint Sorbet Loaf* | Mint-green brick steaming cold mist out of a bread tin | `"He served ice cream in a gravy boat."` | **Dew Magnet:** Pulls nearby Sparkle Dew & seeds from 2× range |
 | 4 | `meal_pea` | Snap-Pea Pod | *Gradient-Descent Pea-Pod Terrine* | Bright green geometric pyramid studded with upright peas | `"Every pea is pointing magnetic north."` | **Crisp Pressure:** Baked Crust cracks 40% faster |
 | 5 | `meal_kelp` | Puff-Kelp | *Transformer-Infused Kelp Meringue* | Iridescent seafoam puff hovering 2 cm above its own plate | `"It tried to float out of the scullery."` | **Feather Hop:** `+25%` Kettle-Hopper height & gentler glide |
-| 6 | `meal_fig` | Salt-Fig | *Blockchain Salted-Fig Tartare* | Stacked purple cubes glued together with glittery caramel | `"Indigestible ledger, surprisingly good jam."` | **Sparkle Eye:** Pip auto-pings remaining specks at 82% clean |
-| 7 | `meal_ginger` | Sun-Ginger | *Reinforcement-Trained Ginger Broth* | Bright tangerine soup with tiny rotating cinnamon sticks | `"Technically warm. Emotionally intense."` | **Warm Glow:** Instant 2× crop growth splash radius |
+| 6 | `meal_fig` | Salt-Fig | *Attention-Head Salted-Fig Tartare* | Stacked purple cubes glued together with glittery caramel | `"Twelve attention heads, zero recipe sense — surprisingly good jam."` | **Sparkle Eye:** Pip auto-pings remaining specks at 82% clean |
+| 7 | `meal_ginger` | Sun-Ginger | *Reinforcement-Trained Ginger Broth* | Bright tangerine soup with tiny rotating cinnamon sticks | `"Technically warm. Emotionally intense."` | **Warm Glow:** Watering splashes cover 2× wider radius & halve remaining crop grow time immediately |
 | 8 | `meal_chamomile` | Glow-Chamomile | *Large-Language Chamomile Flan* | Softly glowing golden pudding humming at middle C | `"You can read a paperback by this pudding."` | **Luminous Aura:** Brightens hollows & adds `+30%` Whisk Spinner time |
 | 9 | `meal_plum` | Velvet-Plum | *Zero-Shot Velvet Plum Soufflé* | Deep purple velvet pillow with a miniature meringue chimney | `"He called it 'minimalist'. It weighs four pounds."` | **Critter Charm:** Grime creatures wash clean 30% faster |
-| 10 | `meal_leek` | Frost-Leek | *Diffusion-Model Leek Parfait* | Striped silver-green parfait glass topped with one lonely crouton | `"A soup wearing a hat."` | **Spotless Snap:** Auto Sparkle-Snap triggers early at 91% clean |
-| 11 | `meal_oat` | Cloud-Oat | *Autonomous Cloud-Oat Porridge Tower* | Six-tiered beige pancake stack slowly rotating on a lazy susan | `"At least it cannot hurt anyone."` | **Breezy Stride:** Gale-Bellows gusts reach 35% further & sprint never slows |
+| 10 | `meal_leek` | Frost-Leek | *Diffusion-Model Leek Parfait* | Striped silver-green parfait glass topped with one lonely crouton | `"A soup wearing a hat."` | **Spotless Snap:** Lowers Sparkle-Snap threshold by `-5%` (`96% → 91%` normal, `90% → 85%` with Wash Assist) |
+| 11 | `meal_oat` | Cloud-Oat | *Autonomous Cloud-Oat Porridge Tower* | Six-tiered beige pancake stack slowly rotating on a lazy susan | `"At least it cannot hurt anyone."` | **Breezy Stride:** Gale-Bellows gusts reach 35% further & effortless breezy speed uphill or into summit gusts (zero stamina drain) |
 | 12 | `meal_rhubarb` | Star-Rhubarb | *Singularitarian Rhubarb Trifle* | Shimmering pastel seven-layer trifle sparkling like a disco ball | `"My sensors refuse to classify layer four."` | **Jubilee Shine:** `+20%` wash speed, Dew Magnet, and rainbow footprints |
 
 *(Plus the non-terrible Story Ending Dish: **Bram's Honest Buttered Leek & Potato Soup with Crusty Bread** — cooked completely without AI in the Ending!)*
@@ -152,11 +165,11 @@ Each shrine is a sunlit handmade wooden/ceramic puzzle alcove tucked behind a cl
 
 | # | ID | Shrine Name | Region | Spotlight Gadget | Tactile Puzzle Hook |
 |---|---|---|---|---|---|
-| 1 | `shrine_turning_wheel` | *Shrine of the Turning Wheel* | R1 | Brass Nozzle | Wash grime off 3 wooden waterwheels in sequence to spin open the garden sluice gate |
+| 1 | `shrine_turning_wheel` | *Shrine of the Turning Wheel* | R1 | Brass Nozzle | Wash grime off 3 wooden waterwheels to wake the sluiceway — once clean each wheel stays happily spinning (zero timers, zero resets) |
 | 2 | `shrine_foam_bridge` | *Shrine of the Foam Bridge* | R1 | Suds Cannon | Soak Sticky Glaze off floating cork pontoons and bounce foam bubbles onto hanging bell-targets |
 | 3 | `shrine_three_kettles` | *Shrine of the Three Kettles* | R1 | Nozzle + Suds | Fill three copper tipping-kettles so their melody plays in rising pitch to open the orchard vault |
 | 4 | `shrine_cracked_shell` | *Shrine of the Cracked Shell* | R2 | Pressure Lance | Crack Baked Crust off distant pier counterweights across a tidepool to lower a drawbridge |
-| 5 | `shrine_harbour_rooftops` | *Shrine of the Harbour Rooftops* | R2 | Kettle-Jet Hopper | Hop and glide across colourful buoy-platforms while rinsing salt-grime off wind-chimes mid-air |
+| 5 | `shrine_harbour_rooftops` | *Shrine of the Harbour Rooftops* | R2 | Kettle-Jet Hopper | Effortless 1-thumb hop & soft glide across wide cork buoys — hovering mists hanging wind-chimes clean automatically, and splashing down gently bubbles you right back onto the nearest buoy |
 | 6 | `shrine_singing_bell` | *Shrine of the Singing Bell* | R2 | Lance + Hopper | Climb the miniature model lighthouse and blast clean the brass fog-bell clapper |
 | 7 | `shrine_steamed_glass` | *Shrine of the Steamed Glass* | R3 | Sun-Steam Wand | Melt Taffy-Vines tying down curved greenhouse shutters to beam sunbeams onto 3 crystal prisms |
 | 8 | `shrine_whirling_brush` | *Shrine of the Whirling Brush* | R3 | Whisk Spinner | Drop your Whisk Spinner onto pressure-plate turntables while scrubbing the opposite ceramic mosaic |
@@ -175,7 +188,7 @@ Each shrine is a sunlit handmade wooden/ceramic puzzle alcove tucked behind a cl
 | 4 | `orchard_bunny` | R1 | **Caramel Hop-Lump** (boings awkwardly leaving tiny gravy rings) | **Clover the Lop-Eared Bunny** | Raised beds — wiggles nose at Honey-Turnips and nudges sprouts faster |
 | 5 | `harbour_seal` | R2 | **Crusty Flop-Sausage** (sliding noisily along wooden jetties) | **Mackerel the Harbour Seal Pup** | Duck pond bank — claps flippers whenever Maren swaps tea mugs! |
 | 6 | `puffin_chick` | R2 | **Sooty Waddle-Beak** (perches on crusty bollards) | **Pebble the Puffin Chick** | Garden wall post — hops excitedly with a miniature pebble gift |
-| 7 | `teacup_crab` | R2 | **Gravy-Pot Scuttler** (scuttles sideways in a crusted mug) | **Chipped-China Hermit Crab** | Pond stones — lives happily inside a tiny floral teacup shell |
+| 7 | `teacup_crab` | R2 | **Gravy-Pot Scuttler** (scuttles sideways in a crusted mug) | **Crumpet the Teacup Hermit Crab** | Pond stones — lives happily inside a tiny floral teacup shell |
 | 8 | `coastal_otter` | R2 | **Slick Dipper-Tube** (splashes playfully in crusty tidepools) | **Salty the Coastal Otter** | Duck pond — floats on its back balancing a shiny clam |
 | 9 | `barn_owlet` | R3 | **Taffy Feather-Ball** (blinking huge golden eyes through goo) | **Biscuit the Barn Owlet** | Cottage eaves — hoots softly at dusk and tilts its head at Pip |
 | 10 | `red_squirrel` | R3 | **Sticky Bush-Tail** (scampers around fern trunks) | **Russet the Red Squirrel** | Apple tree branch — tosses spare Fizzberries onto the porch |
@@ -184,7 +197,7 @@ Each shrine is a sunlit handmade wooden/ceramic puzzle alcove tucked behind a cl
 | 13 | `highland_calf` | R4 | **Shaggy Gravy-Mop** (cannot see past its coated fringe!) | **Hamish the Highland Calf** | Upper meadow — shakes its ginger fringe and nudges the orchard gate |
 | 14 | `mountain_goat` | R4 | **Crust-Horned Hopper** (perches absurdly on tiny stone walls) | **Thistle the Mountain Goat Kid** | Stone dry-wall — balances proudly on the highest fence post |
 | 15 | `pine_marten` | R4 | **Swirl-Mist Slink** (peeks out from highland heather) | **Heather the Pine Marten** | Woodpile nook — playfully chases soap bubbles when Maren sprays |
-| 16 | `meadow_skylark` | R4 | **Cloud-Grime Chirper** (hops in gravy fog unable to lift off) | **Pipkin the Meadow Skylark** | Weathervane perch — sings a gentle morning trill over the spotless farm |
+| 16 | `meadow_skylark` | R4 | **Cloud-Grime Chirper** (hops in gravy fog unable to lift off) | **Larkin the Meadow Skylark** | Weathervane perch — sings a gentle morning trill over the spotless farm |
 
 ---
 

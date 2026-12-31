@@ -341,6 +341,8 @@ export interface SaveData {
   readonly shrines: Readonly<Partial<Record<ShrineId, ShrineState>>>;
   /** Porcelain Curio Teacups discovered & washed clean (placed on Kitchen Tea-Shelf). */
   readonly curioTeacupsFound: readonly string[];
+  /** Cosy Farm Spruce-Ups unlocked with Sparkle Dew at Bram's Workbench. */
+  readonly farmSpruceUps: readonly string[];
   /** Completed narrative milestones. */
   readonly storyBeats: readonly StoryBeatId[];
   /** True once the Ending cutscene has played and post-game is active. */
