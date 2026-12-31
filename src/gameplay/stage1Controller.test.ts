@@ -1,0 +1,368 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  BackupReminderTracker,
+  SaveStore,
+  SettingsStore,
+  createFreshSaveData,
+  createStorageConfig,
+  type FrameInputState,
+  type SaveData,
+} from '../core';
+import { KITCHEN_SURFACES } from '../data/kitchen';
+import type { Stage1WorldController, WorldFrameSnapshot } from '../world/stage1World';
+import { mountStage1Game } from './stage1Controller';
+
+function createMockWorld(): {
+  world: Stage1WorldController;
+  canvas: HTMLCanvasElement;
+  spies: {
+    stampSurface: ReturnType<typeof vi.fn>;
+    snapSurfaceSpotless: ReturnType<typeof vi.fn>;
+    playTeaSwapAnimation: ReturnType<typeof vi.fn>;
+    triggerPipPing: ReturnType<typeof vi.fn>;
+    applySaveData: ReturnType<typeof vi.fn>;
+    applySettings: ReturnType<typeof vi.fn>;
+  };
+  setNextAimHit: (hit: WorldFrameSnapshot['aimHit']) => void;
+  setNextNearbyPoi: (poi: WorldFrameSnapshot['nearbyInteraction']) => void;
+} {
+  const canvas = document.createElement('canvas');
+  let aimHit: WorldFrameSnapshot['aimHit'] = {
+    surfaceId: 'kitchen:sink',
+    displayName: 'Belfast Ceramic Sink',
+    material: 'ceramic',
+    u: 0.5,
+    v: 0.5,
+    worldPoint: { x: 0, y: 0.9, z: -2.4 },
+    worldNormal: { x: 0, y: 1, z: 0 },
+    distance: 1.8,
+    cleanRatio: 0,
+  };
+  let nearbyInteraction: WorldFrameSnapshot['nearbyInteraction'] = null;
+
+  const spies = {
+    stampSurface: vi.fn(() => ({ previousRatio: 0, cleanRatio: 0.2, pixelsChanged: 40 })),
+    snapSurfaceSpotless: vi.fn(),
+    playTeaSwapAnimation: vi.fn(),
+    triggerPipPing: vi.fn(() => true),
+    applySaveData: vi.fn(),
+    applySettings: vi.fn(),
+  };
+
+  const world: Stage1WorldController = {
+    preWarm: vi.fn(async (onProgress) => {
+      onProgress?.(0.5, 'Polishing nozzle...');
+      onProgress?.(1, 'Kitchen ready!');
+    }),
+    update: vi.fn((_dt: number, _input: FrameInputState): WorldFrameSnapshot => ({
+      playerPosition: { x: 0, y: 0, z: 1.8 },
+      playerYawRad: Math.PI,
+      cameraYawRad: 0,
+      cameraPitchRad: 0.44,
+      aimHit,
+      nearbyInteraction,
+      rendered: true,
+    })),
+    stampSurface: spies.stampSurface,
+    snapSurfaceSpotless: spies.snapSurfaceSpotless,
+    resetAllSurfacesDirty: vi.fn(),
+    getSurfaceCleanRatio: vi.fn(() => 0),
+    getSurfaceDisplayName: vi.fn((id) => id),
+    getSurfaceIds: vi.fn(() => KITCHEN_SURFACES.map((s) => s.surfaceId)),
+    getSurfaceWorldCenter: vi.fn(() => ({ x: 0, y: 1, z: -2 })),
+    exportSurfaceMaskBytes: vi.fn(() => null),
+    exportHalfWashedSnapshot: vi.fn(() => null),
+    importSurfaceMaskBytes: vi.fn(() => 0),
+    applySavedMasks: vi.fn(),
+    applySaveData: spies.applySaveData,
+    syncFromGameState: vi.fn(),
+    setPlayerTransform: vi.fn(),
+    triggerPipPing: spies.triggerPipPing,
+    setTeaTrayState: vi.fn(),
+    playTeaSwapAnimation: spies.playTeaSwapAnimation,
+    setProperCuppaActive: vi.fn(),
+    triggerBramReaction: vi.fn(),
+    triggerMarenCelebration: vi.fn(),
+    applySettings: spies.applySettings,
+    resize: vi.fn(),
+    projectWorldToScreen: vi.fn(() => ({ x: 400, y: 300, visible: true })),
+    getPerfStats: vi.fn(() => ({
+      fps: 60,
+      frameTimeMs: 16.6,
+      dpr: 1.5,
+      drawCalls: 42,
+      triangles: 28000,
+      programs: 5,
+      webglMode: 'webgl2' as const,
+      frameRatePreference: 'auto_120' as const,
+    })),
+    getCanvas: () => canvas,
+    getWebGLMode: () => 'webgl2',
+    dispose: vi.fn(),
+  };
+
+  return {
+    world,
+    canvas,
+    spies,
+    setNextAimHit: (hit) => {
+      aimHit = hit;
+    },
+    setNextNearbyPoi: (poi) => {
+      nearbyInteraction = poi;
+    },
+  };
+}
+
+function createMemoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
+  };
+}
+
+describe('mountStage1Game (Stage1Controller)', () => {
+  let host: HTMLDivElement;
+  let rafQueue: FrameRequestCallback[];
+  let rafCounter: number;
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    rafQueue = [];
+    rafCounter = 1;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafQueue.push(cb);
+      return rafCounter++;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    host.remove();
+    delete window.__bramblewick;
+    vi.restoreAllMocks();
+  });
+
+  function stepFrame(nowMs: number): void {
+    const cb = rafQueue.shift();
+    cb?.(nowMs);
+  }
+
+  it('boots cleanly, exposes window.__bramblewick, washes surfaces, swaps tea, and persists half-washed masks across reload', async () => {
+    const uniqueDb = `bramblewick-preview-test-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const settingsStore = new SettingsStore({ config, storage: memStorage });
+    const saveStore1 = new SaveStore({ config });
+    const reminder1 = new BackupReminderTracker({ config, storage: memStorage });
+
+    const mock1 = createMockWorld();
+    const handle1 = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: saveStore1,
+      settingsStore,
+      backupReminder: reminder1,
+      worldFactory: (container) => {
+        container.appendChild(mock1.canvas);
+        return mock1.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle1.ready;
+
+    // Exposes read-only inspection handle
+    expect(window.__bramblewick).toBeDefined();
+    expect(window.__bramblewick?.getSurfaceIds().length).toBe(12);
+    expect(window.__bramblewick?.getPerfStats()?.drawCalls).toBe(42);
+    expect(window.__bramblewick?.getStateSnapshot().ready).toBe(true);
+
+    // Hold Space to spray Belfast Sink across several frames
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    let t = performance.now() + 20;
+    for (let i = 0; i < 6; i += 1) {
+      t += 30;
+      stepFrame(t);
+    }
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+
+    expect(mock1.spies.stampSurface).toHaveBeenCalled();
+    const ratioAfterWash = window.__bramblewick?.getSurfaceCleanRatio('kitchen:sink') ?? 0;
+    expect(ratioAfterWash).toBeGreaterThan(0);
+    expect(ratioAfterWash).toBeLessThan(0.96);
+
+    // Trigger Tea-Cup Swap near tea table via E key
+    mock1.setNextNearbyPoi({ kind: 'tea_table', label: 'Swap Tea Mugs', distance: 0.9 });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
+    t += 30;
+    stepFrame(t);
+    expect(mock1.spies.playTeaSwapAnimation).toHaveBeenCalledTimes(1);
+    expect(window.__bramblewick?.getStateSnapshot().teaRitual.totalSwaps).toBe(1);
+
+    // Flush save and unmount (simulating reload)
+    const writeRes = await handle1.flushSave();
+    expect(writeRes?.ok).toBe(true);
+    handle1.dispose();
+    await saveStore1.close();
+
+    // Remount fresh controller against same IndexedDB store -> exact half-washed mask & tea swap restored!
+    const saveStore2 = new SaveStore({ config });
+    const mock2 = createMockWorld();
+    const handle2 = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: saveStore2,
+      settingsStore,
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock2.canvas);
+        return mock2.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle2.ready;
+    expect(window.__bramblewick?.getSaveStatus().loadStatus).toBe('loaded_latest');
+    const restoredRatio = window.__bramblewick?.getSurfaceCleanRatio('kitchen:sink') ?? 0;
+    // 2-bit quantized mask restores clean ratio closely!
+    expect(Math.abs(restoredRatio - ratioAfterWash)).toBeLessThan(0.06);
+    expect(window.__bramblewick?.getStateSnapshot().teaRitual.totalSwaps).toBe(1);
+
+    handle2.dispose();
+    await saveStore2.close();
+  });
+
+  it('surfaces calm recovery toast when newest slot is corrupt and falls back to previous valid slot', async () => {
+    const uniqueDb = `bramblewick-preview-recover-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const preStore = new SaveStore({ config });
+
+    const save1: SaveData = {
+      ...createFreshSaveData(),
+      cleanedSurfaceIds: ['kitchen:copper_kettle'],
+    };
+    await preStore.saveGame(save1, '2026-12-31T01:00:00.000Z');
+    await preStore.saveGame({ ...save1, cleanedSurfaceIds: ['kitchen:copper_kettle', 'kitchen:sink'] }, '2026-12-31T01:05:00.000Z');
+    await preStore.close();
+
+    // Corrupt slot-1 (generation 2, newest slot) directly in IndexedDB
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open(uniqueDb, 1);
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('slots', 'readwrite');
+        tx.objectStore('slots').put({
+          slotId: 'slot-1',
+          generation: 2,
+          schemaVersion: 1,
+          savedAt: '2026-12-31T01:05:00.000Z',
+          checksum: 'bad-checksum',
+          payloadJson: '{"broken":true}',
+        });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+
+    const mock = createMockWorld();
+    const store = new SaveStore({ config });
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+    expect(window.__bramblewick?.getSaveStatus().loadStatus).toBe('recovered_previous_slot');
+    expect(window.__bramblewick?.getSurfaceCleanRatio('kitchen:copper_kettle')).toBe(1);
+    expect(host.querySelector('[data-testid="toast-save-recovery"]')).not.toBeNull();
+
+    handle.dispose();
+    await store.close();
+  });
+
+  it('shows storage-full banner without crashing when QuotaExceededError occurs', async () => {
+    const uniqueDb = `bramblewick-preview-quota-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const quotaStore = new SaveStore({
+      config,
+      beforePutSlot: () => {
+        const err = new Error('Storage full');
+        err.name = 'QuotaExceededError';
+        throw err;
+      },
+    });
+
+    const mock = createMockWorld();
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: quotaStore,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+    const res = await handle.flushSave();
+    expect(res?.ok).toBe(false);
+    expect(res?.errorKind).toBe('quota_exceeded');
+    expect(host.querySelector('[data-testid="banner-storage-full"]')).not.toBeNull();
+
+    handle.dispose();
+    await quotaStore.close();
+  });
+
+  it('mounts cleanly with the real Stage1WorldController in jsdom and runs frames without errors', async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const uniqueDb = `bramblewick-preview-realworld-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const store = new SaveStore({ config });
+
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+    expect(window.__bramblewick?.getStateSnapshot().ready).toBe(true);
+    expect(window.__bramblewick?.getSurfaceIds().length).toBe(12);
+
+    // Step a couple of real frames including spraying
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    stepFrame(performance.now() + 16);
+    stepFrame(performance.now() + 32);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+
+    expect(window.__bramblewick?.getStateSnapshot().frameCount).toBe(2);
+
+    handle.dispose();
+    await store.close();
+  });
+});

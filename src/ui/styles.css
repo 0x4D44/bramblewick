@@ -82,6 +82,10 @@
   pointer-events: none;
 }
 
+.bw-loader[hidden] {
+  display: none;
+}
+
 .bw-loader-card {
   width: min(420px, 92vw);
   padding: 28px 26px 24px;

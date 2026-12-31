@@ -824,6 +824,16 @@ export class BramblewickHud {
 
   public hideLoadingScreen(): void {
     this.loaderEl.classList.add('is-hidden');
+    this.loaderEl.setAttribute('aria-hidden', 'true');
+    if (this.settings.reducedMotion) {
+      this.loaderEl.hidden = true;
+      return;
+    }
+    window.setTimeout(() => {
+      if (!this.disposed) {
+        this.loaderEl.hidden = true;
+      }
+    }, 300);
   }
 
   public applySettings(settings: PlayerSettings): void {

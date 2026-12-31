@@ -99,8 +99,8 @@ describe('InputManager', () => {
       createPointerEvent('pointermove', { pointerId: 11, pointerType: 'touch', clientX: 750, clientY: 360 }),
     );
     const frameNormal = input.poll(0.016);
-    expect(frameNormal.lookDeltaX).toBeLessThan(0);
-    expect(frameNormal.lookDeltaY).toBeGreaterThan(0);
+    expect(frameNormal.lookDeltaX).toBeGreaterThan(0);
+    expect(frameNormal.lookDeltaY).toBeLessThan(0);
 
     // Invert Y flips vertical sign
     input.updateSettings({ ...DEFAULT_PLAYER_SETTINGS, cameraSensitivity: 1.5, invertCameraY: true });
@@ -108,7 +108,7 @@ describe('InputManager', () => {
       createPointerEvent('pointermove', { pointerId: 11, pointerType: 'touch', clientX: 750, clientY: 320 }),
     );
     const frameInverted = input.poll(0.016);
-    expect(frameInverted.lookDeltaY).toBeLessThan(0);
+    expect(frameInverted.lookDeltaY).toBeGreaterThan(0);
   });
 
   it('switches right-side touch drag into direct-aim spray when spray lock is active', () => {
@@ -196,7 +196,7 @@ describe('InputManager', () => {
     expect(frame.mode).toBe('gamepad');
     expect(frame.moveX).toBeGreaterThan(0.5);
     expect(frame.moveY).toBeGreaterThan(0.3);
-    expect(frame.lookDeltaX).toBeLessThan(0);
+    expect(frame.lookDeltaX).toBeGreaterThan(0);
     expect(frame.spraying).toBe(true);
     expect(frame.interactPressed).toBe(true);
     expect(frame.pingSpeckPressed).toBe(true);

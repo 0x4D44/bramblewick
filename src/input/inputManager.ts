@@ -339,8 +339,8 @@ export class InputManager {
       if (this.scratchVec.x !== 0 || this.scratchVec.y !== 0) {
         const sens = this.settings.cameraSensitivity;
         const ySign = this.settings.invertCameraY ? -1 : 1;
-        gpLookX = -this.scratchVec.x * GAMEPAD_LOOK_RAD_PER_SEC * sens * dt;
-        gpLookY = -this.scratchVec.y * GAMEPAD_LOOK_RAD_PER_SEC * sens * dt * ySign;
+        gpLookX = this.scratchVec.x * GAMEPAD_LOOK_RAD_PER_SEC * sens * dt;
+        gpLookY = this.scratchVec.y * GAMEPAD_LOOK_RAD_PER_SEC * sens * dt * ySign;
       }
 
       const rt = pad.buttons[7];
@@ -705,8 +705,8 @@ export class InputManager {
         } else {
           const sens = this.settings.cameraSensitivity;
           const ySign = this.settings.invertCameraY ? -1 : 1;
-          this.accumLookX -= dx * TOUCH_LOOK_RAD_PER_PX * sens;
-          this.accumLookY -= dy * TOUCH_LOOK_RAD_PER_PX * sens * ySign;
+          this.accumLookX += dx * TOUCH_LOOK_RAD_PER_PX * sens;
+          this.accumLookY += dy * TOUCH_LOOK_RAD_PER_PX * sens * ySign;
         }
       }
       return;
@@ -725,8 +725,8 @@ export class InputManager {
       this.mouseLastY = ev.clientY;
       const sens = this.settings.cameraSensitivity;
       const ySign = this.settings.invertCameraY ? -1 : 1;
-      this.accumLookX -= dx * MOUSE_LOOK_RAD_PER_PX * sens;
-      this.accumLookY -= dy * MOUSE_LOOK_RAD_PER_PX * sens * ySign;
+      this.accumLookX += dx * MOUSE_LOOK_RAD_PER_PX * sens;
+      this.accumLookY += dy * MOUSE_LOOK_RAD_PER_PX * sens * ySign;
     } else if (this.mouseSpraying && ev.pointerId === this.mouseSprayPointerId) {
       if (
         !this.mouseMoved &&
@@ -819,9 +819,9 @@ export class InputManager {
     this.setMode('keyboard_mouse');
     const sens = this.settings.cameraSensitivity;
     const ySign = this.settings.invertCameraY ? -1 : 1;
-    this.accumLookX -= ev.deltaX * WHEEL_LOOK_RAD_PER_PX * sens;
+    this.accumLookX += ev.deltaX * WHEEL_LOOK_RAD_PER_PX * sens;
     if (Math.abs(ev.deltaY) > 0 && !ev.ctrlKey) {
-      this.accumLookY -= ev.deltaY * WHEEL_LOOK_RAD_PER_PX * 0.65 * sens * ySign;
+      this.accumLookY += ev.deltaY * WHEEL_LOOK_RAD_PER_PX * 0.65 * sens * ySign;
     }
   };
 
