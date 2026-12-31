@@ -171,14 +171,18 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
 
   it('loads, verifies checksum, and hydrates Stage 3D golden save (stage3d-v6.json) cleanly', () => {
     const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage3d-v6.json'), 'utf8');
+    const rawJson = JSON.parse(rawText) as { channel: string };
+    expect(rawJson.channel).toBe('release');
     const parsed = parseAndValidateBackup(rawText);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
     expect(parsed.migratedFromVersion).toBe(6);
+    expect(parsed.envelope.channel).toBe('release');
     const hydrated = new GameState(parsed.envelope.data);
 
     expect(hydrated.getCurrentZone()).toBe('teapot_peak');
+    expect(hydrated.getPlayerPose().position).toEqual({ x: 0, y: 0, z: 1.25 });
     expect(hydrated.isEndingCompleted()).toBe(true);
     expect(hydrated.getTeaRitual().wrongCupServed).toBe(false);
     expect(hydrated.hasTastedMeal('meal_honest_soup')).toBe(true);
@@ -200,6 +204,64 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     expect(hydrated.hasStoryBeat('post_game_unlocked')).toBe(true);
     expect(hydrated.hasBuff('proper_cuppa')).toBe(true);
     expect(hydrated.hasBuff('jubilee_shine')).toBe(true);
+  });
+
+  it('loads, verifies checksum, and hydrates Stage 4 polished golden save (stage4-polished-v6.json) cleanly', () => {
+    const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage4-polished-v6.json'), 'utf8');
+    const rawJson = JSON.parse(rawText) as { channel: string };
+    expect(rawJson.channel).toBe('release');
+    const parsed = parseAndValidateBackup(rawText);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.migratedFromVersion).toBe(6);
+    expect(parsed.envelope.channel).toBe('release');
+    const hydrated = new GameState(parsed.envelope.data);
+
+    expect(hydrated.getCurrentZone()).toBe('teapot_peak');
+    expect(hydrated.getPlayerPose().position).toEqual({ x: 0, y: 0, z: 1.25 });
+    expect(hydrated.isEndingCompleted()).toBe(true);
+    expect(hydrated.getTeaRitual().wrongCupServed).toBe(false);
+    expect(hydrated.hasTastedMeal('meal_honest_soup')).toBe(true);
+    expect(hydrated.getSurfaceCleanRatio('peak:bakery_hearth')).toBeGreaterThan(0.25);
+    expect(hydrated.getSurfaceCleanRatio('peak:bakery_hearth')).toBeLessThan(0.8);
+    expect(hydrated.getGadgetProgress('brass_nozzle')).toMatchObject({ unlocked: true, tier: 3 });
+    expect(hydrated.getGadgetProgress('gale_bellows')).toMatchObject({ unlocked: true, tier: 3 });
+    expect(hydrated.getGadgetProgress('prism_sprayer')).toMatchObject({ unlocked: true, tier: 3 });
+    expect(hydrated.getUnlockedSpruceUps()).toHaveLength(8);
+    const almanac = hydrated.getAlmanacSummary();
+    expect(almanac.spotlessSurfaces).toBe(100);
+    expect(almanac.totalSurfaces).toBe(101);
+    expect(almanac.rescuedCreaturesCount).toBe(16);
+    expect(almanac.completedShrinesCount).toBe(12);
+    expect(almanac.curiosFoundCount).toBe(12);
+    expect(almanac.mealsTastedCount).toBe(12);
+    expect(almanac.stickyNotesReadCount).toBe(12);
+    expect(almanac.goldenKettleCharms).toBe(12);
+    expect(hydrated.hasBuff('proper_cuppa')).toBe(true);
+    expect(hydrated.hasBuff('jubilee_shine')).toBe(true);
+  });
+
+  it('verifies every golden save fixture carries valid channel metadata and migrates cleanly to v6', () => {
+    const expectedFiles = [
+      'stage1-v1.json',
+      'stage2-v2.json',
+      'stage3a-v3.json',
+      'stage3b-v4.json',
+      'stage3c-v5.json',
+      'stage3d-v6.json',
+      'stage4-polished-v6.json',
+    ];
+    for (const file of expectedFiles) {
+      const rawText = fs.readFileSync(path.join(GOLDEN_DIR, file), 'utf8');
+      const rawJson = JSON.parse(rawText) as { channel: string };
+      expect(rawJson.channel, `${file} must have channel=release`).toBe('release');
+      const parsed = parseAndValidateBackup(rawText);
+      expect(parsed.ok, `${file} must validate cleanly`).toBe(true);
+      if (parsed.ok) {
+        expect(parsed.envelope.data.schemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
+      }
+    }
   });
 
   it('rejects unknown future schema versions and corrupted RLE masks cleanly', () => {

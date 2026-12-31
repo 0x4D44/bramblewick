@@ -15,15 +15,15 @@ import type {
   ShrineId,
   StickyNoteDefinition,
 } from '../core/types';
+import { PERSONAL_DETAILS } from './personal';
 
 /**
  * ============================================================================
- * BRAMBLEWICK — Modular World Content Catalog (Stage 3B: Farm + Orchard + Harbour)
+ * BRAMBLEWICK — Complete Island Content Catalog (Farmstead + Regions 1-4)
  * ============================================================================
- * Single source of truth for Crops, Gadgets & Mk I-III upgrades, Bram's
- * Terrible Meals, Creatures, Pocket Shrines, Curio Teacups, Sticky Notes,
- * Golden Kettle Charm Perks, and Cosy Farm Spruce-Ups.
- * Stage 3C-3D regions append cleanly to these registries without breaking IDs.
+ * Single source of truth for all 12 Crops, 8 Gadgets (Mk I-III), 12 Terrible
+ * Meals + Honest Ending Soup, 16 Creatures, 12 Pocket Shrines, 12 Curio
+ * Teacups, 12 Sticky Notes, 4 Golden Kettle Charm Perks, and 8 Farm Spruce-Ups.
  * ============================================================================
  */
 
@@ -1426,7 +1426,7 @@ export const STICKY_NOTES_CATALOG: readonly StickyNoteDefinition[] = [
     regionId: 'teapot_peak',
     zoneId: 'teapot_peak',
     title: 'Simple Leek Soup Reminder',
-    text: 'Note to self: unplug the AI. Just Frost-Leeks, potatoes, butter, patience, and HER bee mug. — B',
+    text: `Note to self: unplug the AI. Just Frost-Leeks, potatoes, butter, patience, and her ${PERSONAL_DETAILS.herCup.name}. — B`,
   },
 ] as const;
 

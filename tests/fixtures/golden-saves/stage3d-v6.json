@@ -1,11 +1,11 @@
 {
   "magic": "BRAMBLEWICK_BACKUP_V1",
-  "channel": "2026-12-31T09:00:00Z",
-  "exportedAt": "2026-12-31T08:51:24.343Z",
+  "channel": "release",
+  "exportedAt": "2026-12-31T09:00:00.000Z",
   "schemaVersion": 6,
-  "checksum": "fnv64v1:3c770ed131898225:9725",
+  "checksum": "fnv64v1:fccb632102e22815:9746",
   "summary": {
-    "exportedAt": "2026-12-31T08:51:24.343Z",
+    "exportedAt": "2026-12-31T09:00:00.000Z",
     "regionId": "teapot_peak",
     "cleanedSurfacesCount": 100,
     "rescuedCreaturesCount": 16,
@@ -15,8 +15,8 @@
   },
   "data": {
     "schemaVersion": 6,
-    "createdAt": "2026-12-31T08:51:24.315Z",
-    "updatedAt": "2026-12-31T09:00:00Z",
+    "createdAt": "2026-12-31T09:22:19.636Z",
+    "updatedAt": "2026-12-31T09:00:00.000Z",
     "totalPlaySeconds": 400,
     "player": {
       "regionId": "teapot_peak",
@@ -24,9 +24,9 @@
       "position": {
         "x": 0,
         "y": 0,
-        "z": 4.5
+        "z": 1.25
       },
-      "yawRad": 0,
+      "yawRad": 3.141592653589793,
       "equippedGadget": "prism_sprayer"
     },
     "resources": {

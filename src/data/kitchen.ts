@@ -326,12 +326,12 @@ export const KITCHEN_BANTER_POOLS: Readonly<Record<KitchenBanterPoolKey, readonl
     {
       id: 'plaque_1',
       speaker: 'pip',
-      text: `Ah, the plaque from ${infamousDisaster.name}. Still a faint meringue crescent behind it.`,
+      text: `Ah, the plaque from ${infamousDisaster.name}. Bram still calls it "character."`,
     },
     {
       id: 'plaque_2',
       speaker: 'bram',
-      text: `Hey, ${infamousDisaster.shortLabel} gave the hallway lovely ceiling texture!`,
+      text: `Hey, ${infamousDisaster.shortLabel} was practically a culinary milestone!`,
     },
     {
       id: 'plaque_3',

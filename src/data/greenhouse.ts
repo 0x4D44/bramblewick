@@ -315,7 +315,7 @@ export const STAGE3C_SURFACE_MAP: ReadonlyMap<string, WashableSurfaceDefinition>
   STAGE3C_ALL_SURFACES.map((s) => [s.surfaceId, s]),
 );
 
-const { aiCatchphrase } = PERSONAL_DETAILS;
+const { aiCatchphrase, infamousDisaster } = PERSONAL_DETAILS;
 
 export type Stage3CBanterPoolKey =
   | 'greenhouseEntered'
@@ -376,7 +376,7 @@ export const STAGE3C_BANTER_POOLS: Readonly<Record<Stage3CBanterPoolKey, readonl
     {
       id: 'whisk_2',
       speaker: 'bram',
-      text: 'Look at it whirl! Almost makes up for the Great Meringue Cloud Incident, eh love?',
+      text: `Look at it whirl! Almost makes up for ${infamousDisaster.name}, eh love?`,
     },
   ],
   pipConfession: [

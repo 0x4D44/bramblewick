@@ -237,7 +237,7 @@ export interface CompleteEndingResult {
 }
 
 export type GameEventListener = (event: GameEvent) => void;
-type AnyBanterPoolKey =
+export type AnyBanterPoolKey =
   | KitchenBanterPoolKey
   | Stage2BanterPoolKey
   | Stage3ABanterPoolKey
