@@ -1295,8 +1295,10 @@ export class BramblewickHud {
     this.pendingRestoreToken = parsed.token;
     const s = parsed.summary;
     const dateStr = formatBackupDate(s.exportedAt);
+    const surfaceWord = s.cleanedSurfacesCount === 1 ? 'spotless surface' : 'spotless surfaces';
+    const swapWord = s.mugSwapsCount === 1 ? 'tea swap' : 'tea swaps';
     this.restorePreviewTextEl.textContent =
-      `Backup from ${dateStr} · ${s.cleanedSurfacesCount} spotless surfaces · ${s.mugSwapsCount} tea swaps. Restore this farm? (Your settings stay untouched.)`;
+      `Backup from ${dateStr} · ${s.cleanedSurfacesCount} ${surfaceWord} · ${s.mugSwapsCount} ${swapWord}. Restore this farm? (Your settings stay untouched.)`;
     this.restorePreviewCardEl.hidden = false;
     // Temporarily hide all-slots-corrupt backdrop so the drawer confirmation is 100% unobstructed
     if (this.recoveryRequired) {
