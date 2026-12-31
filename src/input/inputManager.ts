@@ -29,6 +29,12 @@ export interface InputManagerCallbacks {
   readonly onModeChange?: (mode: ActiveInputMode) => void;
   readonly onVirtualStickChange?: (stick: VirtualStickVisualState) => void;
   readonly onFirstUserGesture?: () => void;
+  /**
+   * Optional hit-test callback for iPad touch ergonomics: returning true when a
+   * touch starts over a grimy washable surface starts 1-finger direct wash right
+   * under the finger without requiring Spray Lock, while empty/clean touches orbit.
+   */
+  readonly shouldDirectWashTouchAt?: (ndcX: number, ndcY: number) => boolean;
 }
 
 interface MutableFrameInputState {
@@ -57,7 +63,8 @@ const TOUCH_LOOK_RAD_PER_PX = 0.0046;
 const MOUSE_LOOK_RAD_PER_PX = 0.0042;
 const WHEEL_LOOK_RAD_PER_PX = 0.0022;
 const GAMEPAD_LOOK_RAD_PER_SEC = 2.35;
-const LEFT_STICK_ZONE_RATIO = 0.44;
+const LEFT_STICK_ZONE_X_RATIO = 0.36;
+const LEFT_STICK_ZONE_MIN_Y_RATIO = 0.52;
 const ALMANAC_SAFE_X = 124;
 const ALMANAC_SAFE_Y = 54;
 
@@ -127,12 +134,15 @@ export class InputManager {
   private touchMoveX = 0;
   private touchMoveY = 0;
 
-  // Touch right-side drag / direct-aim state
+  // Touch right-side drag / direct-aim & 2-finger orbit state
   private rightTouchPointerId: number | null = null;
+  private secondOrbitPointerId: number | null = null;
   private rightTouchStartX = 0;
   private rightTouchStartY = 0;
   private rightTouchLastX = 0;
   private rightTouchLastY = 0;
+  private secondTouchLastX = 0;
+  private secondTouchLastY = 0;
   private rightTouchStartTime = 0;
   private rightTouchMoved = false;
   private rightTouchAimMode = false;
@@ -490,6 +500,7 @@ export class InputManager {
     this.penDown = false;
     this.penPointerId = null;
     this.rightTouchPointerId = null;
+    this.secondOrbitPointerId = null;
     this.rightTouchAimMode = false;
     this.resetVirtualStick();
   }
@@ -595,15 +606,21 @@ export class InputManager {
       return;
     }
 
-    // 2. Touch — left-zone floating thumbstick, right-zone orbit drag or direct touch-aim spray
+    // 2. Touch — bottom-left floating thumbstick; 1-finger wash directly on grimy surfaces;
+    // empty/clean drag or 2-finger drag orbits camera smoothly
     if (ev.pointerType === 'touch') {
       ev.preventDefault();
       this.setMode('touch');
       const rect = this.target.getBoundingClientRect();
       const w = Math.max(1, rect.width || window.innerWidth || 1);
+      const h = Math.max(1, rect.height || window.innerHeight || 1);
       const relX = (ev.clientX - rect.left) / w;
+      const relY = (ev.clientY - rect.top) / h;
 
-      if (relX < LEFT_STICK_ZONE_RATIO && this.stickPointerId === null) {
+      const inBottomLeftStickZone =
+        relX < LEFT_STICK_ZONE_X_RATIO && relY >= LEFT_STICK_ZONE_MIN_Y_RATIO;
+
+      if (inBottomLeftStickZone && this.stickPointerId === null && this.secondOrbitPointerId === null) {
         this.stickPointerId = ev.pointerId;
         this.stickOriginX = ev.clientX;
         this.stickOriginY = ev.clientY;
@@ -616,11 +633,18 @@ export class InputManager {
         this.rightTouchLastY = ev.clientY;
         this.rightTouchStartTime = performance.now();
         this.rightTouchMoved = false;
-        // When Spray Lock or Spray button is active, right touch directly paints under the finger!
-        this.rightTouchAimMode = this.uiSprayToggled || this.uiSprayHeld;
         this.clientToNdc(ev.clientX, ev.clientY, this.scratchVec);
         this.touchAimNdcX = this.scratchVec.x;
         this.touchAimNdcY = this.scratchVec.y;
+        const hitGrime = this.callbacks.shouldDirectWashTouchAt?.(this.touchAimNdcX, this.touchAimNdcY) ?? false;
+        this.rightTouchAimMode = this.uiSprayToggled || this.uiSprayHeld || hitGrime;
+      } else if (this.secondOrbitPointerId === null) {
+        // Two-finger gesture anywhere smoothly switches to camera orbit without spraying
+        this.secondOrbitPointerId = ev.pointerId;
+        this.secondTouchLastX = ev.clientX;
+        this.secondTouchLastY = ev.clientY;
+        this.rightTouchAimMode = false;
+        this.rightTouchMoved = true;
       }
 
       try {
@@ -698,16 +722,29 @@ export class InputManager {
           this.rightTouchMoved = true;
         }
 
-        if (this.rightTouchAimMode) {
+        if (this.rightTouchAimMode && this.secondOrbitPointerId === null) {
           this.clientToNdc(ev.clientX, ev.clientY, this.scratchVec);
           this.touchAimNdcX = this.scratchVec.x;
           this.touchAimNdcY = this.scratchVec.y;
         } else {
           const sens = this.settings.cameraSensitivity;
           const ySign = this.settings.invertCameraY ? -1 : 1;
-          this.accumLookX += dx * TOUCH_LOOK_RAD_PER_PX * sens;
-          this.accumLookY += dy * TOUCH_LOOK_RAD_PER_PX * sens * ySign;
+          const scale = this.secondOrbitPointerId !== null ? 0.55 : 1.0;
+          this.accumLookX += dx * TOUCH_LOOK_RAD_PER_PX * sens * scale;
+          this.accumLookY += dy * TOUCH_LOOK_RAD_PER_PX * sens * ySign * scale;
         }
+        return;
+      }
+      if (ev.pointerId === this.secondOrbitPointerId) {
+        ev.preventDefault();
+        const dx = ev.clientX - this.secondTouchLastX;
+        const dy = ev.clientY - this.secondTouchLastY;
+        this.secondTouchLastX = ev.clientX;
+        this.secondTouchLastY = ev.clientY;
+        const sens = this.settings.cameraSensitivity;
+        const ySign = this.settings.invertCameraY ? -1 : 1;
+        this.accumLookX += dx * TOUCH_LOOK_RAD_PER_PX * sens * 0.55;
+        this.accumLookY += dy * TOUCH_LOOK_RAD_PER_PX * sens * ySign * 0.55;
       }
       return;
     }
@@ -757,11 +794,29 @@ export class InputManager {
         this.resetVirtualStick();
         return;
       }
+      if (ev.pointerId === this.secondOrbitPointerId) {
+        this.secondOrbitPointerId = null;
+        return;
+      }
       if (ev.pointerId === this.rightTouchPointerId) {
         const elapsed = performance.now() - this.rightTouchStartTime;
-        const wasTap = ev.type === 'pointerup' && !this.rightTouchMoved && elapsed <= TAP_MAX_DURATION_MS;
-        this.rightTouchPointerId = null;
-        this.rightTouchAimMode = false;
+        const wasTap =
+          ev.type === 'pointerup' &&
+          !this.rightTouchMoved &&
+          this.secondOrbitPointerId === null &&
+          elapsed <= TAP_MAX_DURATION_MS;
+        if (this.secondOrbitPointerId !== null) {
+          // Promote remaining finger to primary orbit finger cleanly
+          this.rightTouchPointerId = this.secondOrbitPointerId;
+          this.rightTouchLastX = this.secondTouchLastX;
+          this.rightTouchLastY = this.secondTouchLastY;
+          this.secondOrbitPointerId = null;
+          this.rightTouchAimMode = false;
+          this.rightTouchMoved = true;
+        } else {
+          this.rightTouchPointerId = null;
+          this.rightTouchAimMode = false;
+        }
         if (wasTap && !this.paused) {
           this.clientToNdc(ev.clientX, ev.clientY, this.scratchVec);
           this.callbacks.onCanvasTap?.({

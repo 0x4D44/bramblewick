@@ -160,6 +160,7 @@ export class BramblewickHud {
 
   // All-slots-corrupt calm recovery modal
   private readonly recoveryBackdropEl: HTMLDivElement;
+  private recoveryRequired = false;
 
   constructor(container: HTMLElement, callbacks: HudCallbacks, options?: { readonly isPreview?: boolean }) {
     this.callbacks = callbacks;
@@ -710,10 +711,15 @@ export class BramblewickHud {
     const cancelRestoreBtn = document.createElement('button');
     cancelRestoreBtn.type = 'button';
     cancelRestoreBtn.className = 'bw-small-btn';
+    cancelRestoreBtn.dataset.testid = 'btn-cancel-restore';
     cancelRestoreBtn.textContent = 'Cancel';
     cancelRestoreBtn.addEventListener('click', () => {
       this.pendingRestoreToken = null;
       this.restorePreviewCardEl.hidden = true;
+      if (this.recoveryRequired) {
+        this.setPauseOpen(false);
+        this.recoveryBackdropEl.hidden = false;
+      }
     });
     restoreRow.append(cancelRestoreBtn, confirmRestoreBtn);
     this.restorePreviewCardEl.append(this.restorePreviewTextEl, restoreRow);
@@ -767,7 +773,7 @@ export class BramblewickHud {
     const controlsNote = document.createElement('p');
     controlsNote.className = 'bw-controls-note';
     controlsNote.textContent =
-      'Touch: left thumb moves, right drag looks, hold Spray (or Lock + drag to paint). Apple Pencil points & sprays directly. Keyboard: WASD/Arrows, Left-Click/Space spray, Right-Drag look, E swap tea, Q Pip Ping.';
+      'Touch: bottom-left thumb moves, scrub any grimy item with 1 finger to wash directly, drag clean walls or use 2 fingers to look. Apple Pencil points & sprays directly. Keyboard: WASD/Arrows, Left-Click/Space spray, Right-Drag look, E swap tea, Q Pip Ping.';
     saveSec.appendChild(controlsNote);
 
     drawerBody.append(comfortSec, soundSec, saveSec);
@@ -946,8 +952,9 @@ export class BramblewickHud {
       this.teaTitleEl.textContent = 'Swap Tea Cups';
       this.teaSubEl.textContent = `Claim ${PERSONAL_DETAILS.herCup.shortLabel} ⇄ ${PERSONAL_DETAILS.hisCup.shortLabel}`;
     } else {
+      const swapWord = state.totalSwaps === 1 ? 'swap' : 'swaps';
       this.teaTitleEl.textContent = 'Cheers! Proper Cuppa';
-      this.teaSubEl.textContent = `${PERSONAL_DETAILS.herCup.shortLabel} (${state.totalSwaps} swaps)`;
+      this.teaSubEl.textContent = `${PERSONAL_DETAILS.herCup.shortLabel} (${state.totalSwaps} ${swapWord})`;
     }
   }
 
@@ -989,11 +996,15 @@ export class BramblewickHud {
   public setPauseOpen(open: boolean): void {
     if (this.pauseOpen === open) return;
     this.pauseOpen = open;
+    this.root.dataset.pauseOpen = String(open);
     this.modalBackdropEl.hidden = !open;
     if (!open) {
       this.newGameConfirmCardEl.hidden = true;
       this.restorePreviewCardEl.hidden = true;
       this.pendingRestoreToken = null;
+      if (this.recoveryRequired) {
+        this.recoveryBackdropEl.hidden = false;
+      }
     }
     this.callbacks.onPauseOpenChange(open);
   }
@@ -1109,10 +1120,12 @@ export class BramblewickHud {
   }
 
   public showAllSlotsCorruptModal(): void {
+    this.recoveryRequired = true;
     this.recoveryBackdropEl.hidden = false;
   }
 
   public hideAllSlotsCorruptModal(): void {
+    this.recoveryRequired = false;
     this.recoveryBackdropEl.hidden = true;
   }
 
@@ -1285,9 +1298,14 @@ export class BramblewickHud {
     this.restorePreviewTextEl.textContent =
       `Backup from ${dateStr} · ${s.cleanedSurfacesCount} spotless surfaces · ${s.mugSwapsCount} tea swaps. Restore this farm? (Your settings stay untouched.)`;
     this.restorePreviewCardEl.hidden = false;
+    // Temporarily hide all-slots-corrupt backdrop so the drawer confirmation is 100% unobstructed
+    if (this.recoveryRequired) {
+      this.recoveryBackdropEl.hidden = true;
+    }
     if (!this.pauseOpen) {
       this.setPauseOpen(true);
     }
+    this.restorePreviewCardEl.scrollIntoView?.({ block: 'center' });
   }
 
   private async handleConfirmRestore(): Promise<void> {
@@ -1299,6 +1317,9 @@ export class BramblewickHud {
     if (res.ok) {
       this.hideAllSlotsCorruptModal();
       this.setPauseOpen(false);
+    } else if (this.recoveryRequired) {
+      this.setPauseOpen(false);
+      this.recoveryBackdropEl.hidden = false;
     }
     this.showInfoToast(res.message, res.ok ? 'sage' : 'warning', 4500);
   }

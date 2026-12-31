@@ -53,6 +53,10 @@ describe('InputManager', () => {
   afterEach(() => {
     input.dispose();
     canvas.remove();
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: undefined,
+    });
     vi.restoreAllMocks();
   });
 
@@ -200,5 +204,38 @@ describe('InputManager', () => {
     expect(frame.spraying).toBe(true);
     expect(frame.interactPressed).toBe(true);
     expect(frame.pingSpeckPressed).toBe(true);
+  });
+
+  it('starts 1-finger direct-aim wash when touching a grimy surface without Spray Lock, and orbits on 2-finger drag', () => {
+    input.dispose();
+    const directInput = new InputManager(canvas, {
+      shouldDirectWashTouchAt: (ndcX, ndcY) => ndcY < 0.3 && ndcX < 0.8,
+    });
+
+    // Upper-left grimy Stove (x=200, y=320 -> outside bottom-left stick zone!) immediately washes!
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', { pointerId: 30, pointerType: 'touch', clientX: 200, clientY: 320 }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointermove', { pointerId: 30, pointerType: 'touch', clientX: 240, clientY: 340 }),
+    );
+    let frame = directInput.poll(0.016);
+    expect(frame.spraying).toBe(true);
+    expect(frame.directAimActive).toBe(true);
+    expect(frame.lookDeltaX).toBe(0);
+
+    // Adding a second finger switches cleanly to 2-finger camera orbit (stops spraying)
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', { pointerId: 31, pointerType: 'touch', clientX: 600, clientY: 320 }),
+    );
+    canvas.dispatchEvent(
+      createPointerEvent('pointermove', { pointerId: 30, pointerType: 'touch', clientX: 290, clientY: 340 }),
+    );
+    frame = directInput.poll(0.016);
+    expect(frame.spraying).toBe(false);
+    expect(frame.directAimActive).toBe(false);
+    expect(frame.lookDeltaX).toBeGreaterThan(0);
+
+    directInput.dispose();
   });
 });

@@ -370,6 +370,12 @@
 /* --------------------------------------------------------------------------
  * Non-Blocking Bram & Pip Dialogue Pill + Gentle Banners/Toasts
  * -------------------------------------------------------------------------- */
+.bw-ui-root[data-pause-open='true'] .bw-dialogue-slot {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .bw-dialogue-slot {
   position: fixed;
   left: 50%;
@@ -464,7 +470,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 45;
+  z-index: 88;
   pointer-events: none;
 }
 

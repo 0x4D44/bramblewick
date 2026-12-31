@@ -365,4 +365,68 @@ describe('mountStage1Game (Stage1Controller)', () => {
     handle.dispose();
     await store.close();
   });
+
+  it('keeps activeTarget sticky on the surface being scrubbed between strokes instead of jumping back to floor', async () => {
+    const uniqueDb = `bramblewick-preview-sticky-${Date.now()}-${Math.random()}`;
+    const config = { ...createStorageConfig('preview'), idbName: uniqueDb };
+    const memStorage = createMemoryStorage();
+    const store = new SaveStore({ config });
+    const mock = createMockWorld();
+
+    mock.setNextAimHit({
+      surfaceId: 'kitchen:tea_table',
+      displayName: 'Oak Kitchen Tea Table',
+      material: 'wood',
+      u: 0.5,
+      v: 0.5,
+      worldPoint: { x: 2.2, y: 0.85, z: 0.45 },
+      worldNormal: { x: 0, y: 1, z: 0 },
+      distance: 1.5,
+      cleanRatio: 0,
+    });
+
+    const handle = mountStage1Game(host, {
+      storageConfig: config,
+      saveStore: store,
+      settingsStore: new SettingsStore({ config, storage: memStorage }),
+      backupReminder: new BackupReminderTracker({ config, storage: memStorage }),
+      worldFactory: (container) => {
+        container.appendChild(mock.canvas);
+        return mock.world;
+      },
+      skipServiceWorker: true,
+    });
+
+    await handle.ready;
+
+    // Scrub tea table for 2 frames
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    let t = performance.now() + 20;
+    stepFrame(t);
+    t += 30;
+    stepFrame(t);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+
+    // Between strokes, center aim ray falls back onto floor_tiles
+    mock.setNextAimHit({
+      surfaceId: 'kitchen:floor_tiles',
+      displayName: 'Terracotta Kitchen Floor',
+      material: 'terracotta',
+      u: 0.5,
+      v: 0.5,
+      worldPoint: { x: 0, y: 0, z: 0.8 },
+      worldNormal: { x: 0, y: 1, z: 0 },
+      distance: 1.2,
+      cleanRatio: 0.05,
+    });
+
+    // Immediately after lifting spray, HUD stays locked onto Tea Table (does not flash back to floor!)
+    t += 30;
+    stepFrame(t);
+    expect(window.__bramblewick?.getStateSnapshot().activeTarget?.surfaceId).toBe('kitchen:tea_table');
+    expect(host.querySelector('[data-testid="hud-target-surface"]')?.textContent).toContain('Oak Kitchen Tea Table');
+
+    handle.dispose();
+    await store.close();
+  });
 });

@@ -41,12 +41,15 @@ import {
   mountStage1World,
   type NearbyInteraction,
   type Stage1WorldController,
+  type WashAimHit,
   type WorldFrameSnapshot,
 } from '../world/stage1World';
 
 const FIRST_ACTIVE_WASH_AUTOSAVE_SEC = 2.5;
 const ACTIVE_WASH_AUTOSAVE_SEC = 12;
 const QUIET_WASH_AUTOSAVE_SEC = 1.2;
+const WASH_TARGET_STICKY_SEC = 2.4;
+const FLOOR_OVERSHOOT_GRACE_SEC = 0.35;
 const AI_KEYWORD_REGEX = /\b(ai|neural|algorithm|operational|vision model|coefficient|squeegee|smart|model)\b/i;
 
 const BRUSH_RADIUS_BY_TIER: Record<SurfaceMaskTier, number> = {
@@ -194,6 +197,9 @@ export function mountStage1Game(
   // Live HUD tracking state
   let lastWorldSnap: WorldFrameSnapshot | null = null;
   let activeTarget: TargetSurfaceSnapshot | null = null;
+  let stickyWashSurfaceId: string | null = null;
+  let stickyWashRemainingSec = 0;
+  let floorOvershootSec = 0;
   let spotlessFlashSurface: TargetSurfaceSnapshot | null = null;
   let spotlessFlashRemainingSec = 0;
   let lastSpraying = false;
@@ -354,6 +360,10 @@ export function mountStage1Game(
             cleanRatio: 1,
             spotless: true,
           };
+          if (stickyWashSurfaceId === ev.surfaceId) {
+            stickyWashSurfaceId = null;
+            stickyWashRemainingSec = 0;
+          }
           spotlessFlashRemainingSec = 1.85;
           hud.updateTargetSurface(spotlessFlashSurface);
           syncHudStatsImmediate();
@@ -677,19 +687,62 @@ export function mountStage1Game(
           quietSinceWashSec = 0;
         }
 
+        // Keep sticky HUD focus on the prop she is actively washing (avoid floor overshoot flicker)
+        if (!stampRes.becameSpotless) {
+          const isFloorOvershoot =
+            hit.surfaceId === 'kitchen:floor_tiles' &&
+            stickyWashSurfaceId !== null &&
+            stickyWashSurfaceId !== 'kitchen:floor_tiles' &&
+            stickyWashRemainingSec > 0;
+          if (isFloorOvershoot) {
+            floorOvershootSec += dt;
+            if (floorOvershootSec >= FLOOR_OVERSHOOT_GRACE_SEC) {
+              stickyWashSurfaceId = hit.surfaceId;
+              stickyWashRemainingSec = WASH_TARGET_STICKY_SEC;
+              floorOvershootSec = 0;
+            }
+          } else {
+            stickyWashSurfaceId = hit.surfaceId;
+            stickyWashRemainingSec = WASH_TARGET_STICKY_SEC;
+            floorOvershootSec = 0;
+          }
+        }
+
         audio.updateSpray(true, stampRes.cleanRatio, hit.material, frameInput.penPressure);
       } else if (frameInput.spraying) {
+        floorOvershootSec = 0;
         audio.updateSpray(true, 0.15, 'wood', frameInput.penPressure);
       } else {
+        floorOvershootSec = 0;
         audio.updateSpray(false);
+        if (stickyWashRemainingSec > 0) {
+          stickyWashRemainingSec = Math.max(0, stickyWashRemainingSec - dt);
+          if (stickyWashRemainingSec === 0) {
+            stickyWashSurfaceId = null;
+          }
+        }
       }
 
-      // Targeted surface clean-% HUD pill
+      // Targeted surface clean-% HUD pill (sticky on active wash surface so floor doesn't hijack between strokes!)
       if (spotlessFlashRemainingSec > 0) {
         spotlessFlashRemainingSec = Math.max(0, spotlessFlashRemainingSec - dt);
         if (spotlessFlashSurface) {
           hud.updateTargetSurface(spotlessFlashSurface);
         }
+      } else if (
+        stickyWashSurfaceId &&
+        stickyWashRemainingSec > 0 &&
+        !gameState.isSurfaceSpotless(stickyWashSurfaceId)
+      ) {
+        const def = KITCHEN_SURFACE_MAP.get(stickyWashSurfaceId);
+        activeTarget = {
+          surfaceId: stickyWashSurfaceId,
+          displayName:
+            def?.displayName ?? world.getSurfaceDisplayName(stickyWashSurfaceId) ?? stickyWashSurfaceId,
+          cleanRatio: gameState.getSurfaceCleanRatio(stickyWashSurfaceId),
+          spotless: false,
+        };
+        hud.updateTargetSurface(activeTarget);
       } else if (hit) {
         const authoritativeRatio = gameState.getSurfaceCleanRatio(hit.surfaceId);
         const spotless = gameState.isSurfaceSpotless(hit.surfaceId);
@@ -909,6 +962,18 @@ export function mountStage1Game(
         if (lastWorldSnap?.nearbyInteraction?.kind === 'tea_table' && !lastSpraying) {
           performTeaSwap();
         }
+      },
+      shouldDirectWashTouchAt: (ndcX: number, ndcY: number): boolean => {
+        if (!world) return false;
+        const pickable = world as Stage1WorldController & {
+          pickWashableAtNdc?: (x: number, y: number) => WashAimHit | null;
+        };
+        if (typeof pickable.pickWashableAtNdc === 'function') {
+          const hit = pickable.pickWashableAtNdc(ndcX, ndcY);
+          return Boolean(hit && !gameState.isSurfaceSpotless(hit.surfaceId));
+        }
+        // Fallback when mock world omits pickWashableAtNdc: upper strip orbits, prop region washes
+        return ndcY < 0.35;
       },
     });
     input.updateSettings(currentSettings);

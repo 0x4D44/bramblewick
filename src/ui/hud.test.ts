@@ -92,6 +92,19 @@ describe('BramblewickHud', () => {
     teaBtn.click();
     expect(cbs.onTeaSwapClick).toHaveBeenCalledTimes(1);
 
+    // Singular vs plural swap copy
+    hud.setTeaPrompt({ visible: true, wrongCupServed: false, totalSwaps: 1 });
+    expect(teaBtn.textContent).toContain('(1 swap)');
+    expect(teaBtn.textContent).not.toContain('1 swaps');
+    hud.setTeaPrompt({ visible: true, wrongCupServed: false, totalSwaps: 2 });
+    expect(teaBtn.textContent).toContain('(2 swaps)');
+
+    // Pause drawer hides ambient dialogue pills via data-pause-open attribute
+    hud.setPauseOpen(true);
+    expect(host.querySelector('.bw-ui-root')?.getAttribute('data-pause-open')).toBe('true');
+    hud.setPauseOpen(false);
+    expect(host.querySelector('.bw-ui-root')?.getAttribute('data-pause-open')).toBe('false');
+
     hud.setPipPingVisible(true);
     const pingBtn = host.querySelector('[data-testid="hud-pip-ping-btn"]') as HTMLButtonElement;
     expect(pingBtn.hidden).toBe(false);
@@ -171,6 +184,53 @@ describe('BramblewickHud', () => {
     expect(replyBtn.textContent).toContain(PERSONAL_DETAILS.aiCatchphrase.primaryLine);
     replyBtn.click();
     expect(cbs.onAiCatchphraseClick).toHaveBeenCalledTimes(1);
+
+    hud.dispose();
+  });
+
+  it('unblocks all-slots-corrupt modal during backup file restore confirmation and restores cleanly', async () => {
+    const cbs = createCallbacks();
+    const hud = new BramblewickHud(host, cbs);
+    hud.showAllSlotsCorruptModal();
+
+    const corruptModal = host.querySelector('[data-testid="all-slots-corrupt-modal"]') as HTMLElement;
+    const drawer = host.querySelector('[data-testid="hud-settings-drawer"]') as HTMLElement;
+    const previewCard = host.querySelector('[data-testid="restore-preview-card"]') as HTMLElement;
+    const fileInput = host.querySelector('[data-testid="input-restore-file"]') as HTMLInputElement;
+
+    expect(corruptModal.hidden).toBe(false);
+
+    // Pick a valid backup file while corrupt modal is open
+    const mockFile = new File(['{}'], 'farm.bramblewick.json', { type: 'application/json' });
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [mockFile] });
+    fileInput.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Recovery backdrop must be hidden so Settings drawer & Confirm button are 100% unobstructed!
+    expect(corruptModal.hidden).toBe(true);
+    expect(drawer.hidden).toBe(false);
+    expect(previewCard.hidden).toBe(false);
+
+    // Cancelling while still unrecovered re-shows the recovery modal
+    (host.querySelector('[data-testid="btn-cancel-restore"]') as HTMLButtonElement).click();
+    expect(corruptModal.hidden).toBe(false);
+    expect(drawer.hidden).toBe(true);
+
+    // Pick again and confirm restore -> completes cleanly and hides both modal and drawer
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [mockFile] });
+    fileInput.dispatchEvent(new Event('change'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(corruptModal.hidden).toBe(true);
+
+    (host.querySelector('[data-testid="btn-confirm-restore"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(cbs.onBackupConfirmRestore).toHaveBeenCalledTimes(1);
+    expect(corruptModal.hidden).toBe(true);
+    expect(drawer.hidden).toBe(true);
 
     hud.dispose();
   });
