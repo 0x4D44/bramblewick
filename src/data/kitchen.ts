@@ -25,6 +25,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:sink',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Belfast Ceramic Sink',
     maskTier: 'medium',
     grimeType: 'roast_grime',
@@ -36,6 +37,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:stove',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Cast-Iron Range & Stove',
     maskTier: 'medium',
     grimeType: 'roast_grime',
@@ -47,6 +49,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:tea_table',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Oak Kitchen Tea Table',
     maskTier: 'medium',
     grimeType: 'roast_grime',
@@ -58,6 +61,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:roast_machine',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Sunday Roast 2.0',
     maskTier: 'hero',
     grimeType: 'roast_grime',
@@ -69,6 +73,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:copper_kettle',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: "Gran's Copper Kettle",
     maskTier: 'small',
     grimeType: 'roast_grime',
@@ -80,6 +85,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:pantry_cupboards',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Sage Pantry Cupboards',
     maskTier: 'medium',
     grimeType: 'roast_grime',
@@ -91,6 +97,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:spice_shelf',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Spice Shelf & Plaque',
     maskTier: 'small',
     grimeType: 'roast_grime',
@@ -102,6 +109,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:butcher_counter',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Oak Butcher-Block Counter',
     maskTier: 'medium',
     grimeType: 'roast_grime',
@@ -113,6 +121,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:window_hearth',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Cottage Window & Sill',
     maskTier: 'medium',
     grimeType: 'roast_grime',
@@ -124,6 +133,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:dutch_door',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Sage Dutch Garden Door',
     maskTier: 'medium',
     grimeType: 'roast_grime',
@@ -135,6 +145,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:floor_tiles',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: 'Terracotta Kitchen Floor',
     maskTier: 'hero',
     grimeType: 'roast_grime',
@@ -146,6 +157,7 @@ export const KITCHEN_SURFACES: readonly WashableSurfaceDefinition[] = [
   {
     surfaceId: 'kitchen:workbench_nook',
     regionId: 'farmstead',
+    zoneId: 'kitchen',
     displayName: "Bram's Tinkering Bench",
     maskTier: 'medium',
     grimeType: 'roast_grime',

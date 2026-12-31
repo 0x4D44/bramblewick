@@ -1,0 +1,180 @@
+{
+  "magic": "BRAMBLEWICK_BACKUP_V1",
+  "channel": "release",
+  "exportedAt": "2026-12-31T03:20:00.000Z",
+  "schemaVersion": 2,
+  "checksum": "fnv64v1:d499f04ccefdc40a:3057",
+  "summary": {
+    "exportedAt": "2026-12-31T03:20:00.000Z",
+    "regionId": "farmstead",
+    "cleanedSurfacesCount": 8,
+    "rescuedCreaturesCount": 1,
+    "completedShrinesCount": 0,
+    "mugSwapsCount": 1,
+    "endingCompleted": false
+  },
+  "data": {
+    "schemaVersion": 2,
+    "createdAt": "2026-12-31T03:00:00.000Z",
+    "updatedAt": "2026-12-31T03:20:00.000Z",
+    "totalPlaySeconds": 94,
+    "player": {
+      "regionId": "farmstead",
+      "zoneId": "farmstead_yard",
+      "position": {
+        "x": 1.1,
+        "y": 0,
+        "z": -1.6
+      },
+      "yawRad": 0.42,
+      "equippedGadget": "suds_cannon"
+    },
+    "resources": {
+      "sparkleDew": 130,
+      "brassCogs": 1,
+      "goldenKettleCharms": 0
+    },
+    "unlockedRegions": [
+      "farmstead"
+    ],
+    "unlockedShortcuts": [],
+    "cleanedSurfaceIds": [
+      "kitchen:copper_kettle",
+      "kitchen:sink",
+      "kitchen:tea_table",
+      "yard:bed_ne",
+      "yard:bed_nw",
+      "yard:duck_pond_rim",
+      "yard:outdoor_workbench",
+      "yard:porch_steps"
+    ],
+    "halfWashedMasks": [
+      {
+        "surfaceId": "kitchen:stove",
+        "width": 64,
+        "height": 64,
+        "codecVersion": 1,
+        "encodedMask": "////////////////04X2i/GP7YVHheqES4Tog0+D5oNEB0SD5INDC0OD44JDDkOF3oJDEESH2oJCFUKH14JCGESF1YJCGUaD1IJBHEWD04FCH0SC0oFCIUOC0IJCIkKC0IJCI0KC0IFCJEGC0IFCJEKB0IJBJUGCz4JCJEGCz4JCJEKB0IJCI0KB0IJDIkKB0YJDIUGC0oJDIEGC0oNFHEKC04RHGEKB1YRIFUKC14ZGE0KC2IpED0KC3IpECkOC5oNEB0OD6IJOg+qDSoTshUSF8I3ziP/////////////////T",
+        "cleanRatio": 0.2572
+      },
+      {
+        "surfaceId": "yard:orchard_gate",
+        "width": 64,
+        "height": 64,
+        "codecVersion": 1,
+        "encodedMask": "////////////0IrxkOyU6IlEieWGTJHYhVOP1IRajNGERghCA0qIzoRFFkmFzIREGkmEy4NEHUiEyYNEIkaDyINDJUWDxoNDKEOExYNCKkODxINDK0ODw4NDLEKDw4NCLUOCw4JDLkKDwoJDLkOCwoJDLkOCwYNDL0KCwYNDL0KDwYJDL0KDwYJDL0KDwYJDL0KDwYNCL0KCwoNDLkKCw4JDLUOCw4NDLEKDw4NDLEKDxINDKkOCxYRDKEODxoNEJkSCyINFI0SDyIRGIESDyoRJAUAYRITLhUwTRoTNhk4GToTQh1+F0pJRhtWn2Y3Bk+CEyoz2hP/////////////S",
+        "cleanRatio": 0.4243
+      }
+    ],
+    "farmBeds": [
+      {
+        "bedId": "bed:garden_nw",
+        "regionId": "farmstead",
+        "unlocked": true,
+        "cropId": "fizzberry",
+        "growth": 0.5333,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_ne",
+        "regionId": "farmstead",
+        "unlocked": true,
+        "cropId": "honey_turnip",
+        "growth": 1,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_sw",
+        "regionId": "farmstead",
+        "unlocked": false,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_se",
+        "regionId": "farmstead",
+        "unlocked": false,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      }
+    ],
+    "unlockedSeeds": [
+      "fizzberry",
+      "honey_turnip"
+    ],
+    "cropInventory": {
+      "honey_turnip": 4
+    },
+    "gadgets": {
+      "brass_nozzle": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      },
+      "suds_cannon": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      }
+    },
+    "mealsTasted": [
+      "meal_fizzberry"
+    ],
+    "activeBuffs": [
+      {
+        "kind": "proper_cuppa",
+        "label": "Proper Cuppa (+15% Spray Fan)",
+        "remainingSec": 240,
+        "durationSec": 240
+      },
+      {
+        "kind": "bubble_boots",
+        "label": "Bubble Boots (+20% Speed)",
+        "sourceMealId": "meal_fizzberry",
+        "remainingSec": 180,
+        "durationSec": 180
+      }
+    ],
+    "teaRitual": {
+      "trayReady": false,
+      "wrongCupServed": false,
+      "totalSwaps": 1,
+      "surfacesSinceLastTea": 0
+    },
+    "creatures": {
+      "wool_lamb": {
+        "creatureId": "wool_lamb",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 1
+      }
+    },
+    "shrines": {
+      "shrine_turning_wheel": {
+        "shrineId": "shrine_turning_wheel",
+        "discovered": false,
+        "completed": false
+      }
+    },
+    "curioTeacupsFound": [],
+    "farmSpruceUps": [
+      "spruce_flowerboxes"
+    ],
+    "storyBeats": [
+      "intro_cold_open",
+      "kitchen_washer_picked_up",
+      "kitchen_first_spotless",
+      "bram_and_pip_introduced",
+      "first_tea_swap_offered",
+      "yard_entered",
+      "first_creature_befriended",
+      "farm_bed_reclaimed",
+      "first_crop_harvested",
+      "suds_cannon_fixed",
+      "first_meal_tasted"
+    ],
+    "endingCompleted": false
+  }
+}

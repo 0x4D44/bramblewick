@@ -1,4 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import {
+  CREATURES_CATALOG,
+  CROPS_CATALOG,
+  FARM_SPRUCE_UPS_CATALOG,
+  GADGETS_CATALOG,
+  MEALS_CATALOG,
+  SHRINES_CATALOG,
+} from '../data/catalog';
+import {
+  FARMSTEAD_YARD_SURFACES,
+  SHRINE_TURNING_WHEEL_SURFACES,
+  STAGE2_ALL_SURFACES,
+  STAGE2_BANTER_POOLS,
+} from '../data/farmstead';
 import { KITCHEN_BANTER_POOLS, KITCHEN_SURFACES } from '../data/kitchen';
 import { PERSONAL_DETAILS } from '../data/personal';
 import { AMBIENT_WASH_QUIET_MS, GameState, SURFACES_PER_FRESH_TEA_TRAY } from './gameState';
@@ -8,7 +22,12 @@ import { DEFAULT_PLAYER_SETTINGS, type GameEvent } from './types';
 describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
   it('washes surfaces via UV stamps, preserves half-washed masks across save/load, and snaps spotless at 96% / 90%', () => {
     const state = new GameState();
-    expect(state.getRegionProgress().totalCount).toBe(KITCHEN_SURFACES.length);
+    expect(state.getZoneProgress('kitchen').totalCount).toBe(KITCHEN_SURFACES.length);
+    expect(state.getZoneProgress('farmstead_yard').totalCount).toBe(FARMSTEAD_YARD_SURFACES.length);
+    expect(state.getZoneProgress('shrine_turning_wheel').totalCount).toBe(
+      SHRINE_TURNING_WHEEL_SURFACES.length,
+    );
+    expect(state.getRegionProgress().totalCount).toBe(STAGE2_ALL_SURFACES.length);
 
     // Paint a clear circle onto the stove (half-washed)
     const hit = state.stampSurface(
@@ -190,5 +209,160 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     }
     expect(cleanPixels).toBeGreaterThan(200);
     expect(ghostPixels).toBe(0);
+  });
+
+  it('plays through the complete Stage 2 Vertical Slice loop: Wash -> Grow -> Tinker -> Meal -> Barnaby -> Shrine', () => {
+    const state = new GameState();
+    const events: GameEvent[] = [];
+    state.subscribe((ev) => events.push(ev));
+
+    // Verify Stage 2 slice catalogs
+    expect(CROPS_CATALOG.map((c) => c.cropId)).toEqual(['fizzberry', 'honey_turnip']);
+    expect(GADGETS_CATALOG.map((g) => g.gadgetId)).toEqual(['brass_nozzle', 'suds_cannon']);
+    expect(MEALS_CATALOG.map((m) => m.mealId)).toEqual(['meal_fizzberry', 'meal_turnip']);
+    expect(CREATURES_CATALOG.map((c) => c.creatureId)).toEqual(['wool_lamb']);
+    expect(SHRINES_CATALOG.map((s) => s.shrineId)).toEqual(['shrine_turning_wheel']);
+    expect(FARM_SPRUCE_UPS_CATALOG.map((s) => s.spruceId)).toEqual([
+      'spruce_flowerboxes',
+      'spruce_fairy_lights',
+    ]);
+
+    // 1. Kitchen tea swap -> Proper Cuppa
+    state.swapTeaCups();
+    expect(state.hasBuff('proper_cuppa')).toBe(true);
+
+    // 2. Step out to Farmstead Yard & wash Barnaby (Gravy Puffball -> Woolly Lamb)
+    state.setZone('farmstead_yard', { x: 0, y: 0, z: 2 }, 0);
+    expect(state.getCurrentZone()).toBe('farmstead_yard');
+    expect(state.hasStoryBeat('yard_entered')).toBe(true);
+
+    const lambPart = state.washCreature('wool_lamb', 0.5, 'brass_nozzle', 5000);
+    expect(lambPart.becameRescued).toBe(false);
+    expect(lambPart.washProgress).toBeCloseTo(0.5, 4);
+
+    const lambDone = state.washCreature('wool_lamb', 0.55, 'brass_nozzle', 5500);
+    expect(lambDone.becameRescued).toBe(true);
+    expect(state.getCreatureState('wool_lamb')?.rescued).toBe(true);
+    expect(state.getUnlockedSeeds()).toContain('fizzberry');
+
+    const petRes = state.petCreature('wool_lamb');
+    expect(petRes.ok).toBe(true);
+    expect(petRes.timesPetted).toBe(1);
+    expect(petRes.dewBonus).toBe(5);
+
+    // 3. Reclaim raised garden beds & workbench -> Grow Fizzberries + Honey-Turnips
+    state.snapSurfaceSpotless('yard:bed_nw');
+    state.snapSurfaceSpotless('yard:bed_ne');
+    state.snapSurfaceSpotless('yard:outdoor_workbench');
+    state.snapSurfaceSpotless('yard:duck_pond_rim');
+    expect(state.getFarmBed('bed:garden_nw')?.unlocked).toBe(true);
+    expect(state.getUnlockedSeeds()).toContain('honey_turnip');
+
+    expect(state.plantCrop('bed:garden_nw', 'fizzberry')).toBe(true);
+    expect(state.plantCrop('bed:garden_ne', 'honey_turnip')).toBe(true);
+
+    // Splashing boosts growth 2x (and crops NEVER die even after huge idle time!)
+    expect(state.waterFarmBed('bed:garden_nw')).toBe(true);
+    expect(state.waterFarmBed('bed:garden_ne')).toBe(true);
+    state.tick(35, 40_500);
+    expect(state.getFarmBed('bed:garden_nw')?.growth).toBe(1);
+    expect(state.getFarmBed('bed:garden_ne')?.growth).toBe(1);
+
+    // Zero death check: wait an extra 3600s -> crops still 100% plump & ready!
+    state.tick(3600, 3_640_500);
+    expect(state.getFarmBed('bed:garden_nw')?.growth).toBe(1);
+
+    const harvFizz = state.harvestCrop('bed:garden_nw');
+    const harvTurnip = state.harvestCrop('bed:garden_ne');
+    expect(harvFizz).toEqual({ ok: true, cropId: 'fizzberry', count: 4 });
+    expect(harvTurnip).toEqual({ ok: true, cropId: 'honey_turnip', count: 4 });
+
+    // 4. Terrible Meal stacks cleanly with Proper Cuppa!
+    state.swapTeaCups();
+    const mealRes = state.cookAndEatMeal('meal_fizzberry');
+    expect(mealRes.ok).toBe(true);
+    expect(state.hasBuff('proper_cuppa')).toBe(true);
+    expect(state.hasBuff('bubble_boots')).toBe(true);
+    expect(state.getCropCount('fizzberry')).toBe(3);
+
+    // 5. Try spraying Sticky Glaze Orchard Gate with Brass Nozzle -> resists & suggests Suds Cannon!
+    const resisted = state.stampSurface(
+      {
+        surfaceId: 'yard:orchard_gate',
+        u: 0.5,
+        v: 0.5,
+        radiusUv: 0.25,
+        strength: 1,
+        gadgetId: 'brass_nozzle',
+      },
+      DEFAULT_PLAYER_SETTINGS,
+      3_645_000,
+    );
+    expect(resisted.resistedByGrimeType).toBe('sticky_glaze');
+    expect(resisted.pixelsChanged).toBe(0);
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'grime_resisted' &&
+          e.grimeType === 'sticky_glaze' &&
+          e.suggestedGadget === 'suds_cannon',
+      ),
+    ).toBe(true);
+
+    // 6. Craft Suds Cannon Mk I at Workbench + unlock a Cosy Farm Spruce-Up
+    const craftSuds = state.craftOrUpgradeGadget('suds_cannon');
+    expect(craftSuds).toMatchObject({ ok: true, gadgetId: 'suds_cannon', newTier: 1, newlyUnlocked: true });
+    expect(state.getPlayerPose().equippedGadget).toBe('suds_cannon');
+    expect(state.unlockFarmSpruceUp('spruce_flowerboxes')).toBe(true);
+    expect(state.getUnlockedSpruceUps()).toContain('spruce_flowerboxes');
+
+    // 7. Dissolve Sticky Glaze on Orchard Gate with Suds Cannon -> opens shortcut!
+    const sudsHit = state.stampSurface(
+      {
+        surfaceId: 'yard:orchard_gate',
+        u: 0.5,
+        v: 0.5,
+        radiusUv: 0.3,
+        strength: 1,
+        gadgetId: 'suds_cannon',
+      },
+      DEFAULT_PLAYER_SETTINGS,
+      3_646_000,
+    );
+    expect(sudsHit.resistedByGrimeType).toBeUndefined();
+    expect(sudsHit.pixelsChanged).toBeGreaterThan(0);
+
+    state.snapSurfaceSpotless('yard:orchard_gate');
+    expect(state.isShortcutUnlocked('orchard_gate')).toBe(true);
+
+    // 8. Enter Shrine of the Turning Wheel & clean all 4 surfaces -> earn Golden Kettle Charm!
+    state.setZone('shrine_turning_wheel', { x: 0, y: 0, z: 3 }, 0);
+    state.snapSurfaceSpotless('shrine1:wheel_west');
+    state.snapSurfaceSpotless('shrine1:wheel_center');
+    state.snapSurfaceSpotless('shrine1:wheel_east');
+    expect(state.getShrineProgress('shrine_turning_wheel')?.completed).toBe(false);
+
+    state.snapSurfaceSpotless('shrine1:sluice_arch');
+    const shrineProg = state.getShrineProgress('shrine_turning_wheel')!;
+    expect(shrineProg.completed).toBe(true);
+    expect(shrineProg.cleanSteps).toBe(4);
+    expect(state.getResources().goldenKettleCharms).toBe(1);
+
+    // 9. Stage 2 banter lines stay concise
+    for (const line of Object.values(STAGE2_BANTER_POOLS).flat()) {
+      expect(line.text.length).toBeLessThanOrEqual(110);
+    }
+
+    // 10. Full Stage 2 save/reload preserves EVERY subsystem accurately
+    const saveV2 = state.toSaveData('2026-12-31T04:00:00Z');
+    const rehydrated = new GameState(saveV2);
+    expect(rehydrated.getCurrentZone()).toBe('shrine_turning_wheel');
+    expect(rehydrated.getCreatureState('wool_lamb')?.rescued).toBe(true);
+    expect(rehydrated.getCreatureState('wool_lamb')?.timesPetted).toBe(1);
+    expect(rehydrated.getGadgetProgress('suds_cannon')).toMatchObject({ unlocked: true, tier: 1 });
+    expect(rehydrated.getUnlockedSpruceUps()).toContain('spruce_flowerboxes');
+    expect(rehydrated.isShortcutUnlocked('orchard_gate')).toBe(true);
+    expect(rehydrated.getShrineProgress('shrine_turning_wheel')?.completed).toBe(true);
+    expect(rehydrated.getResources().goldenKettleCharms).toBe(1);
   });
 });

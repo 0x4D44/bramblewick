@@ -44,6 +44,15 @@ export type RegionId =
   | 'mossglass_greenhouse'
   | 'teapot_peak';
 
+export type ZoneId =
+  | 'kitchen'
+  | 'farmstead_yard'
+  | 'shrine_turning_wheel'
+  | 'orchard_main'
+  | 'harbour_main'
+  | 'greenhouse_main'
+  | 'peak_main';
+
 export type GadgetId =
   | 'brass_nozzle'
   | 'suds_cannon'
@@ -138,10 +147,14 @@ export type StoryBeatId =
   | 'kitchen_first_spotless'
   | 'bram_and_pip_introduced'
   | 'first_tea_swap_offered'
+  | 'yard_entered'
+  | 'farm_bed_reclaimed'
   | 'first_creature_befriended'
   | 'first_crop_harvested'
+  | 'first_meal_tasted'
   | 'suds_cannon_fixed'
   | 'orchard_gate_opened'
+  | 'shrine_turning_wheel_completed'
   | 'orchard_restored'
   | 'harbour_notebook_found'
   | 'harbour_restored'
@@ -168,6 +181,8 @@ export type SurfaceMaterialSound =
 export interface WashableSurfaceDefinition {
   readonly surfaceId: string;
   readonly regionId: RegionId;
+  /** Playable scene zone containing this surface (defaults to 'kitchen' for legacy Stage 1). */
+  readonly zoneId?: ZoneId;
   readonly displayName: string;
   readonly maskTier: SurfaceMaskTier;
   readonly grimeType: GrimeType;
@@ -181,6 +196,8 @@ export interface WashableSurfaceDefinition {
   readonly seedReward?: CropId;
   /** Optional raised farm bed ID unlocked when washed clean. */
   readonly unlocksFarmBedId?: string;
+  /** Optional physical shortcut gate opened when washed clean (e.g. 'orchard_gate'). */
+  readonly unlocksShortcutId?: string;
   /** Weight in regional cleanliness progress (default 1). */
   readonly weight?: number;
 }
@@ -302,10 +319,103 @@ export interface Vec3Tuple {
 }
 
 // ---------------------------------------------------------------------------
+// 4B. Modular Content Catalog Definitions (Stages 2–4)
+// ---------------------------------------------------------------------------
+
+export interface CropDefinition {
+  readonly cropId: CropId;
+  readonly name: string;
+  readonly regionId: RegionId;
+  /** Natural growth time in seconds (zero death/deadlines; splash doubles speed). */
+  readonly growTimeSec: number;
+  readonly harvestYield: number;
+  readonly primaryHex: string;
+  readonly accentHex: string;
+  readonly description: string;
+  readonly fuelRole: string;
+}
+
+export interface GadgetTierRecipe {
+  readonly tier: GadgetTier;
+  readonly label: string;
+  readonly sparkleDew: number;
+  readonly brassCogs: number;
+  readonly crops: Readonly<Partial<Record<CropId, number>>>;
+  readonly perkSummary: string;
+  readonly radiusMultiplier: number;
+  readonly strengthMultiplier: number;
+}
+
+export interface GadgetDefinition {
+  readonly gadgetId: GadgetId;
+  readonly name: string;
+  readonly shortName: string;
+  readonly bramOriginalName: string;
+  readonly regionId: RegionId;
+  readonly primaryCrop: CropId | null;
+  readonly effectiveAgainst: readonly GrimeType[];
+  readonly description: string;
+  readonly iconEmoji: string;
+  readonly accentHex: string;
+  readonly tiers: readonly GadgetTierRecipe[];
+}
+
+export interface MealDefinition {
+  readonly mealId: MealId;
+  readonly cropId: CropId | null;
+  readonly bramName: string;
+  readonly shortName: string;
+  readonly visualLook: string;
+  readonly pipNote: string;
+  readonly buffKind: BuffKind;
+  readonly buffLabel: string;
+  readonly buffDescription: string;
+  readonly durationSec: number;
+  readonly primaryHex: string;
+  readonly accentHex: string;
+}
+
+export interface CreatureDefinition {
+  readonly creatureId: CreatureId;
+  readonly regionId: RegionId;
+  readonly zoneId: ZoneId;
+  readonly grimeFormName: string;
+  readonly cleanName: string;
+  readonly speciesLabel: string;
+  readonly farmHome: string;
+  readonly quirk: string;
+  readonly grimeType: GrimeType;
+  readonly seedGift: CropId;
+  readonly dewReward: number;
+  readonly petDewBonus: number;
+}
+
+export interface ShrineDefinition {
+  readonly shrineId: ShrineId;
+  readonly name: string;
+  readonly regionId: RegionId;
+  readonly zoneId: ZoneId;
+  readonly spotlightGadget: GadgetId;
+  /** Surfaces that must be spotless to wake the shrine & claim its Golden Kettle Charm. */
+  readonly stepSurfaceIds: readonly string[];
+  readonly charmReward: number;
+  readonly dewReward: number;
+  readonly description: string;
+}
+
+export interface FarmSpruceUpDefinition {
+  readonly spruceId: string;
+  readonly name: string;
+  readonly description: string;
+  readonly dewCost: number;
+  readonly zoneId: ZoneId;
+}
+
+// ---------------------------------------------------------------------------
 // 5. Versioned Save Schema, 3-Slot Rolling Storage & Single-File Backup
 // ---------------------------------------------------------------------------
 
-export const CURRENT_SAVE_SCHEMA_VERSION = 1 as const;
+export const CURRENT_SAVE_SCHEMA_VERSION = 2 as const;
 
 export interface SaveData {
   readonly schemaVersion: number;
@@ -314,6 +424,8 @@ export interface SaveData {
   readonly totalPlaySeconds: number;
   readonly player: {
     readonly regionId: RegionId;
+    /** Active playable zone ('kitchen' | 'farmstead_yard' | 'shrine_turning_wheel' | ...). */
+    readonly zoneId: ZoneId;
     readonly position: Vec3Tuple;
     readonly yawRad: number;
     readonly equippedGadget: GadgetId;
@@ -490,17 +602,25 @@ export interface FrameInputState {
 }
 
 export type GameEvent =
+  | { readonly type: 'zone_changed'; readonly fromZoneId: ZoneId; readonly toZoneId: ZoneId }
   | { readonly type: 'surface_progress'; readonly surfaceId: string; readonly cleanRatio: number }
   | { readonly type: 'surface_spotless'; readonly surfaceId: string; readonly dewReward: number; readonly cogReward: number }
-  | { readonly type: 'grime_resisted'; readonly surfaceId: string; readonly grimeType: GrimeType }
+  | { readonly type: 'grime_resisted'; readonly surfaceId: string; readonly grimeType: GrimeType; readonly suggestedGadget?: GadgetId }
   | { readonly type: 'pip_ping_requested'; readonly surfaceId: string | null }
   | { readonly type: 'tea_swapped'; readonly totalSwaps: number }
+  | { readonly type: 'farm_bed_unlocked'; readonly bedId: string }
+  | { readonly type: 'seed_unlocked'; readonly cropId: CropId }
   | { readonly type: 'crop_planted'; readonly bedId: string; readonly cropId: CropId }
+  | { readonly type: 'crop_watered'; readonly bedId: string; readonly cropId: CropId }
   | { readonly type: 'crop_harvested'; readonly bedId: string; readonly cropId: CropId; readonly count: number }
   | { readonly type: 'gadget_unlocked'; readonly gadgetId: GadgetId; readonly tier: GadgetTier }
+  | { readonly type: 'spruce_up_unlocked'; readonly spruceId: string }
+  | { readonly type: 'shortcut_unlocked'; readonly shortcutId: string }
   | { readonly type: 'meal_eaten'; readonly mealId: MealId; readonly buffKind: BuffKind }
+  | { readonly type: 'creature_progress'; readonly creatureId: CreatureId; readonly washProgress: number }
   | { readonly type: 'creature_rescued'; readonly creatureId: CreatureId }
-  | { readonly type: 'shrine_completed'; readonly shrineId: ShrineId }
+  | { readonly type: 'creature_petted'; readonly creatureId: CreatureId; readonly timesPetted: number; readonly dewBonus: number }
+  | { readonly type: 'shrine_completed'; readonly shrineId: ShrineId; readonly charmsTotal: number }
   | { readonly type: 'story_beat'; readonly beatId: StoryBeatId }
   | { readonly type: 'dialogue_pill'; readonly speaker: 'bram' | 'pip' | 'maren'; readonly text: string; readonly durationMs: number }
   | { readonly type: 'save_status'; readonly status: 'saving' | 'saved' | 'quota_warning' | 'recovered'; readonly detail?: string }

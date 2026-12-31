@@ -1,6 +1,22 @@
 import {
+  CREATURE_MAP,
+  CROP_MAP,
+  FARM_SPRUCE_UP_MAP,
+  GADGETS_CATALOG,
+  GADGET_MAP,
+  MEAL_MAP,
+  SHRINES_CATALOG,
+  SHRINE_MAP,
+  getRecommendedGadgetForGrime,
+} from '../data/catalog';
+import {
+  INITIAL_STAGE2_FARM_BEDS,
+  STAGE2_ALL_SURFACES,
+  STAGE2_BANTER_POOLS,
+  type Stage2BanterPoolKey,
+} from '../data/farmstead';
+import {
   KITCHEN_BANTER_POOLS,
-  KITCHEN_SURFACES,
   SURFACE_SPOTLESS_OVERRIDES,
   type DialogueLine,
   type KitchenBanterPoolKey,
@@ -18,26 +34,42 @@ import {
   SURFACE_MASK_DIMENSIONS,
   WASH_THRESHOLDS,
   type ActiveBuff,
+  type CreatureId,
+  type CreatureState,
+  type CropId,
+  type FarmBedState,
   type GadgetId,
+  type GadgetProgress,
+  type GadgetTier,
+  type GadgetTierRecipe,
   type GameEvent,
   type GrimeType,
   type HalfWashedMaskSnapshot,
+  type MealId,
   type PlayerSettings,
+  type RegionId,
   type SaveData,
+  type ShrineId,
+  type ShrineState,
   type StoryBeatId,
   type Vec3Tuple,
   type WashBrushStamp,
   type WashStampResult,
   type WashableSurfaceDefinition,
+  type ZoneId,
 } from './types';
 
 export const AMBIENT_WASH_QUIET_MS = 2500;
 export const PROPER_CUPPA_DURATION_SEC = 240;
 export const SURFACES_PER_FRESH_TEA_TRAY = 3;
+export const WATER_BOOST_DEFAULT_SEC = 25;
+export const WATER_SPLASH_GROWTH_NUDGE = 0.08;
 
 export interface SurfaceProgressSummary {
   readonly surfaceId: string;
   readonly displayName: string;
+  readonly zoneId: ZoneId;
+  readonly grimeType: GrimeType;
   readonly cleanRatio: number;
   readonly spotless: boolean;
   readonly maskWidth: 32 | 64 | 128;
@@ -66,15 +98,98 @@ export interface TeaSwapResult {
   readonly line: DialogueLine;
 }
 
+export interface CraftCheckResult {
+  readonly ok: boolean;
+  readonly recipe?: GadgetTierRecipe;
+  readonly reason?: 'unknown_gadget' | 'max_tier' | 'missing_resources';
+  readonly missing?: {
+    readonly sparkleDew: number;
+    readonly brassCogs: number;
+    readonly crops: Readonly<Partial<Record<CropId, number>>>;
+  };
+}
+
+export interface CraftGadgetResult {
+  readonly ok: boolean;
+  readonly gadgetId: GadgetId;
+  readonly newTier?: GadgetTier;
+  readonly newlyUnlocked?: boolean;
+  readonly reason?: CraftCheckResult['reason'];
+}
+
+export interface CookMealResult {
+  readonly ok: boolean;
+  readonly mealId: MealId;
+  readonly buff?: ActiveBuff;
+  readonly pipNote?: string;
+  readonly reason?: 'unknown_meal' | 'missing_crop';
+}
+
+export interface CreatureWashResult {
+  readonly creatureId: CreatureId;
+  readonly previousProgress: number;
+  readonly washProgress: number;
+  readonly becameRescued: boolean;
+  readonly resistedByGrimeType?: GrimeType;
+  readonly suggestedGadget?: GadgetId;
+}
+
+export interface CreaturePetResult {
+  readonly ok: boolean;
+  readonly creatureId: CreatureId;
+  readonly timesPetted: number;
+  readonly dewBonus: number;
+  readonly line?: DialogueLine;
+}
+
+export interface ShrineProgressSummary {
+  readonly shrineId: ShrineId;
+  readonly name: string;
+  readonly discovered: boolean;
+  readonly completed: boolean;
+  readonly cleanSteps: number;
+  readonly totalSteps: number;
+  readonly stepStates: readonly {
+    readonly surfaceId: string;
+    readonly displayName: string;
+    readonly cleanRatio: number;
+    readonly spotless: boolean;
+  }[];
+}
+
 export type GameEventListener = (event: GameEvent) => void;
+type AnyBanterPoolKey = KitchenBanterPoolKey | Stage2BanterPoolKey;
 
 interface SurfaceRuntime {
   readonly def: WashableSurfaceDefinition;
+  readonly zoneId: ZoneId;
   readonly width: 32 | 64 | 128;
   readonly height: 32 | 64 | 128;
   bytes: Uint8Array;
   cleanRatio: number;
   spotless: boolean;
+}
+
+interface MutableFarmBed {
+  readonly bedId: string;
+  readonly regionId: RegionId;
+  unlocked: boolean;
+  cropId: CropId | null;
+  growth: number;
+  wateredBoostSec: number;
+}
+
+interface MutableCreature {
+  readonly creatureId: CreatureId;
+  rescued: boolean;
+  washProgress: number;
+  timesPetted: number;
+}
+
+interface MutableShrine {
+  readonly shrineId: ShrineId;
+  discovered: boolean;
+  completed: boolean;
 }
 
 function isGadgetEffectiveAgainstGrime(gadgetId: GadgetId, grimeType: GrimeType): boolean {
@@ -87,20 +202,41 @@ function isGadgetEffectiveAgainstGrime(gadgetId: GadgetId, grimeType: GrimeType)
   return false;
 }
 
+function regionForZone(zoneId: ZoneId): RegionId {
+  switch (zoneId) {
+    case 'shrine_turning_wheel':
+    case 'orchard_main':
+      return 'sunmallow_orchard';
+    case 'harbour_main':
+      return 'pebblecove_harbour';
+    case 'greenhouse_main':
+      return 'mossglass_greenhouse';
+    case 'peak_main':
+      return 'teapot_peak';
+    case 'kitchen':
+    case 'farmstead_yard':
+    default:
+      return 'farmstead';
+  }
+}
+
 /**
  * Deterministic headless core simulation for Bramblewick.
  * Drives surface wash masks, Sparkle Snap, Pip's Ping, Tea-Cup Swap ritual,
- * Proper Cuppa buff, non-interrupting banter pools, and exact half-washed save snapshots.
+ * gentle farming, gadget crafting/upgrades, Bram's Terrible Meals, creature
+ * wash-to-rescue & petting, Pocket Shrines, Farm Spruce-Ups, non-interrupting
+ * banter pools, and exact half-washed save snapshots.
  */
 export class GameState {
   private readonly surfaceMap = new Map<string, SurfaceRuntime>();
   private readonly listeners = new Set<GameEventListener>();
-  private readonly poolCursor = new Map<KitchenBanterPoolKey, number>();
+  private readonly poolCursor = new Map<AnyBanterPoolKey, number>();
   private readonly queuedBanter: DialogueLine[] = [];
 
   private baseSave: SaveData;
   private totalPlaySeconds: number;
-  private playerRegionId: SaveData['player']['regionId'];
+  private playerRegionId: RegionId;
+  private playerZoneId: ZoneId;
   private playerPosition: Vec3Tuple;
   private playerYawRad: number;
   private equippedGadget: GadgetId;
@@ -108,6 +244,17 @@ export class GameState {
   private sparkleDew: number;
   private brassCogs: number;
   private goldenKettleCharms: number;
+
+  private readonly unlockedRegions: Set<RegionId>;
+  private readonly unlockedShortcuts: Set<string>;
+  private readonly farmBeds = new Map<string, MutableFarmBed>();
+  private readonly unlockedSeeds: Set<CropId>;
+  private readonly cropInventory = new Map<CropId, number>();
+  private readonly gadgets = new Map<GadgetId, { unlocked: boolean; tier: GadgetTier; fuelCharge: number }>();
+  private readonly mealsTasted: Set<MealId>;
+  private readonly creatures = new Map<CreatureId, MutableCreature>();
+  private readonly shrines = new Map<ShrineId, MutableShrine>();
+  private readonly farmSpruceUps: Set<string>;
 
   private activeBuffs: ActiveBuff[];
   private teaRitual: {
@@ -120,17 +267,19 @@ export class GameState {
 
   private isSpraying = false;
   private lastSprayMs = -Infinity;
+  private lastGlazeHintMs = -Infinity;
   private clockMs: number;
 
   constructor(
     initialSave: SaveData = createFreshSaveData(),
-    surfaces: readonly WashableSurfaceDefinition[] = KITCHEN_SURFACES,
+    surfaces: readonly WashableSurfaceDefinition[] = STAGE2_ALL_SURFACES,
     nowMs = 0,
   ) {
     this.baseSave = initialSave;
     this.clockMs = nowMs;
     this.totalPlaySeconds = initialSave.totalPlaySeconds;
     this.playerRegionId = initialSave.player.regionId;
+    this.playerZoneId = initialSave.player.zoneId ?? 'kitchen';
     this.playerPosition = { ...initialSave.player.position };
     this.playerYawRad = initialSave.player.yawRad;
     this.equippedGadget = initialSave.player.equippedGadget;
@@ -138,6 +287,64 @@ export class GameState {
     this.sparkleDew = initialSave.resources.sparkleDew;
     this.brassCogs = initialSave.resources.brassCogs;
     this.goldenKettleCharms = initialSave.resources.goldenKettleCharms;
+
+    this.unlockedRegions = new Set(initialSave.unlockedRegions);
+    this.unlockedRegions.add('farmstead');
+    this.unlockedShortcuts = new Set(initialSave.unlockedShortcuts);
+    this.unlockedSeeds = new Set(initialSave.unlockedSeeds);
+    this.mealsTasted = new Set(initialSave.mealsTasted);
+    this.farmSpruceUps = new Set(initialSave.farmSpruceUps);
+
+    for (const [cropId, count] of Object.entries(initialSave.cropInventory)) {
+      if (typeof count === 'number' && count > 0) {
+        this.cropInventory.set(cropId as CropId, Math.floor(count));
+      }
+    }
+
+    // Hydrate farm beds (always ensure Stage 2 garden beds exist)
+    for (const defBed of INITIAL_STAGE2_FARM_BEDS) {
+      this.farmBeds.set(defBed.bedId, { ...defBed });
+    }
+    for (const savedBed of initialSave.farmBeds) {
+      this.farmBeds.set(savedBed.bedId, { ...savedBed });
+    }
+
+    // Hydrate gadgets (always ensure starter brass_nozzle exists)
+    this.gadgets.set('brass_nozzle', { unlocked: true, tier: 1, fuelCharge: 1 });
+    for (const [gid, gp] of Object.entries(initialSave.gadgets)) {
+      if (gp) {
+        this.gadgets.set(gid as GadgetId, {
+          unlocked: gp.unlocked,
+          tier: gp.tier,
+          fuelCharge: gp.fuelCharge,
+        });
+      }
+    }
+
+    // Hydrate creatures (ensure Stage 2 Barnaby exists)
+    this.creatures.set('wool_lamb', {
+      creatureId: 'wool_lamb',
+      rescued: false,
+      washProgress: 0,
+      timesPetted: 0,
+    });
+    for (const [cid, cs] of Object.entries(initialSave.creatures)) {
+      if (cs) {
+        this.creatures.set(cid as CreatureId, { ...cs });
+      }
+    }
+
+    // Hydrate shrines (ensure Stage 2 Turning Wheel shrine exists)
+    this.shrines.set('shrine_turning_wheel', {
+      shrineId: 'shrine_turning_wheel',
+      discovered: false,
+      completed: false,
+    });
+    for (const [sid, ss] of Object.entries(initialSave.shrines)) {
+      if (ss) {
+        this.shrines.set(sid as ShrineId, { ...ss });
+      }
+    }
 
     this.activeBuffs = initialSave.activeBuffs.map((b) => ({ ...b }));
     this.teaRitual = { ...initialSave.teaRitual };
@@ -169,6 +376,7 @@ export class GameState {
       const cleanRatio = spotless ? 1 : computeCleanRatio(bytes);
       this.surfaceMap.set(def.surfaceId, {
         def,
+        zoneId: def.zoneId ?? 'kitchen',
         width: dim,
         height: dim,
         bytes,
@@ -215,9 +423,52 @@ export class GameState {
     return this.activeBuffs.some((b) => b.kind === kind && b.remainingSec > 0);
   }
 
-  getPlayerPose(): { regionId: SaveData['player']['regionId']; position: Vec3Tuple; yawRad: number; equippedGadget: GadgetId } {
+  getCurrentZone(): ZoneId {
+    return this.playerZoneId;
+  }
+
+  isShortcutUnlocked(shortcutId: string): boolean {
+    return this.unlockedShortcuts.has(shortcutId);
+  }
+
+  setZone(zoneId: ZoneId, spawnPos?: Vec3Tuple, spawnYawRad?: number): void {
+    const fromZoneId = this.playerZoneId;
+    this.playerZoneId = zoneId;
+    this.playerRegionId = regionForZone(zoneId);
+    this.unlockedRegions.add(this.playerRegionId);
+    if (spawnPos) {
+      this.playerPosition = { ...spawnPos };
+    }
+    if (typeof spawnYawRad === 'number' && Number.isFinite(spawnYawRad)) {
+      this.playerYawRad = spawnYawRad;
+    }
+
+    if (fromZoneId !== zoneId) {
+      this.emit({ type: 'zone_changed', fromZoneId, toZoneId: zoneId });
+    }
+
+    if (zoneId === 'farmstead_yard' && this.unlockStoryBeat('yard_entered')) {
+      this.enqueueAmbientLine(this.nextFromPool('yardEntered'));
+    }
+
+    if (zoneId === 'shrine_turning_wheel') {
+      const shrine = this.shrines.get('shrine_turning_wheel');
+      if (shrine && !shrine.discovered) {
+        shrine.discovered = true;
+      }
+    }
+  }
+
+  getPlayerPose(): {
+    regionId: RegionId;
+    zoneId: ZoneId;
+    position: Vec3Tuple;
+    yawRad: number;
+    equippedGadget: GadgetId;
+  } {
     return {
       regionId: this.playerRegionId,
+      zoneId: this.playerZoneId,
       position: { ...this.playerPosition },
       yawRad: this.playerYawRad,
       equippedGadget: this.equippedGadget,
@@ -229,9 +480,486 @@ export class GameState {
     this.playerYawRad = yawRad;
   }
 
-  equipGadget(gadgetId: GadgetId): void {
+  equipGadget(gadgetId: GadgetId): boolean {
+    const gp = this.gadgets.get(gadgetId);
+    if (!gp || !gp.unlocked) return false;
     this.equippedGadget = gadgetId;
+    return true;
   }
+
+  getGadgetProgress(gadgetId: GadgetId): GadgetProgress {
+    const gp = this.gadgets.get(gadgetId);
+    if (!gp) {
+      return { unlocked: false, tier: 1, fuelCharge: 1 };
+    }
+    return { ...gp };
+  }
+
+  getUnlockedGadgets(): readonly GadgetId[] {
+    const out: GadgetId[] = [];
+    for (const def of GADGETS_CATALOG) {
+      if (this.gadgets.get(def.gadgetId)?.unlocked) {
+        out.push(def.gadgetId);
+      }
+    }
+    return out;
+  }
+
+  getSuggestedGadgetForGrime(grimeType: GrimeType): GadgetId {
+    return getRecommendedGadgetForGrime(grimeType);
+  }
+
+  canCraftOrUpgradeGadget(gadgetId: GadgetId): CraftCheckResult {
+    const def = GADGET_MAP.get(gadgetId);
+    if (!def) {
+      return { ok: false, reason: 'unknown_gadget' };
+    }
+    const current = this.gadgets.get(gadgetId);
+    const targetTier: GadgetTier | null =
+      !current || !current.unlocked
+        ? 1
+        : current.tier < 3
+          ? ((current.tier + 1) as GadgetTier)
+          : null;
+
+    if (!targetTier) {
+      return { ok: false, reason: 'max_tier' };
+    }
+    const recipe = def.tiers.find((t) => t.tier === targetTier);
+    if (!recipe) {
+      return { ok: false, reason: 'max_tier' };
+    }
+
+    const missingDew = Math.max(0, recipe.sparkleDew - this.sparkleDew);
+    const missingCogs = Math.max(0, recipe.brassCogs - this.brassCogs);
+    const missingCrops: Partial<Record<CropId, number>> = {};
+    let hasMissingCrop = false;
+
+    for (const [cid, reqCount] of Object.entries(recipe.crops)) {
+      if (typeof reqCount !== 'number' || reqCount <= 0) continue;
+      const owned = this.cropInventory.get(cid as CropId) ?? 0;
+      if (owned < reqCount) {
+        missingCrops[cid as CropId] = reqCount - owned;
+        hasMissingCrop = true;
+      }
+    }
+
+    if (missingDew > 0 || missingCogs > 0 || hasMissingCrop) {
+      return {
+        ok: false,
+        recipe,
+        reason: 'missing_resources',
+        missing: {
+          sparkleDew: missingDew,
+          brassCogs: missingCogs,
+          crops: missingCrops,
+        },
+      };
+    }
+
+    return { ok: true, recipe };
+  }
+
+  craftOrUpgradeGadget(gadgetId: GadgetId): CraftGadgetResult {
+    const check = this.canCraftOrUpgradeGadget(gadgetId);
+    if (!check.ok || !check.recipe) {
+      return { ok: false, gadgetId, reason: check.reason };
+    }
+
+    const recipe = check.recipe;
+    const prev = this.gadgets.get(gadgetId);
+    const newlyUnlocked = !prev || !prev.unlocked;
+
+    this.sparkleDew -= recipe.sparkleDew;
+    this.brassCogs -= recipe.brassCogs;
+    for (const [cid, reqCount] of Object.entries(recipe.crops)) {
+      if (typeof reqCount !== 'number' || reqCount <= 0) continue;
+      const owned = this.cropInventory.get(cid as CropId) ?? 0;
+      this.cropInventory.set(cid as CropId, Math.max(0, owned - reqCount));
+    }
+
+    this.gadgets.set(gadgetId, {
+      unlocked: true,
+      tier: recipe.tier,
+      fuelCharge: 1,
+    });
+
+    if (newlyUnlocked) {
+      this.equippedGadget = gadgetId;
+    }
+
+    this.emit({ type: 'gadget_unlocked', gadgetId, tier: recipe.tier });
+
+    if (gadgetId === 'suds_cannon' && newlyUnlocked) {
+      this.unlockStoryBeat('suds_cannon_fixed');
+      this.enqueueAmbientLine(this.nextFromPool('sudsCannonFixed'));
+    }
+
+    return {
+      ok: true,
+      gadgetId,
+      newTier: recipe.tier,
+      newlyUnlocked,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Gentle Farming (Zero Death, Zero Deadlines, Splash Boosts Growth 2x!)
+  // -------------------------------------------------------------------------
+
+  getFarmBeds(): readonly FarmBedState[] {
+    return Array.from(this.farmBeds.values()).map((b) => ({ ...b }));
+  }
+
+  getFarmBed(bedId: string): FarmBedState | null {
+    const bed = this.farmBeds.get(bedId);
+    return bed ? { ...bed } : null;
+  }
+
+  getUnlockedSeeds(): readonly CropId[] {
+    return Array.from(this.unlockedSeeds);
+  }
+
+  getCropInventory(): Readonly<Partial<Record<CropId, number>>> {
+    const out: Partial<Record<CropId, number>> = {};
+    for (const [cid, count] of this.cropInventory.entries()) {
+      if (count > 0) out[cid] = count;
+    }
+    return out;
+  }
+
+  getCropCount(cropId: CropId): number {
+    return this.cropInventory.get(cropId) ?? 0;
+  }
+
+  unlockSeed(cropId: CropId): boolean {
+    if (this.unlockedSeeds.has(cropId)) return false;
+    this.unlockedSeeds.add(cropId);
+    this.emit({ type: 'seed_unlocked', cropId });
+    return true;
+  }
+
+  plantCrop(bedId: string, cropId: CropId): boolean {
+    const bed = this.farmBeds.get(bedId);
+    if (!bed || !bed.unlocked || bed.cropId !== null) return false;
+    if (!this.unlockedSeeds.has(cropId) || !CROP_MAP.has(cropId)) return false;
+
+    bed.cropId = cropId;
+    bed.growth = 0;
+    bed.wateredBoostSec = 0;
+    this.emit({ type: 'crop_planted', bedId, cropId });
+    return true;
+  }
+
+  waterFarmBed(bedId: string, boostSec: number = WATER_BOOST_DEFAULT_SEC): boolean {
+    const bed = this.farmBeds.get(bedId);
+    if (!bed || !bed.unlocked || !bed.cropId || bed.growth >= 1) return false;
+
+    const alreadyBoosted = bed.wateredBoostSec > boostSec * 0.6;
+    bed.wateredBoostSec = Math.max(bed.wateredBoostSec, boostSec);
+    if (!alreadyBoosted) {
+      if (this.hasBuff('warm_glow')) {
+        bed.growth = Math.min(1, bed.growth + (1 - bed.growth) * 0.5);
+      } else {
+        bed.growth = Math.min(1, bed.growth + WATER_SPLASH_GROWTH_NUDGE);
+      }
+      this.emit({ type: 'crop_watered', bedId, cropId: bed.cropId });
+    }
+    return true;
+  }
+
+  harvestCrop(bedId: string): { ok: boolean; cropId?: CropId; count: number } {
+    const bed = this.farmBeds.get(bedId);
+    if (!bed || !bed.unlocked || !bed.cropId || bed.growth < 1) {
+      return { ok: false, count: 0 };
+    }
+    const def = CROP_MAP.get(bed.cropId);
+    const yieldCount = def?.harvestYield ?? 4;
+    const harvestedCrop = bed.cropId;
+
+    this.cropInventory.set(harvestedCrop, (this.cropInventory.get(harvestedCrop) ?? 0) + yieldCount);
+    bed.cropId = null;
+    bed.growth = 0;
+    bed.wateredBoostSec = 0;
+
+    this.emit({ type: 'crop_harvested', bedId, cropId: harvestedCrop, count: yieldCount });
+    if (this.unlockStoryBeat('first_crop_harvested')) {
+      this.enqueueAmbientLine(this.nextFromPool('cropHarvested'));
+    }
+
+    return { ok: true, cropId: harvestedCrop, count: yieldCount };
+  }
+
+  // -------------------------------------------------------------------------
+  // Bram's Terrible Meals (3-min Cosy Buffs — Stack Cleanly with Proper Cuppa!)
+  // -------------------------------------------------------------------------
+
+  canCookMeal(mealId: MealId): boolean {
+    const def = MEAL_MAP.get(mealId);
+    if (!def) return false;
+    if (!def.cropId) return true;
+    return this.getCropCount(def.cropId) >= 1;
+  }
+
+  cookAndEatMeal(mealId: MealId): CookMealResult {
+    const def = MEAL_MAP.get(mealId);
+    if (!def) return { ok: false, mealId, reason: 'unknown_meal' };
+
+    if (def.cropId) {
+      const owned = this.getCropCount(def.cropId);
+      if (owned < 1) {
+        return { ok: false, mealId, reason: 'missing_crop' };
+      }
+      this.cropInventory.set(def.cropId, owned - 1);
+    }
+
+    this.mealsTasted.add(mealId);
+    const durationMultiplier = this.goldenKettleCharms >= 6 ? 1.5 : 1.0;
+    const durationSec = Math.round(def.durationSec * durationMultiplier);
+    const buff: ActiveBuff = {
+      kind: def.buffKind,
+      label: def.buffLabel,
+      sourceMealId: mealId,
+      remainingSec: durationSec,
+      durationSec,
+    };
+
+    // Preserve Proper Cuppa (stacks!), swap any prior Terrible Meal buff cleanly
+    this.activeBuffs = [
+      ...this.activeBuffs.filter((b) => b.kind === 'proper_cuppa'),
+      buff,
+    ];
+
+    this.emit({ type: 'meal_eaten', mealId, buffKind: def.buffKind });
+    this.unlockStoryBeat('first_meal_tasted');
+    if (!this.isSpraying) {
+      this.emitDialogueLine(this.nextFromPool('terribleMeal'));
+    }
+
+    return {
+      ok: true,
+      mealId,
+      buff,
+      pipNote: def.pipNote,
+    };
+  }
+
+  getMealsTasted(): readonly MealId[] {
+    return Array.from(this.mealsTasted);
+  }
+
+  // -------------------------------------------------------------------------
+  // Cosy Farm Spruce-Ups (Joyful Sparkle Dew Sink!)
+  // -------------------------------------------------------------------------
+
+  getUnlockedSpruceUps(): readonly string[] {
+    return Array.from(this.farmSpruceUps);
+  }
+
+  canUnlockFarmSpruceUp(spruceId: string): boolean {
+    const def = FARM_SPRUCE_UP_MAP.get(spruceId);
+    if (!def || this.farmSpruceUps.has(spruceId)) return false;
+    return this.sparkleDew >= def.dewCost;
+  }
+
+  unlockFarmSpruceUp(spruceId: string): boolean {
+    const def = FARM_SPRUCE_UP_MAP.get(spruceId);
+    if (!def || this.farmSpruceUps.has(spruceId) || this.sparkleDew < def.dewCost) {
+      return false;
+    }
+    this.sparkleDew -= def.dewCost;
+    this.farmSpruceUps.add(spruceId);
+    this.emit({ type: 'spruce_up_unlocked', spruceId });
+    this.enqueueAmbientLine(this.nextFromPool('spruceUp'));
+    return true;
+  }
+
+  // -------------------------------------------------------------------------
+  // Grime Creatures -> Sweet Farm Animals (Wash to Befriend & Pet)
+  // -------------------------------------------------------------------------
+
+  getCreatureState(creatureId: CreatureId): CreatureState | null {
+    const cs = this.creatures.get(creatureId);
+    return cs ? { ...cs } : null;
+  }
+
+  getAllCreatureStates(): readonly CreatureState[] {
+    return Array.from(this.creatures.values()).map((c) => ({ ...c }));
+  }
+
+  washCreature(
+    creatureId: CreatureId,
+    amount: number,
+    gadgetId: GadgetId = this.equippedGadget,
+    nowMs: number = this.clockMs,
+  ): CreatureWashResult {
+    this.clockMs = Math.max(this.clockMs, nowMs);
+    this.lastSprayMs = this.clockMs;
+
+    const def = CREATURE_MAP.get(creatureId);
+    let state = this.creatures.get(creatureId);
+    if (!def) {
+      return { creatureId, previousProgress: 0, washProgress: 0, becameRescued: false };
+    }
+    if (!state) {
+      state = { creatureId, rescued: false, washProgress: 0, timesPetted: 0 };
+      this.creatures.set(creatureId, state);
+    }
+    if (state.rescued) {
+      return { creatureId, previousProgress: 1, washProgress: 1, becameRescued: false };
+    }
+
+    if (!isGadgetEffectiveAgainstGrime(gadgetId, def.grimeType)) {
+      const suggestedGadget = getRecommendedGadgetForGrime(def.grimeType);
+      this.emit({
+        type: 'grime_resisted',
+        surfaceId: `creature:${creatureId}`,
+        grimeType: def.grimeType,
+        suggestedGadget,
+      });
+      return {
+        creatureId,
+        previousProgress: state.washProgress,
+        washProgress: state.washProgress,
+        becameRescued: false,
+        resistedByGrimeType: def.grimeType,
+        suggestedGadget,
+      };
+    }
+
+    const previousProgress = state.washProgress;
+    const charmBoost = this.hasBuff('critter_charm') ? 1.3 : 1.0;
+    const nextProgress = Math.min(1, previousProgress + Math.max(0, amount) * charmBoost);
+    state.washProgress = nextProgress;
+
+    this.emit({ type: 'creature_progress', creatureId, washProgress: nextProgress });
+
+    if (nextProgress >= 0.98) {
+      state.washProgress = 1;
+      state.rescued = true;
+      this.sparkleDew += def.dewReward;
+      this.unlockSeed(def.seedGift);
+      this.emit({ type: 'creature_rescued', creatureId });
+      this.unlockStoryBeat('first_creature_befriended');
+      this.enqueueAmbientLine(this.nextFromPool('barnabyRescued'));
+      return {
+        creatureId,
+        previousProgress,
+        washProgress: 1,
+        becameRescued: true,
+      };
+    }
+
+    return {
+      creatureId,
+      previousProgress,
+      washProgress: nextProgress,
+      becameRescued: false,
+    };
+  }
+
+  petCreature(creatureId: CreatureId): CreaturePetResult {
+    const def = CREATURE_MAP.get(creatureId);
+    const state = this.creatures.get(creatureId);
+    if (!def || !state || !state.rescued) {
+      return { ok: false, creatureId, timesPetted: 0, dewBonus: 0 };
+    }
+
+    state.timesPetted += 1;
+    const dewBonus = state.timesPetted === 1 || state.timesPetted % 3 === 0 ? def.petDewBonus : 0;
+    if (dewBonus > 0) {
+      this.sparkleDew += dewBonus;
+    }
+
+    const line = this.nextFromPool('barnabyPetted');
+    this.emit({
+      type: 'creature_petted',
+      creatureId,
+      timesPetted: state.timesPetted,
+      dewBonus,
+    });
+    if (!this.isSpraying) {
+      this.emitDialogueLine(line);
+    }
+
+    return {
+      ok: true,
+      creatureId,
+      timesPetted: state.timesPetted,
+      dewBonus,
+      line,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Pocket Shrines (Zero Stressful Timers)
+  // -------------------------------------------------------------------------
+
+  getShrineProgress(shrineId: ShrineId): ShrineProgressSummary | null {
+    const def = SHRINE_MAP.get(shrineId);
+    if (!def) return null;
+    const state = this.shrines.get(shrineId) ?? {
+      shrineId,
+      discovered: false,
+      completed: false,
+    };
+
+    const stepStates = def.stepSurfaceIds.map((sid) => {
+      const rt = this.surfaceMap.get(sid);
+      return {
+        surfaceId: sid,
+        displayName: rt?.def.displayName ?? sid,
+        cleanRatio: rt?.cleanRatio ?? 0,
+        spotless: rt?.spotless ?? false,
+      };
+    });
+    const cleanSteps = stepStates.filter((s) => s.spotless).length;
+
+    return {
+      shrineId,
+      name: def.name,
+      discovered: state.discovered,
+      completed: state.completed,
+      cleanSteps,
+      totalSteps: stepStates.length,
+      stepStates,
+    };
+  }
+
+  private checkShrineCompletions(): void {
+    for (const def of SHRINES_CATALOG) {
+      let state = this.shrines.get(def.shrineId);
+      if (!state) {
+        state = { shrineId: def.shrineId, discovered: true, completed: false };
+        this.shrines.set(def.shrineId, state);
+      }
+      if (state.completed) continue;
+
+      const allMounted = def.stepSurfaceIds.every((sid) => this.surfaceMap.has(sid));
+      if (!allMounted) continue;
+
+      const allClean = def.stepSurfaceIds.every((sid) => this.surfaceMap.get(sid)?.spotless);
+      if (allClean) {
+        state.discovered = true;
+        state.completed = true;
+        this.goldenKettleCharms += def.charmReward;
+        this.sparkleDew += def.dewReward;
+        this.emit({
+          type: 'shrine_completed',
+          shrineId: def.shrineId,
+          charmsTotal: this.goldenKettleCharms,
+        });
+        if (def.shrineId === 'shrine_turning_wheel') {
+          this.unlockStoryBeat('shrine_turning_wheel_completed');
+          this.enqueueAmbientLine(this.nextFromPool('shrineWheelDone'));
+        }
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Story Beats, Washing & Surface Progress
+  // -------------------------------------------------------------------------
 
   hasStoryBeat(beatId: StoryBeatId): boolean {
     return this.storyBeats.has(beatId);
@@ -295,13 +1023,13 @@ export class GameState {
     return this.surfaceMap.get(surfaceId)?.spotless ?? false;
   }
 
-  getRegionProgress(): RegionProgressSummary {
+  private summarizeSurfaces(list: SurfaceRuntime[]): RegionProgressSummary {
     let weightedClean = 0;
     let totalWeight = 0;
     let spotlessCount = 0;
     const surfaces: SurfaceProgressSummary[] = [];
 
-    for (const rt of this.surfaceMap.values()) {
+    for (const rt of list) {
       const weight = rt.def.weight ?? 1;
       totalWeight += weight;
       weightedClean += rt.cleanRatio * weight;
@@ -309,6 +1037,8 @@ export class GameState {
       surfaces.push({
         surfaceId: rt.def.surfaceId,
         displayName: rt.def.displayName,
+        zoneId: rt.zoneId,
+        grimeType: rt.def.grimeType,
         cleanRatio: rt.cleanRatio,
         spotless: rt.spotless,
         maskWidth: rt.width,
@@ -323,6 +1053,30 @@ export class GameState {
       totalCount,
       allSpotless: totalCount > 0 && spotlessCount === totalCount,
       surfaces,
+    };
+  }
+
+  getZoneProgress(zoneId: ZoneId = this.playerZoneId): RegionProgressSummary {
+    const filtered: SurfaceRuntime[] = [];
+    for (const rt of this.surfaceMap.values()) {
+      if (rt.zoneId === zoneId) filtered.push(rt);
+    }
+    return this.summarizeSurfaces(filtered);
+  }
+
+  getRegionProgress(): RegionProgressSummary {
+    return this.summarizeSurfaces(Array.from(this.surfaceMap.values()));
+  }
+
+  private getActiveGadgetTierStats(gadgetId: GadgetId): { radiusMult: number; strengthMult: number } {
+    const def = GADGET_MAP.get(gadgetId);
+    const prog = this.gadgets.get(gadgetId);
+    const tier = prog?.tier ?? 1;
+    const tierDef = def?.tiers.find((t) => t.tier === tier);
+    const charmBoost = this.goldenKettleCharms >= 3 ? 1.1 : 1.0;
+    return {
+      radiusMult: tierDef?.radiusMultiplier ?? 1.0,
+      strengthMult: (tierDef?.strengthMultiplier ?? 1.0) * charmBoost,
     };
   }
 
@@ -360,11 +1114,17 @@ export class GameState {
     }
 
     if (!isGadgetEffectiveAgainstGrime(stamp.gadgetId, rt.def.grimeType)) {
+      const suggestedGadget = getRecommendedGadgetForGrime(rt.def.grimeType);
       this.emit({
         type: 'grime_resisted',
         surfaceId: rt.def.surfaceId,
         grimeType: rt.def.grimeType,
+        suggestedGadget,
       });
+      if (rt.def.grimeType === 'sticky_glaze' && this.clockMs - this.lastGlazeHintMs > 8000) {
+        this.lastGlazeHintMs = this.clockMs;
+        this.enqueueAmbientLine(this.nextFromPool('stickyGlazeHint'));
+      }
       return {
         surfaceId: rt.def.surfaceId,
         previousRatio: rt.cleanRatio,
@@ -376,10 +1136,13 @@ export class GameState {
     }
 
     const previousRatio = rt.cleanRatio;
+    const tierStats = this.getActiveGadgetTierStats(stamp.gadgetId);
     const radiusMultiplier =
-      (this.hasBuff('proper_cuppa') ? 1.15 : 1) * (this.hasBuff('wide_sweep') ? 1.25 : 1);
+      tierStats.radiusMult *
+      (this.hasBuff('proper_cuppa') ? 1.15 : 1) *
+      (this.hasBuff('wide_sweep') ? 1.25 : 1);
     const effectiveRadiusUv = Math.max(0.01, Math.min(0.5, stamp.radiusUv * radiusMultiplier));
-    const effectiveStrength = Math.max(0.05, Math.min(1, stamp.strength));
+    const effectiveStrength = Math.max(0.05, Math.min(1, stamp.strength * tierStats.strengthMult));
 
     const cx = stamp.u * rt.width;
     const cy = stamp.v * rt.height;
@@ -503,7 +1266,8 @@ export class GameState {
   }
 
   /**
-   * Immediately snaps a surface to 100% spotless, awards rewards, advances
+   * Immediately snaps a surface to 100% spotless, awards rewards, unlocks any
+   * attached farm beds / seeds / shortcuts, checks shrine completion, advances
    * story beats, refreshes Bram's tea tray cadence, and queues warm banter.
    */
   snapSurfaceSpotless(surfaceId: string): boolean {
@@ -530,28 +1294,65 @@ export class GameState {
       cogReward: rt.def.cogReward,
     });
 
-    if (this.unlockStoryBeat('kitchen_first_spotless')) {
+    // Unlock attached farm bed
+    let unlockedBed = false;
+    if (rt.def.unlocksFarmBedId) {
+      const bed = this.farmBeds.get(rt.def.unlocksFarmBedId);
+      if (bed && !bed.unlocked) {
+        bed.unlocked = true;
+        unlockedBed = true;
+        this.emit({ type: 'farm_bed_unlocked', bedId: bed.bedId });
+      }
+    }
+
+    // Unlock attached crop seed reward
+    if (rt.def.seedReward) {
+      this.unlockSeed(rt.def.seedReward);
+    }
+
+    // Unlock attached physical shortcut (e.g. Orchard Gate -> Shrine of the Turning Wheel)
+    let unlockedGate = false;
+    if (rt.def.unlocksShortcutId && !this.unlockedShortcuts.has(rt.def.unlocksShortcutId)) {
+      this.unlockedShortcuts.add(rt.def.unlocksShortcutId);
+      unlockedGate = true;
+      this.emit({ type: 'shortcut_unlocked', shortcutId: rt.def.unlocksShortcutId });
+      if (rt.def.unlocksShortcutId === 'orchard_gate') {
+        this.unlockedRegions.add('sunmallow_orchard');
+        this.unlockStoryBeat('orchard_gate_opened');
+      }
+    }
+
+    // Check if completing this surface finished a Pocket Shrine!
+    const charmsBefore = this.goldenKettleCharms;
+    this.checkShrineCompletions();
+    const completedShrine = this.goldenKettleCharms > charmsBefore;
+
+    // Queue appropriate warm non-interrupting banter
+    if (completedShrine) {
+      // Shrine completion already queued shrineWheelDone banter
+    } else if (unlockedGate && rt.def.unlocksShortcutId === 'orchard_gate') {
+      this.enqueueAmbientLine(this.nextFromPool('orchardGateOpened'));
+    } else if (unlockedBed && this.unlockStoryBeat('farm_bed_reclaimed')) {
+      this.enqueueAmbientLine(this.nextFromPool('bedUnlocked'));
+    } else if (rt.zoneId === 'kitchen' && this.unlockStoryBeat('kitchen_first_spotless')) {
       this.unlockStoryBeat('bram_and_pip_introduced');
       this.enqueueAmbientLine(this.nextFromPool('opening'));
     } else if (rt.def.surfaceId === 'kitchen:tea_table') {
       this.unlockStoryBeat('first_tea_swap_offered');
       this.enqueueAmbientLine(this.nextFromPool('spotless'));
+    } else if (rt.zoneId === 'kitchen' && this.getZoneProgress('kitchen').allSpotless) {
+      this.enqueueAmbientLine(this.nextFromPool('kitchenAllClean'));
     } else {
-      const progress = this.getRegionProgress();
-      if (progress.allSpotless) {
-        this.enqueueAmbientLine(this.nextFromPool('kitchenAllClean'));
-      } else {
-        const overridePool = SURFACE_SPOTLESS_OVERRIDES[rt.def.surfaceId] ?? 'spotless';
-        this.enqueueAmbientLine(this.nextFromPool(overridePool));
-      }
+      const overridePool = SURFACE_SPOTLESS_OVERRIDES[rt.def.surfaceId] ?? 'spotless';
+      this.enqueueAmbientLine(this.nextFromPool(overridePool));
     }
 
     return true;
   }
 
   /**
-   * Pip's Ping: highlights the dirtiest remaining patch on a surface that is
-   * >= 85% clean (zero pixel-hunting!).
+   * Pip's Ping: highlights the dirtiest remaining patch on a surface in the
+   * current zone (or explicit target) that is >= 85% clean (zero pixel-hunting!).
    */
   requestPipPing(targetSurfaceId?: string): PipPingResult | null {
     let chosen: SurfaceRuntime | null = null;
@@ -565,6 +1366,7 @@ export class GameState {
 
     if (!chosen) {
       for (const rt of this.surfaceMap.values()) {
+        if (rt.zoneId !== this.playerZoneId) continue;
         if (rt.spotless || rt.cleanRatio < WASH_THRESHOLDS.pipPingRatio) continue;
         if (!chosen || rt.cleanRatio > chosen.cleanRatio) {
           chosen = rt;
@@ -646,13 +1448,26 @@ export class GameState {
   }
 
   /**
-   * Advances simulation timers, drains active buffs, and releases any queued
-   * ambient dialogue ONLY once washing has been quiet for >= 2.5 s.
+   * Advances simulation timers, grows planted crops smoothly (zero death!),
+   * drains active buffs, and releases any queued ambient dialogue ONLY once
+   * washing has been quiet for >= 2.5 s.
    */
   tick(dtSec: number, nowMs?: number): void {
     if (!Number.isFinite(dtSec) || dtSec < 0) return;
     this.clockMs = nowMs !== undefined ? Math.max(this.clockMs, nowMs) : this.clockMs + dtSec * 1000;
     this.totalPlaySeconds += dtSec;
+
+    // Gentle crop growth (crops NEVER wilt or die; splashing gives 2x speed!)
+    for (const bed of this.farmBeds.values()) {
+      if (!bed.unlocked || !bed.cropId || bed.growth >= 1) continue;
+      const def = CROP_MAP.get(bed.cropId);
+      const growTimeSec = def?.growTimeSec ?? 60;
+      const speedMult = bed.wateredBoostSec > 0 ? 2.0 : 1.0;
+      bed.growth = Math.min(1, bed.growth + (dtSec * speedMult) / growTimeSec);
+      if (bed.wateredBoostSec > 0) {
+        bed.wateredBoostSec = Math.max(0, bed.wateredBoostSec - dtSec);
+      }
+    }
 
     if (this.activeBuffs.length > 0) {
       const nextBuffs: ActiveBuff[] = [];
@@ -674,11 +1489,14 @@ export class GameState {
   }
 
   /**
-   * Returns the next line from a banter pool without repeating until every
-   * line in that pool has been shown.
+   * Returns the next line from a Kitchen or Stage 2 banter pool without repeating
+   * until every line in that pool has been shown.
    */
-  nextFromPool(poolKey: KitchenBanterPoolKey): DialogueLine {
-    const pool = KITCHEN_BANTER_POOLS[poolKey];
+  nextFromPool(poolKey: AnyBanterPoolKey): DialogueLine {
+    const pool =
+      poolKey in KITCHEN_BANTER_POOLS
+        ? KITCHEN_BANTER_POOLS[poolKey as KitchenBanterPoolKey]
+        : STAGE2_BANTER_POOLS[poolKey as Stage2BanterPoolKey];
     const cursor = this.poolCursor.get(poolKey) ?? 0;
     const line = pool[cursor % pool.length];
     this.poolCursor.set(poolKey, cursor + 1);
@@ -705,7 +1523,7 @@ export class GameState {
   }
 
   /**
-   * Produces a complete, canonical SaveData snapshot including compact RLE
+   * Produces a complete, canonical SaveData (v2) snapshot including compact RLE
    * masks for EVERY currently half-washed surface (omitting untouched & spotless).
    */
   toSaveData(nowIso: string = new Date().toISOString()): SaveData {
@@ -737,12 +1555,31 @@ export class GameState {
     cleanedSurfaceIds.sort();
     halfWashedMasks.sort((a, b) => a.surfaceId.localeCompare(b.surfaceId));
 
+    const gadgetsOut: Partial<Record<GadgetId, GadgetProgress>> = {};
+    for (const [gid, gp] of this.gadgets.entries()) {
+      gadgetsOut[gid] = { ...gp };
+    }
+
+    const creaturesOut: Partial<Record<CreatureId, CreatureState>> = {};
+    for (const [cid, cs] of this.creatures.entries()) {
+      creaturesOut[cid] = {
+        ...cs,
+        washProgress: Number(cs.washProgress.toFixed(4)),
+      };
+    }
+
+    const shrinesOut: Partial<Record<ShrineId, ShrineState>> = {};
+    for (const [sid, ss] of this.shrines.entries()) {
+      shrinesOut[sid] = { ...ss };
+    }
+
     return {
       ...this.baseSave,
       updatedAt: nowIso,
       totalPlaySeconds: Number(this.totalPlaySeconds.toFixed(2)),
       player: {
         regionId: this.playerRegionId,
+        zoneId: this.playerZoneId,
         position: { ...this.playerPosition },
         yawRad: this.playerYawRad,
         equippedGadget: this.equippedGadget,
@@ -752,13 +1589,27 @@ export class GameState {
         brassCogs: this.brassCogs,
         goldenKettleCharms: this.goldenKettleCharms,
       },
+      unlockedRegions: Array.from(this.unlockedRegions),
+      unlockedShortcuts: Array.from(this.unlockedShortcuts).sort(),
       cleanedSurfaceIds,
       halfWashedMasks,
+      farmBeds: Array.from(this.farmBeds.values()).map((b) => ({
+        ...b,
+        growth: Number(b.growth.toFixed(4)),
+        wateredBoostSec: Number(b.wateredBoostSec.toFixed(2)),
+      })),
+      unlockedSeeds: Array.from(this.unlockedSeeds).sort(),
+      cropInventory: this.getCropInventory(),
+      gadgets: gadgetsOut,
+      mealsTasted: Array.from(this.mealsTasted).sort(),
       activeBuffs: this.activeBuffs.map((b) => ({
         ...b,
         remainingSec: Number(b.remainingSec.toFixed(2)),
       })),
       teaRitual: { ...this.teaRitual },
+      creatures: creaturesOut,
+      shrines: shrinesOut,
+      farmSpruceUps: Array.from(this.farmSpruceUps).sort(),
       storyBeats: Array.from(this.storyBeats),
     };
   }
