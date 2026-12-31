@@ -6,7 +6,7 @@
 // Updates download in the background and activate cleanly on the next launch.
 
 const STORAGE_PREFIX = 'bramblewick-preview';
-const BUILD_ID = '0.1.0-4a5f6ee';
+const BUILD_ID = '0.1.0-2b6f7bc';
 const CACHE_PREFIX = `${STORAGE_PREFIX}-cache-`;
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`;
 const PRECACHE_URLS = [
@@ -18,7 +18,7 @@ const PRECACHE_URLS = [
   "./icons/icon-512.png",
   "./assets/index-DwKcYNWr.css",
   "./assets/three-DGv8e5fE.js",
-  "./assets/index-Bid9QKVO.js"
+  "./assets/index-CeVRIsZS.js"
 ];
 
 function matchOwnCache(request) {
