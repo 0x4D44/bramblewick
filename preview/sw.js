@@ -8,7 +8,7 @@
 // - Background updates stay waiting without mid-session disruption and activate on next launch.
 
 const STORAGE_PREFIX = 'bramblewick-preview';
-const BUILD_ID = '0.1.0-b79613a';
+const BUILD_ID = '0.1.0-e3c58a6';
 const CACHE_PREFIX = `${STORAGE_PREFIX}-cache-`;
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`;
 const PRECACHE_URLS = [
@@ -18,9 +18,9 @@ const PRECACHE_URLS = [
   "./icons/icon-180.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./assets/index-CXe4nr0X.css",
+  "./assets/index-C7_AYuFl.css",
   "./assets/three-Bpy_TiDM.js",
-  "./assets/index-Cv8O04Vh.js"
+  "./assets/index-BpB9bhjR.js"
 ];
 
 function matchOwnCache(request) {
