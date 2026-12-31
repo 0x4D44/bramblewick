@@ -44,14 +44,32 @@ export type RegionId =
   | 'mossglass_greenhouse'
   | 'teapot_peak';
 
-export type ZoneId =
+export type KnownZoneId =
   | 'kitchen'
   | 'farmstead_yard'
   | 'shrine_turning_wheel'
-  | 'orchard_main'
-  | 'harbour_main'
-  | 'greenhouse_main'
-  | 'peak_main';
+  | 'sunmallow_orchard'
+  | 'shrine_foam_bridge'
+  | 'shrine_three_kettles'
+  | 'pebblecove_harbour'
+  | 'shrine_cracked_shell'
+  | 'shrine_harbour_rooftops'
+  | 'shrine_singing_bell'
+  | 'mossglass_greenhouse'
+  | 'shrine_steamed_glass'
+  | 'shrine_whirling_brush'
+  | 'shrine_lantern_grove'
+  | 'teapot_peak'
+  | 'shrine_four_winds'
+  | 'shrine_prism_arch'
+  | 'shrine_grand_kettle';
+
+/**
+ * Playable scene zone identifier (validated against `KnownZoneId` at runtime
+ * in `migrations.ts`, typed cleanly so incremental Stage 3A-3D zone additions
+ * never break exhaustive `Record<ZoneId, ...>` maps in parallel branches).
+ */
+export type ZoneId = string;
 
 export type GadgetId =
   | 'brass_nozzle'
@@ -198,6 +216,8 @@ export interface WashableSurfaceDefinition {
   readonly unlocksFarmBedId?: string;
   /** Optional physical shortcut gate opened when washed clean (e.g. 'orchard_gate'). */
   readonly unlocksShortcutId?: string;
+  /** Optional Porcelain Curio Teacup unlocked when washed clean (placed on Kitchen Tea-Shelf). */
+  readonly unlocksCurioId?: string;
   /** Weight in regional cleanliness progress (default 1). */
   readonly weight?: number;
 }
@@ -411,11 +431,37 @@ export interface FarmSpruceUpDefinition {
   readonly zoneId: ZoneId;
 }
 
+export interface CurioTeacupDefinition {
+  readonly curioId: string;
+  readonly name: string;
+  readonly regionId: RegionId;
+  readonly zoneId: ZoneId;
+  readonly surfaceId: string;
+  readonly description: string;
+  readonly primaryHex: string;
+  readonly accentHex: string;
+}
+
+export interface StickyNoteDefinition {
+  readonly noteId: string;
+  readonly regionId: RegionId;
+  readonly zoneId: ZoneId;
+  readonly title: string;
+  readonly text: string;
+}
+
+export interface CharmPerkDefinition {
+  readonly requiredCharms: 3 | 6 | 9 | 12;
+  readonly id: 'copper_polish' | 'sunny_reservoir' | 'gentle_glow' | 'grans_master_shine';
+  readonly name: string;
+  readonly description: string;
+}
+
 // ---------------------------------------------------------------------------
 // 5. Versioned Save Schema, 3-Slot Rolling Storage & Single-File Backup
 // ---------------------------------------------------------------------------
 
-export const CURRENT_SAVE_SCHEMA_VERSION = 2 as const;
+export const CURRENT_SAVE_SCHEMA_VERSION = 3 as const;
 
 export interface SaveData {
   readonly schemaVersion: number;
@@ -463,6 +509,8 @@ export interface SaveData {
   readonly shrines: Readonly<Partial<Record<ShrineId, ShrineState>>>;
   /** Porcelain Curio Teacups discovered & washed clean (placed on Kitchen Tea-Shelf). */
   readonly curioTeacupsFound: readonly string[];
+  /** Bram's lighthearted sticky notes discovered & read across the island. */
+  readonly stickyNotesRead: readonly string[];
   /** Cosy Farm Spruce-Ups unlocked with Sparkle Dew at Bram's Workbench. */
   readonly farmSpruceUps: readonly string[];
   /** Completed narrative milestones. */
@@ -616,6 +664,9 @@ export type GameEvent =
   | { readonly type: 'gadget_unlocked'; readonly gadgetId: GadgetId; readonly tier: GadgetTier }
   | { readonly type: 'spruce_up_unlocked'; readonly spruceId: string }
   | { readonly type: 'shortcut_unlocked'; readonly shortcutId: string }
+  | { readonly type: 'curio_found'; readonly curioId: string }
+  | { readonly type: 'sticky_note_read'; readonly noteId: string }
+  | { readonly type: 'charm_perk_unlocked'; readonly perkId: CharmPerkDefinition['id']; readonly requiredCharms: number }
   | { readonly type: 'meal_eaten'; readonly mealId: MealId; readonly buffKind: BuffKind }
   | { readonly type: 'creature_progress'; readonly creatureId: CreatureId; readonly washProgress: number }
   | { readonly type: 'creature_rescued'; readonly creatureId: CreatureId }

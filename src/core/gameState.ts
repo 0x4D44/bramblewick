@@ -1,26 +1,35 @@
 import {
+  CHARM_PERKS_CATALOG,
+  CREATURES_CATALOG,
   CREATURE_MAP,
   CROP_MAP,
+  CURIO_TEACUPS_CATALOG,
   FARM_SPRUCE_UP_MAP,
   GADGETS_CATALOG,
   GADGET_MAP,
+  MEALS_CATALOG,
   MEAL_MAP,
   SHRINES_CATALOG,
   SHRINE_MAP,
+  STICKY_NOTES_CATALOG,
+  STICKY_NOTE_MAP,
   getRecommendedGadgetForGrime,
 } from '../data/catalog';
-import {
-  INITIAL_STAGE2_FARM_BEDS,
-  STAGE2_ALL_SURFACES,
-  STAGE2_BANTER_POOLS,
-  type Stage2BanterPoolKey,
-} from '../data/farmstead';
+import { STAGE2_BANTER_POOLS, type Stage2BanterPoolKey } from '../data/farmstead';
 import {
   KITCHEN_BANTER_POOLS,
   SURFACE_SPOTLESS_OVERRIDES,
   type DialogueLine,
   type KitchenBanterPoolKey,
 } from '../data/kitchen';
+import {
+  ALL_ZONE_LABELS,
+  INITIAL_STAGE3A_FARM_BEDS,
+  ORCHARD_HERO_LANDMARK_IDS,
+  STAGE3A_ALL_SURFACES,
+  STAGE3A_BANTER_POOLS,
+  type Stage3ABanterPoolKey,
+} from '../data/orchard';
 import {
   DIRTY_PIXEL_THRESHOLD,
   computeCleanRatio,
@@ -34,6 +43,7 @@ import {
   SURFACE_MASK_DIMENSIONS,
   WASH_THRESHOLDS,
   type ActiveBuff,
+  type CharmPerkDefinition,
   type CreatureId,
   type CreatureState,
   type CropId,
@@ -45,12 +55,14 @@ import {
   type GameEvent,
   type GrimeType,
   type HalfWashedMaskSnapshot,
+  type KnownZoneId,
   type MealId,
   type PlayerSettings,
   type RegionId,
   type SaveData,
   type ShrineId,
   type ShrineState,
+  type StickyNoteDefinition,
   type StoryBeatId,
   type Vec3Tuple,
   type WashBrushStamp,
@@ -157,8 +169,42 @@ export interface ShrineProgressSummary {
   }[];
 }
 
+export interface FastTravelZoneEntry {
+  readonly zoneId: ZoneId;
+  readonly label: string;
+  readonly regionId: RegionId;
+  readonly unlocked: boolean;
+  readonly cleanRatio: number;
+  readonly spotlessCount: number;
+  readonly totalCount: number;
+}
+
+export interface CharmPerkStatus extends CharmPerkDefinition {
+  readonly unlocked: boolean;
+}
+
+export interface AlmanacSummary {
+  readonly overallCleanRatio: number;
+  readonly spotlessSurfaces: number;
+  readonly totalSurfaces: number;
+  readonly zones: readonly FastTravelZoneEntry[];
+  readonly rescuedCreaturesCount: number;
+  readonly totalCreaturesCount: number;
+  readonly completedShrinesCount: number;
+  readonly totalShrinesCount: number;
+  readonly curiosFoundCount: number;
+  readonly totalCuriosCount: number;
+  readonly mealsTastedCount: number;
+  readonly totalMealsCount: number;
+  readonly stickyNotesReadCount: number;
+  readonly totalStickyNotesCount: number;
+  readonly goldenKettleCharms: number;
+  readonly charmPerks: readonly CharmPerkStatus[];
+  readonly mugSwaps: number;
+}
+
 export type GameEventListener = (event: GameEvent) => void;
-type AnyBanterPoolKey = KitchenBanterPoolKey | Stage2BanterPoolKey;
+type AnyBanterPoolKey = KitchenBanterPoolKey | Stage2BanterPoolKey | Stage3ABanterPoolKey;
 
 interface SurfaceRuntime {
   readonly def: WashableSurfaceDefinition;
@@ -205,13 +251,24 @@ function isGadgetEffectiveAgainstGrime(gadgetId: GadgetId, grimeType: GrimeType)
 function regionForZone(zoneId: ZoneId): RegionId {
   switch (zoneId) {
     case 'shrine_turning_wheel':
-    case 'orchard_main':
+    case 'sunmallow_orchard':
+    case 'shrine_foam_bridge':
+    case 'shrine_three_kettles':
       return 'sunmallow_orchard';
-    case 'harbour_main':
+    case 'pebblecove_harbour':
+    case 'shrine_cracked_shell':
+    case 'shrine_harbour_rooftops':
+    case 'shrine_singing_bell':
       return 'pebblecove_harbour';
-    case 'greenhouse_main':
+    case 'mossglass_greenhouse':
+    case 'shrine_steamed_glass':
+    case 'shrine_whirling_brush':
+    case 'shrine_lantern_grove':
       return 'mossglass_greenhouse';
-    case 'peak_main':
+    case 'teapot_peak':
+    case 'shrine_four_winds':
+    case 'shrine_prism_arch':
+    case 'shrine_grand_kettle':
       return 'teapot_peak';
     case 'kitchen':
     case 'farmstead_yard':
@@ -220,12 +277,29 @@ function regionForZone(zoneId: ZoneId): RegionId {
   }
 }
 
+const SHRINE_BY_ZONE: Readonly<Partial<Record<ZoneId, ShrineId>>> = {
+  shrine_turning_wheel: 'shrine_turning_wheel',
+  shrine_foam_bridge: 'shrine_foam_bridge',
+  shrine_three_kettles: 'shrine_three_kettles',
+};
+
+const ACTIVE_STAGE3A_ZONES: readonly KnownZoneId[] = [
+  'kitchen',
+  'farmstead_yard',
+  'sunmallow_orchard',
+  'shrine_turning_wheel',
+  'shrine_foam_bridge',
+  'shrine_three_kettles',
+] as const;
+
 /**
  * Deterministic headless core simulation for Bramblewick.
  * Drives surface wash masks, Sparkle Snap, Pip's Ping, Tea-Cup Swap ritual,
- * gentle farming, gadget crafting/upgrades, Bram's Terrible Meals, creature
- * wash-to-rescue & petting, Pocket Shrines, Farm Spruce-Ups, non-interrupting
- * banter pools, and exact half-washed save snapshots.
+ * gentle farming, gadget crafting/upgrades (Mk I-III), Bram's Terrible Meals,
+ * creature wash-to-rescue & petting, Pocket Shrines, Porcelain Curio Teacups,
+ * Bram's Sticky Notes, Golden Kettle Charm milestones, Farm Spruce-Ups,
+ * Farm Almanac / Fast-Travel summary, non-interrupting banter pools, and
+ * compact half-washed save snapshots.
  */
 export class GameState {
   private readonly surfaceMap = new Map<string, SurfaceRuntime>();
@@ -254,6 +328,8 @@ export class GameState {
   private readonly mealsTasted: Set<MealId>;
   private readonly creatures = new Map<CreatureId, MutableCreature>();
   private readonly shrines = new Map<ShrineId, MutableShrine>();
+  private readonly curioTeacupsFound: Set<string>;
+  private readonly stickyNotesRead: Set<string>;
   private readonly farmSpruceUps: Set<string>;
 
   private activeBuffs: ActiveBuff[];
@@ -272,7 +348,7 @@ export class GameState {
 
   constructor(
     initialSave: SaveData = createFreshSaveData(),
-    surfaces: readonly WashableSurfaceDefinition[] = STAGE2_ALL_SURFACES,
+    surfaces: readonly WashableSurfaceDefinition[] = STAGE3A_ALL_SURFACES,
     nowMs = 0,
   ) {
     this.baseSave = initialSave;
@@ -293,6 +369,8 @@ export class GameState {
     this.unlockedShortcuts = new Set(initialSave.unlockedShortcuts);
     this.unlockedSeeds = new Set(initialSave.unlockedSeeds);
     this.mealsTasted = new Set(initialSave.mealsTasted);
+    this.curioTeacupsFound = new Set(initialSave.curioTeacupsFound ?? []);
+    this.stickyNotesRead = new Set(initialSave.stickyNotesRead ?? []);
     this.farmSpruceUps = new Set(initialSave.farmSpruceUps);
 
     for (const [cropId, count] of Object.entries(initialSave.cropInventory)) {
@@ -301,8 +379,8 @@ export class GameState {
       }
     }
 
-    // Hydrate farm beds (always ensure Stage 2 garden beds exist)
-    for (const defBed of INITIAL_STAGE2_FARM_BEDS) {
+    // Hydrate farm beds (always ensure Stage 3A beds exist)
+    for (const defBed of INITIAL_STAGE3A_FARM_BEDS) {
       this.farmBeds.set(defBed.bedId, { ...defBed });
     }
     for (const savedBed of initialSave.farmBeds) {
@@ -321,25 +399,29 @@ export class GameState {
       }
     }
 
-    // Hydrate creatures (ensure Stage 2 Barnaby exists)
-    this.creatures.set('wool_lamb', {
-      creatureId: 'wool_lamb',
-      rescued: false,
-      washProgress: 0,
-      timesPetted: 0,
-    });
+    // Hydrate all catalogued creatures
+    for (const def of CREATURES_CATALOG) {
+      this.creatures.set(def.creatureId, {
+        creatureId: def.creatureId,
+        rescued: false,
+        washProgress: 0,
+        timesPetted: 0,
+      });
+    }
     for (const [cid, cs] of Object.entries(initialSave.creatures)) {
       if (cs) {
         this.creatures.set(cid as CreatureId, { ...cs });
       }
     }
 
-    // Hydrate shrines (ensure Stage 2 Turning Wheel shrine exists)
-    this.shrines.set('shrine_turning_wheel', {
-      shrineId: 'shrine_turning_wheel',
-      discovered: false,
-      completed: false,
-    });
+    // Hydrate all catalogued shrines
+    for (const def of SHRINES_CATALOG) {
+      this.shrines.set(def.shrineId, {
+        shrineId: def.shrineId,
+        discovered: false,
+        completed: false,
+      });
+    }
     for (const [sid, ss] of Object.entries(initialSave.shrines)) {
       if (ss) {
         this.shrines.set(sid as ShrineId, { ...ss });
@@ -451,8 +533,16 @@ export class GameState {
       this.enqueueAmbientLine(this.nextFromPool('yardEntered'));
     }
 
-    if (zoneId === 'shrine_turning_wheel') {
-      const shrine = this.shrines.get('shrine_turning_wheel');
+    if (zoneId === 'sunmallow_orchard' && fromZoneId !== 'sunmallow_orchard') {
+      const orchardProg = this.getZoneProgress('sunmallow_orchard');
+      if (orchardProg.spotlessCount === 0) {
+        this.enqueueAmbientLine(this.nextFromPool('orchardEntered'));
+      }
+    }
+
+    const shrineId = SHRINE_BY_ZONE[zoneId];
+    if (shrineId) {
+      const shrine = this.shrines.get(shrineId);
       if (shrine && !shrine.discovered) {
         shrine.discovered = true;
       }
@@ -600,6 +690,106 @@ export class GameState {
       gadgetId,
       newTier: recipe.tier,
       newlyUnlocked,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // Curio Teacups, Sticky Notes, Charm Perks & Farm Almanac / Fast-Travel
+  // -------------------------------------------------------------------------
+
+  getCurioTeacupsFound(): readonly string[] {
+    return Array.from(this.curioTeacupsFound).sort();
+  }
+
+  readStickyNote(noteId: string): StickyNoteDefinition | null {
+    const def = STICKY_NOTE_MAP.get(noteId);
+    if (!def) return null;
+    if (!this.stickyNotesRead.has(noteId)) {
+      this.stickyNotesRead.add(noteId);
+      this.emit({ type: 'sticky_note_read', noteId });
+    }
+    return def;
+  }
+
+  getStickyNotesRead(): readonly string[] {
+    return Array.from(this.stickyNotesRead).sort();
+  }
+
+  getActiveCharmPerks(): readonly CharmPerkStatus[] {
+    return CHARM_PERKS_CATALOG.map((perk) => ({
+      ...perk,
+      unlocked: this.goldenKettleCharms >= perk.requiredCharms,
+    }));
+  }
+
+  isZoneFastTravelUnlocked(zoneId: ZoneId): boolean {
+    if (zoneId === 'kitchen' || zoneId === 'farmstead_yard') return true;
+    if (zoneId === 'sunmallow_orchard') {
+      return (
+        this.unlockedShortcuts.has('orchard_gate') ||
+        this.unlockedShortcuts.has('orchard_bridge_shortcut') ||
+        this.unlockedRegions.has('sunmallow_orchard')
+      );
+    }
+    if (zoneId === 'shrine_turning_wheel') {
+      return (
+        this.unlockedShortcuts.has('orchard_gate') ||
+        Boolean(this.shrines.get('shrine_turning_wheel')?.discovered)
+      );
+    }
+    if (zoneId === 'shrine_foam_bridge') {
+      return (
+        this.unlockedRegions.has('sunmallow_orchard') ||
+        Boolean(this.shrines.get('shrine_foam_bridge')?.discovered)
+      );
+    }
+    if (zoneId === 'shrine_three_kettles') {
+      return (
+        this.unlockedRegions.has('sunmallow_orchard') ||
+        Boolean(this.shrines.get('shrine_three_kettles')?.discovered)
+      );
+    }
+    return false;
+  }
+
+  getUnlockedFastTravelZones(): readonly FastTravelZoneEntry[] {
+    return ACTIVE_STAGE3A_ZONES.map((zoneId) => {
+      const prog = this.getZoneProgress(zoneId);
+      return {
+        zoneId,
+        label: ALL_ZONE_LABELS[zoneId],
+        regionId: regionForZone(zoneId),
+        unlocked: this.isZoneFastTravelUnlocked(zoneId),
+        cleanRatio: prog.overallRatio,
+        spotlessCount: prog.spotlessCount,
+        totalCount: prog.totalCount,
+      };
+    });
+  }
+
+  getAlmanacSummary(): AlmanacSummary {
+    const overall = this.getRegionProgress();
+    const rescuedCreaturesCount = Array.from(this.creatures.values()).filter((c) => c.rescued).length;
+    const completedShrinesCount = Array.from(this.shrines.values()).filter((s) => s.completed).length;
+
+    return {
+      overallCleanRatio: overall.overallRatio,
+      spotlessSurfaces: overall.spotlessCount,
+      totalSurfaces: overall.totalCount,
+      zones: this.getUnlockedFastTravelZones(),
+      rescuedCreaturesCount,
+      totalCreaturesCount: CREATURES_CATALOG.length,
+      completedShrinesCount,
+      totalShrinesCount: SHRINES_CATALOG.length,
+      curiosFoundCount: this.curioTeacupsFound.size,
+      totalCuriosCount: CURIO_TEACUPS_CATALOG.length,
+      mealsTastedCount: this.mealsTasted.size,
+      totalMealsCount: MEALS_CATALOG.length,
+      stickyNotesReadCount: this.stickyNotesRead.size,
+      totalStickyNotesCount: STICKY_NOTES_CATALOG.length,
+      goldenKettleCharms: this.goldenKettleCharms,
+      charmPerks: this.getActiveCharmPerks(),
+      mugSwaps: this.teaRitual.totalSwaps,
     };
   }
 
@@ -837,11 +1027,14 @@ export class GameState {
     if (nextProgress >= 0.98) {
       state.washProgress = 1;
       state.rescued = true;
-      this.sparkleDew += def.dewReward;
+      const dewMult = this.hasBuff('dew_magnet') ? 1.25 : 1.0;
+      this.sparkleDew += Math.round(def.dewReward * dewMult);
       this.unlockSeed(def.seedGift);
       this.emit({ type: 'creature_rescued', creatureId });
       this.unlockStoryBeat('first_creature_befriended');
-      this.enqueueAmbientLine(this.nextFromPool('barnabyRescued'));
+      this.enqueueAmbientLine(
+        this.nextFromPool(creatureId === 'wool_lamb' ? 'barnabyRescued' : 'orchardCreatureRescued'),
+      );
       return {
         creatureId,
         previousProgress,
@@ -926,7 +1119,8 @@ export class GameState {
     };
   }
 
-  private checkShrineCompletions(): void {
+  private checkShrineCompletions(): boolean {
+    let anyCompleted = false;
     for (const def of SHRINES_CATALOG) {
       let state = this.shrines.get(def.shrineId);
       if (!state) {
@@ -940,8 +1134,10 @@ export class GameState {
 
       const allClean = def.stepSurfaceIds.every((sid) => this.surfaceMap.get(sid)?.spotless);
       if (allClean) {
+        anyCompleted = true;
         state.discovered = true;
         state.completed = true;
+        const charmsBefore = this.goldenKettleCharms;
         this.goldenKettleCharms += def.charmReward;
         this.sparkleDew += def.dewReward;
         this.emit({
@@ -949,12 +1145,41 @@ export class GameState {
           shrineId: def.shrineId,
           charmsTotal: this.goldenKettleCharms,
         });
+
+        // Check passive Golden Kettle Charm backpack milestones (3 / 6 / 9 / 12)
+        for (const perk of CHARM_PERKS_CATALOG) {
+          if (charmsBefore < perk.requiredCharms && this.goldenKettleCharms >= perk.requiredCharms) {
+            this.emit({
+              type: 'charm_perk_unlocked',
+              perkId: perk.id,
+              requiredCharms: perk.requiredCharms,
+            });
+          }
+        }
+
         if (def.shrineId === 'shrine_turning_wheel') {
           this.unlockStoryBeat('shrine_turning_wheel_completed');
           this.enqueueAmbientLine(this.nextFromPool('shrineWheelDone'));
+        } else if (def.shrineId === 'shrine_foam_bridge') {
+          this.enqueueAmbientLine(this.nextFromPool('shrineFoamDone'));
+        } else if (def.shrineId === 'shrine_three_kettles') {
+          this.enqueueAmbientLine(this.nextFromPool('shrineKettlesDone'));
         }
       }
     }
+    return anyCompleted;
+  }
+
+  private checkOrchardRestored(): boolean {
+    if (this.storyBeats.has('orchard_restored')) return false;
+    const allMounted = ORCHARD_HERO_LANDMARK_IDS.every((id) => this.surfaceMap.has(id));
+    if (!allMounted) return false;
+    const allSpotless = ORCHARD_HERO_LANDMARK_IDS.every((id) => this.surfaceMap.get(id)?.spotless);
+    if (!allSpotless) return false;
+
+    this.unlockStoryBeat('orchard_restored');
+    this.enqueueAmbientLine(this.nextFromPool('orchardRestored'));
+    return true;
   }
 
   // -------------------------------------------------------------------------
@@ -1267,8 +1492,9 @@ export class GameState {
 
   /**
    * Immediately snaps a surface to 100% spotless, awards rewards, unlocks any
-   * attached farm beds / seeds / shortcuts, checks shrine completion, advances
-   * story beats, refreshes Bram's tea tray cadence, and queues warm banter.
+   * attached farm beds / seeds / shortcuts / curio teacups, checks shrine &
+   * regional completion, advances story beats, refreshes Bram's tea tray
+   * cadence, and queues warm banter.
    */
   snapSurfaceSpotless(surfaceId: string): boolean {
     const rt = this.surfaceMap.get(surfaceId);
@@ -1278,7 +1504,9 @@ export class GameState {
     rt.cleanRatio = 1;
     rt.spotless = true;
 
-    this.sparkleDew += rt.def.dewReward;
+    const dewMult = this.hasBuff('dew_magnet') ? 1.25 : 1.0;
+    const awardedDew = Math.round(rt.def.dewReward * dewMult);
+    this.sparkleDew += awardedDew;
     this.brassCogs += rt.def.cogReward;
 
     this.teaRitual.surfacesSinceLastTea += 1;
@@ -1290,11 +1518,10 @@ export class GameState {
     this.emit({
       type: 'surface_spotless',
       surfaceId: rt.def.surfaceId,
-      dewReward: rt.def.dewReward,
+      dewReward: awardedDew,
       cogReward: rt.def.cogReward,
     });
 
-    // Unlock attached farm bed
     let unlockedBed = false;
     if (rt.def.unlocksFarmBedId) {
       const bed = this.farmBeds.get(rt.def.unlocksFarmBedId);
@@ -1305,33 +1532,40 @@ export class GameState {
       }
     }
 
-    // Unlock attached crop seed reward
     if (rt.def.seedReward) {
       this.unlockSeed(rt.def.seedReward);
     }
 
-    // Unlock attached physical shortcut (e.g. Orchard Gate -> Shrine of the Turning Wheel)
-    let unlockedGate = false;
+    let foundCurio = false;
+    if (rt.def.unlocksCurioId && !this.curioTeacupsFound.has(rt.def.unlocksCurioId)) {
+      this.curioTeacupsFound.add(rt.def.unlocksCurioId);
+      foundCurio = true;
+      this.emit({ type: 'curio_found', curioId: rt.def.unlocksCurioId });
+    }
+
+    let unlockedShortcutId: string | null = null;
     if (rt.def.unlocksShortcutId && !this.unlockedShortcuts.has(rt.def.unlocksShortcutId)) {
       this.unlockedShortcuts.add(rt.def.unlocksShortcutId);
-      unlockedGate = true;
-      this.emit({ type: 'shortcut_unlocked', shortcutId: rt.def.unlocksShortcutId });
-      if (rt.def.unlocksShortcutId === 'orchard_gate') {
+      unlockedShortcutId = rt.def.unlocksShortcutId;
+      this.emit({ type: 'shortcut_unlocked', shortcutId: unlockedShortcutId });
+      if (unlockedShortcutId === 'orchard_gate') {
         this.unlockedRegions.add('sunmallow_orchard');
         this.unlockStoryBeat('orchard_gate_opened');
       }
     }
 
-    // Check if completing this surface finished a Pocket Shrine!
-    const charmsBefore = this.goldenKettleCharms;
-    this.checkShrineCompletions();
-    const completedShrine = this.goldenKettleCharms > charmsBefore;
+    const completedShrine = this.checkShrineCompletions();
+    const restoredOrchard = this.checkOrchardRestored();
 
     // Queue appropriate warm non-interrupting banter
-    if (completedShrine) {
-      // Shrine completion already queued shrineWheelDone banter
-    } else if (unlockedGate && rt.def.unlocksShortcutId === 'orchard_gate') {
+    if (completedShrine || restoredOrchard) {
+      // Already queued milestone banter
+    } else if (foundCurio) {
+      this.enqueueAmbientLine(this.nextFromPool('curioFound'));
+    } else if (unlockedShortcutId === 'orchard_gate') {
       this.enqueueAmbientLine(this.nextFromPool('orchardGateOpened'));
+    } else if (unlockedShortcutId === 'orchard_bridge_shortcut') {
+      this.enqueueAmbientLine(this.nextFromPool('orchardBridgeShortcut'));
     } else if (unlockedBed && this.unlockStoryBeat('farm_bed_reclaimed')) {
       this.enqueueAmbientLine(this.nextFromPool('bedUnlocked'));
     } else if (rt.zoneId === 'kitchen' && this.unlockStoryBeat('kitchen_first_spotless')) {
@@ -1407,11 +1641,13 @@ export class GameState {
     this.teaRitual.trayReady = false;
     this.teaRitual.surfacesSinceLastTea = 0;
 
+    const durationMultiplier = this.goldenKettleCharms >= 6 ? 1.5 : 1.0;
+    const durationSec = Math.round(PROPER_CUPPA_DURATION_SEC * durationMultiplier);
     const buff: ActiveBuff = {
       kind: 'proper_cuppa',
       label: 'Proper Cuppa (+15% Spray Fan)',
-      remainingSec: PROPER_CUPPA_DURATION_SEC,
-      durationSec: PROPER_CUPPA_DURATION_SEC,
+      remainingSec: durationSec,
+      durationSec,
     };
 
     // Replace existing Proper Cuppa while preserving any active Terrible Meal buff
@@ -1457,7 +1693,6 @@ export class GameState {
     this.clockMs = nowMs !== undefined ? Math.max(this.clockMs, nowMs) : this.clockMs + dtSec * 1000;
     this.totalPlaySeconds += dtSec;
 
-    // Gentle crop growth (crops NEVER wilt or die; splashing gives 2x speed!)
     for (const bed of this.farmBeds.values()) {
       if (!bed.unlocked || !bed.cropId || bed.growth >= 1) continue;
       const def = CROP_MAP.get(bed.cropId);
@@ -1489,14 +1724,16 @@ export class GameState {
   }
 
   /**
-   * Returns the next line from a Kitchen or Stage 2 banter pool without repeating
-   * until every line in that pool has been shown.
+   * Returns the next line from a Kitchen, Stage 2, or Stage 3A banter pool
+   * without repeating until every line in that pool has been shown.
    */
   nextFromPool(poolKey: AnyBanterPoolKey): DialogueLine {
     const pool =
       poolKey in KITCHEN_BANTER_POOLS
         ? KITCHEN_BANTER_POOLS[poolKey as KitchenBanterPoolKey]
-        : STAGE2_BANTER_POOLS[poolKey as Stage2BanterPoolKey];
+        : poolKey in STAGE2_BANTER_POOLS
+          ? STAGE2_BANTER_POOLS[poolKey as Stage2BanterPoolKey]
+          : STAGE3A_BANTER_POOLS[poolKey as Stage3ABanterPoolKey];
     const cursor = this.poolCursor.get(poolKey) ?? 0;
     const line = pool[cursor % pool.length];
     this.poolCursor.set(poolKey, cursor + 1);
@@ -1507,7 +1744,6 @@ export class GameState {
     if (this.canShowAmbientDialogue(this.clockMs)) {
       this.emitDialogueLine(line);
     } else {
-      // Keep queue crisp (max 1 pending warm remark) so lines never pile up
       this.queuedBanter.length = 0;
       this.queuedBanter.push(line);
     }
@@ -1523,7 +1759,7 @@ export class GameState {
   }
 
   /**
-   * Produces a complete, canonical SaveData (v2) snapshot including compact RLE
+   * Produces a complete, canonical SaveData (v3) snapshot including compact RLE
    * masks for EVERY currently half-washed surface (omitting untouched & spotless).
    */
   toSaveData(nowIso: string = new Date().toISOString()): SaveData {
@@ -1540,7 +1776,6 @@ export class GameState {
       }
     }
 
-    // Preserve any cleaned/half-washed records belonging to regions not currently mounted
     for (const oldId of this.baseSave.cleanedSurfaceIds) {
       if (!this.surfaceMap.has(oldId) && !cleanedSurfaceIds.includes(oldId)) {
         cleanedSurfaceIds.push(oldId);
@@ -1609,6 +1844,8 @@ export class GameState {
       teaRitual: { ...this.teaRitual },
       creatures: creaturesOut,
       shrines: shrinesOut,
+      curioTeacupsFound: Array.from(this.curioTeacupsFound).sort(),
+      stickyNotesRead: Array.from(this.stickyNotesRead).sort(),
       farmSpruceUps: Array.from(this.farmSpruceUps).sort(),
       storyBeats: Array.from(this.storyBeats),
     };

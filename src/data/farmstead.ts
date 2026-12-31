@@ -179,14 +179,16 @@ export const STAGE2_SURFACE_MAP: ReadonlyMap<string, WashableSurfaceDefinition> 
   STAGE2_ALL_SURFACES.map((s) => [s.surfaceId, s]),
 );
 
-export const STAGE2_ZONE_LABELS: Readonly<Record<ZoneId, string>> = {
+export const STAGE2_ZONE_LABELS: Readonly<Partial<Record<ZoneId, string>>> = {
   kitchen: 'Farmhouse Kitchen',
   farmstead_yard: 'Bramblewick Farmyard',
   shrine_turning_wheel: 'Shrine of the Turning Wheel',
-  orchard_main: 'Sunmallow Orchard',
-  harbour_main: 'Pebblecove Harbour',
-  greenhouse_main: 'Mossglass Greenhouse',
-  peak_main: 'Teapot Peak',
+  sunmallow_orchard: 'Sunmallow Orchard',
+  shrine_foam_bridge: 'Shrine of the Foam Bridge',
+  shrine_three_kettles: 'Shrine of the Three Kettles',
+  pebblecove_harbour: 'Pebblecove Harbour',
+  mossglass_greenhouse: 'Mossglass Greenhouse',
+  teapot_peak: 'Teapot Peak',
 };
 
 export const INITIAL_STAGE2_FARM_BEDS: readonly FarmBedState[] = [

@@ -1,0 +1,255 @@
+{
+  "magic": "BRAMBLEWICK_BACKUP_V1",
+  "channel": "release",
+  "exportedAt": "2026-12-31T06:00:00.000Z",
+  "schemaVersion": 3,
+  "checksum": "fnv64v1:1ccb0c41d203c8e0:4141",
+  "summary": {
+    "exportedAt": "2026-12-31T06:00:00.000Z",
+    "regionId": "sunmallow_orchard",
+    "cleanedSurfacesCount": 29,
+    "rescuedCreaturesCount": 4,
+    "completedShrinesCount": 3,
+    "mugSwapsCount": 1,
+    "endingCompleted": false
+  },
+  "data": {
+    "schemaVersion": 3,
+    "createdAt": "2026-12-31T05:00:00.000Z",
+    "updatedAt": "2026-12-31T06:00:00.000Z",
+    "totalPlaySeconds": 155,
+    "player": {
+      "regionId": "sunmallow_orchard",
+      "zoneId": "sunmallow_orchard",
+      "position": {
+        "x": -1.2,
+        "y": 0,
+        "z": 2.1
+      },
+      "yawRad": 0.35,
+      "equippedGadget": "suds_cannon"
+    },
+    "resources": {
+      "sparkleDew": 755,
+      "brassCogs": 10,
+      "goldenKettleCharms": 3
+    },
+    "unlockedRegions": [
+      "farmstead",
+      "sunmallow_orchard"
+    ],
+    "unlockedShortcuts": [
+      "orchard_bridge_shortcut",
+      "orchard_gate"
+    ],
+    "cleanedSurfaceIds": [
+      "kitchen:roast_machine",
+      "kitchen:sink",
+      "kitchen:stove",
+      "kitchen:tea_table",
+      "orchard:bed_east",
+      "orchard:bed_west",
+      "orchard:cider_press",
+      "orchard:curio_arbour",
+      "orchard:curio_millwall",
+      "orchard:curio_waterfall",
+      "orchard:honeybee_pergola",
+      "orchard:old_stone_bridge",
+      "orchard:waterwheel_mill",
+      "shrine1:sluice_arch",
+      "shrine1:wheel_center",
+      "shrine1:wheel_east",
+      "shrine1:wheel_west",
+      "shrine2:buoy_east",
+      "shrine2:buoy_west",
+      "shrine2:foam_chimes",
+      "shrine3:kettle_high",
+      "shrine3:kettle_low",
+      "shrine3:kettle_mid",
+      "yard:bed_ne",
+      "yard:bed_nw",
+      "yard:duck_pond_rim",
+      "yard:orchard_gate",
+      "yard:outdoor_workbench",
+      "yard:porch_steps"
+    ],
+    "halfWashedMasks": [
+      {
+        "surfaceId": "orchard:picnic_gazebo",
+        "width": 64,
+        "height": 64,
+        "codecVersion": 1,
+        "encodedMask": "/////////9OM75Lql+Wa44hKieCHT4fehVSG3IVXhdqFRwhIhdiERw1GhdaERhFFhdSFRBRFhNSERBdEhNKERBlEg9KDRBpEhNCERBtEg9CDRB1DhM+DQx5Eg86EQx9Dg86DRB9DhM2DQyBEg82DQyFDg82DQyFDg82DQyFDg82DQyFDg82DQyFDg82DQyFDg82DQyFDg82DQyFDg82DQyBEg82DRB9DhM2EQx9Dg8+DQx5Eg8+DRB1DhM+ERBtEg9GDRBpEhNGERBlEg9OERBdEhNOFRBRFhNWERhFFhdaERw1GhdiFRwhIhdqFV4XchVSG3odPh+CISonimuaX6ZLvjP/////////e",
+        "cleanRatio": 0.3594
+      }
+    ],
+    "farmBeds": [
+      {
+        "bedId": "bed:garden_nw",
+        "regionId": "farmstead",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_ne",
+        "regionId": "farmstead",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_sw",
+        "regionId": "farmstead",
+        "unlocked": false,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:garden_se",
+        "regionId": "farmstead",
+        "unlocked": false,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:orchard_west",
+        "regionId": "sunmallow_orchard",
+        "unlocked": true,
+        "cropId": "cloud_mint",
+        "growth": 0.4,
+        "wateredBoostSec": 0
+      },
+      {
+        "bedId": "bed:orchard_east",
+        "regionId": "sunmallow_orchard",
+        "unlocked": true,
+        "cropId": null,
+        "growth": 0,
+        "wateredBoostSec": 0
+      }
+    ],
+    "unlockedSeeds": [
+      "cloud_mint",
+      "fizzberry",
+      "honey_turnip"
+    ],
+    "cropInventory": {
+      "fizzberry": 1,
+      "honey_turnip": 5
+    },
+    "gadgets": {
+      "brass_nozzle": {
+        "unlocked": true,
+        "tier": 3,
+        "fuelCharge": 1
+      },
+      "suds_cannon": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      }
+    },
+    "mealsTasted": [
+      "meal_mint"
+    ],
+    "activeBuffs": [
+      {
+        "kind": "proper_cuppa",
+        "label": "Proper Cuppa (+15% Spray Fan)",
+        "remainingSec": 240,
+        "durationSec": 240
+      },
+      {
+        "kind": "dew_magnet",
+        "label": "Dew Magnet (2× Pickup)",
+        "sourceMealId": "meal_mint",
+        "remainingSec": 180,
+        "durationSec": 180
+      }
+    ],
+    "teaRitual": {
+      "trayReady": false,
+      "wrongCupServed": false,
+      "totalSwaps": 1,
+      "surfacesSinceLastTea": 0
+    },
+    "creatures": {
+      "wool_lamb": {
+        "creatureId": "wool_lamb",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 1
+      },
+      "speckled_hen": {
+        "creatureId": "speckled_hen",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "hedge_piglet": {
+        "creatureId": "hedge_piglet",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      },
+      "orchard_bunny": {
+        "creatureId": "orchard_bunny",
+        "rescued": true,
+        "washProgress": 1,
+        "timesPetted": 0
+      }
+    },
+    "shrines": {
+      "shrine_turning_wheel": {
+        "shrineId": "shrine_turning_wheel",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_foam_bridge": {
+        "shrineId": "shrine_foam_bridge",
+        "discovered": true,
+        "completed": true
+      },
+      "shrine_three_kettles": {
+        "shrineId": "shrine_three_kettles",
+        "discovered": true,
+        "completed": true
+      }
+    },
+    "curioTeacupsFound": [
+      "curio:orchard_blossom",
+      "curio:orchard_honeycomb",
+      "curio:orchard_lavender"
+    ],
+    "stickyNotesRead": [
+      "note:orchard_anniversary",
+      "note:orchard_mill"
+    ],
+    "farmSpruceUps": [
+      "spruce_fairy_lights",
+      "spruce_flowerboxes"
+    ],
+    "storyBeats": [
+      "intro_cold_open",
+      "kitchen_washer_picked_up",
+      "kitchen_first_spotless",
+      "bram_and_pip_introduced",
+      "first_tea_swap_offered",
+      "yard_entered",
+      "first_creature_befriended",
+      "farm_bed_reclaimed",
+      "first_crop_harvested",
+      "suds_cannon_fixed",
+      "orchard_gate_opened",
+      "orchard_restored",
+      "shrine_turning_wheel_completed",
+      "first_meal_tasted"
+    ],
+    "endingCompleted": false
+  }
+}

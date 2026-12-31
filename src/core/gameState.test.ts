@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHARM_PERKS_CATALOG,
   CREATURES_CATALOG,
   CROPS_CATALOG,
+  CURIO_TEACUPS_CATALOG,
   FARM_SPRUCE_UPS_CATALOG,
   GADGETS_CATALOG,
   MEALS_CATALOG,
   SHRINES_CATALOG,
+  STICKY_NOTES_CATALOG,
 } from '../data/catalog';
 import {
   FARMSTEAD_YARD_SURFACES,
   SHRINE_TURNING_WHEEL_SURFACES,
-  STAGE2_ALL_SURFACES,
   STAGE2_BANTER_POOLS,
 } from '../data/farmstead';
 import { KITCHEN_BANTER_POOLS, KITCHEN_SURFACES } from '../data/kitchen';
+import {
+  SHRINE_FOAM_BRIDGE_SURFACES,
+  SHRINE_THREE_KETTLES_SURFACES,
+  STAGE3A_ALL_SURFACES,
+  STAGE3A_BANTER_POOLS,
+  SUNMALLOW_ORCHARD_SURFACES,
+} from '../data/orchard';
 import { PERSONAL_DETAILS } from '../data/personal';
 import { AMBIENT_WASH_QUIET_MS, GameState, SURFACES_PER_FRESH_TEA_TRAY } from './gameState';
 import { DIRTY_PIXEL_THRESHOLD } from './maskCodec';
@@ -27,7 +36,16 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     expect(state.getZoneProgress('shrine_turning_wheel').totalCount).toBe(
       SHRINE_TURNING_WHEEL_SURFACES.length,
     );
-    expect(state.getRegionProgress().totalCount).toBe(STAGE2_ALL_SURFACES.length);
+    expect(state.getZoneProgress('sunmallow_orchard').totalCount).toBe(
+      SUNMALLOW_ORCHARD_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_foam_bridge').totalCount).toBe(
+      SHRINE_FOAM_BRIDGE_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_three_kettles').totalCount).toBe(
+      SHRINE_THREE_KETTLES_SURFACES.length,
+    );
+    expect(state.getRegionProgress().totalCount).toBe(STAGE3A_ALL_SURFACES.length);
 
     // Paint a clear circle onto the stove (half-washed)
     const hit = state.stampSurface(
@@ -216,12 +234,24 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     const events: GameEvent[] = [];
     state.subscribe((ev) => events.push(ev));
 
-    // Verify Stage 2 slice catalogs
-    expect(CROPS_CATALOG.map((c) => c.cropId)).toEqual(['fizzberry', 'honey_turnip']);
+    // Verify Stage 3A expanded catalogs (Region 1 builds smoothly on Stage 2)
+    expect(CROPS_CATALOG.map((c) => c.cropId)).toEqual(['fizzberry', 'honey_turnip', 'cloud_mint']);
     expect(GADGETS_CATALOG.map((g) => g.gadgetId)).toEqual(['brass_nozzle', 'suds_cannon']);
-    expect(MEALS_CATALOG.map((m) => m.mealId)).toEqual(['meal_fizzberry', 'meal_turnip']);
-    expect(CREATURES_CATALOG.map((c) => c.creatureId)).toEqual(['wool_lamb']);
-    expect(SHRINES_CATALOG.map((s) => s.shrineId)).toEqual(['shrine_turning_wheel']);
+    expect(MEALS_CATALOG.map((m) => m.mealId)).toEqual(['meal_fizzberry', 'meal_turnip', 'meal_mint']);
+    expect(CREATURES_CATALOG.map((c) => c.creatureId)).toEqual([
+      'wool_lamb',
+      'speckled_hen',
+      'hedge_piglet',
+      'orchard_bunny',
+    ]);
+    expect(SHRINES_CATALOG.map((s) => s.shrineId)).toEqual([
+      'shrine_turning_wheel',
+      'shrine_foam_bridge',
+      'shrine_three_kettles',
+    ]);
+    expect(CURIO_TEACUPS_CATALOG).toHaveLength(3);
+    expect(STICKY_NOTES_CATALOG).toHaveLength(3);
+    expect(CHARM_PERKS_CATALOG).toHaveLength(4);
     expect(FARM_SPRUCE_UPS_CATALOG.map((s) => s.spruceId)).toEqual([
       'spruce_flowerboxes',
       'spruce_fairy_lights',
@@ -364,5 +394,120 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     expect(rehydrated.isShortcutUnlocked('orchard_gate')).toBe(true);
     expect(rehydrated.getShrineProgress('shrine_turning_wheel')?.completed).toBe(true);
     expect(rehydrated.getResources().goldenKettleCharms).toBe(1);
+  });
+
+  it('plays through Stage 3A Sunmallow Orchard: curios, creatures 2-4, cloud_mint, Mk III upgrades, shrines 2-3 & 3-charm perk', () => {
+    const state = new GameState();
+    const events: GameEvent[] = [];
+    state.subscribe((ev) => events.push(ev));
+
+    // Unlock Orchard via Gate + give Suds Cannon Mk I via normal progression
+    state.snapSurfaceSpotless('yard:bed_nw');
+    state.snapSurfaceSpotless('yard:bed_ne');
+    state.snapSurfaceSpotless('yard:outdoor_workbench');
+    state.snapSurfaceSpotless('yard:duck_pond_rim');
+    state.plantCrop('bed:garden_nw', 'fizzberry');
+    state.plantCrop('bed:garden_ne', 'honey_turnip');
+    state.tick(70, 70_000);
+    state.harvestCrop('bed:garden_nw');
+    state.harvestCrop('bed:garden_ne');
+    expect(state.craftOrUpgradeGadget('suds_cannon').ok).toBe(true);
+    state.snapSurfaceSpotless('yard:orchard_gate');
+
+    // Enter Sunmallow Orchard
+    state.setZone('sunmallow_orchard', { x: 0, y: 0, z: 4 }, 0);
+    expect(state.getCurrentZone()).toBe('sunmallow_orchard');
+    expect(state.isZoneFastTravelUnlocked('sunmallow_orchard')).toBe(true);
+
+    // Wash all 3 Porcelain Curio Teacups -> recorded in curioTeacupsFound
+    state.snapSurfaceSpotless('orchard:curio_waterfall');
+    state.snapSurfaceSpotless('orchard:curio_millwall');
+    state.snapSurfaceSpotless('orchard:curio_arbour');
+    expect(state.getCurioTeacupsFound()).toEqual([
+      'curio:orchard_blossom',
+      'curio:orchard_honeycomb',
+      'curio:orchard_lavender',
+    ]);
+
+    // Read Bram's sticky notes
+    const note = state.readStickyNote('note:orchard_anniversary');
+    expect(note?.title).toContain('Shopping List');
+    expect(state.getStickyNotesRead()).toEqual(['note:orchard_anniversary']);
+
+    // Sticky-Glaze creatures resist plain Brass Nozzle and clean cleanly with Suds Cannon!
+    const resistPiglet = state.washCreature('hedge_piglet', 0.5, 'brass_nozzle', 75_000);
+    expect(resistPiglet.resistedByGrimeType).toBe('sticky_glaze');
+    expect(resistPiglet.suggestedGadget).toBe('suds_cannon');
+
+    expect(state.washCreature('speckled_hen', 1.0, 'brass_nozzle', 76_000).becameRescued).toBe(true);
+    expect(state.washCreature('hedge_piglet', 1.0, 'suds_cannon', 77_000).becameRescued).toBe(true);
+    expect(state.washCreature('orchard_bunny', 1.0, 'suds_cannon', 78_000).becameRescued).toBe(true);
+    expect(state.petCreature('orchard_bunny').ok).toBe(true);
+
+    // Grow & harvest Cloud-Mint on Orchard Terrace beds -> taste meal_mint (Dew Magnet)
+    state.snapSurfaceSpotless('orchard:bed_west');
+    state.snapSurfaceSpotless('orchard:bed_east');
+    expect(state.plantCrop('bed:orchard_west', 'cloud_mint')).toBe(true);
+    expect(state.plantCrop('bed:orchard_east', 'cloud_mint')).toBe(true);
+    state.tick(55, 133_000);
+    expect(state.harvestCrop('bed:orchard_west')).toEqual({ ok: true, cropId: 'cloud_mint', count: 4 });
+    expect(state.harvestCrop('bed:orchard_east')).toEqual({ ok: true, cropId: 'cloud_mint', count: 4 });
+
+    state.swapTeaCups();
+    const mintMeal = state.cookAndEatMeal('meal_mint');
+    expect(mintMeal.ok).toBe(true);
+    expect(state.hasBuff('proper_cuppa')).toBe(true);
+    expect(state.hasBuff('dew_magnet')).toBe(true);
+
+    // Restore all 4 Hero Orchard Landmarks -> unlocks shortcut + Act 1 orchard_restored beat!
+    state.snapSurfaceSpotless('orchard:waterwheel_mill');
+    state.snapSurfaceSpotless('orchard:cider_press');
+    state.snapSurfaceSpotless('orchard:honeybee_pergola');
+    state.snapSurfaceSpotless('orchard:old_stone_bridge');
+    expect(state.isShortcutUnlocked('orchard_bridge_shortcut')).toBe(true);
+    expect(state.hasStoryBeat('orchard_restored')).toBe(true);
+
+    // Upgrade Brass Nozzle Mk I -> Mk II -> Mk III using Honey-Turnips + Cloud-Mint!
+    state.plantCrop('bed:garden_ne', 'honey_turnip');
+    state.plantCrop('bed:orchard_west', 'honey_turnip');
+    state.tick(65, 198_000);
+    state.harvestCrop('bed:garden_ne');
+    state.harvestCrop('bed:orchard_west');
+    expect(state.craftOrUpgradeGadget('brass_nozzle')).toMatchObject({ ok: true, newTier: 2 });
+    expect(state.craftOrUpgradeGadget('brass_nozzle')).toMatchObject({ ok: true, newTier: 3 });
+
+    // Complete all 3 Orchard Shrines -> 3 Golden Kettle Charms -> unlocks Copper Polish passive perk!
+    for (const sid of [
+      'shrine1:wheel_west',
+      'shrine1:wheel_center',
+      'shrine1:wheel_east',
+      'shrine1:sluice_arch',
+      'shrine2:buoy_west',
+      'shrine2:buoy_east',
+      'shrine2:foam_chimes',
+      'shrine3:kettle_low',
+      'shrine3:kettle_mid',
+      'shrine3:kettle_high',
+    ]) {
+      state.snapSurfaceSpotless(sid);
+    }
+    expect(state.getResources().goldenKettleCharms).toBe(3);
+    expect(
+      events.some((e) => e.type === 'charm_perk_unlocked' && e.perkId === 'copper_polish'),
+    ).toBe(true);
+    expect(state.getActiveCharmPerks().find((p) => p.id === 'copper_polish')?.unlocked).toBe(true);
+
+    // Verify Almanac Summary snapshot
+    const almanac = state.getAlmanacSummary();
+    expect(almanac.curiosFoundCount).toBe(3);
+    expect(almanac.completedShrinesCount).toBe(3);
+    expect(almanac.rescuedCreaturesCount).toBe(3);
+    expect(almanac.goldenKettleCharms).toBe(3);
+    expect(almanac.stickyNotesReadCount).toBe(1);
+
+    // Stage 3A banter lines stay concise
+    for (const line of Object.values(STAGE3A_BANTER_POOLS).flat()) {
+      expect(line.text.length).toBeLessThanOrEqual(110);
+    }
   });
 });

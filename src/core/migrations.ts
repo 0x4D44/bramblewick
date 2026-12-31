@@ -1,12 +1,16 @@
+import { CREATURES_CATALOG, SHRINES_CATALOG } from '../data/catalog';
 import { INITIAL_STAGE2_FARM_BEDS } from '../data/farmstead';
+import { INITIAL_STAGE3A_FARM_BEDS } from '../data/orchard';
 import { decodeHalfWashedMask } from './maskCodec';
 import {
   CURRENT_SAVE_SCHEMA_VERSION,
+  type CreatureId,
   type CreatureState,
   type FarmBedState,
   type HalfWashedMaskSnapshot,
   type RegionId,
   type SaveData,
+  type ShrineId,
   type ShrineState,
   type ZoneId,
 } from './types';
@@ -37,40 +41,62 @@ const VALID_ZONES = new Set<ZoneId>([
   'kitchen',
   'farmstead_yard',
   'shrine_turning_wheel',
-  'orchard_main',
-  'harbour_main',
-  'greenhouse_main',
-  'peak_main',
+  'sunmallow_orchard',
+  'shrine_foam_bridge',
+  'shrine_three_kettles',
+  'pebblecove_harbour',
+  'shrine_cracked_shell',
+  'shrine_harbour_rooftops',
+  'shrine_singing_bell',
+  'mossglass_greenhouse',
+  'shrine_steamed_glass',
+  'shrine_whirling_brush',
+  'shrine_lantern_grove',
+  'teapot_peak',
+  'shrine_four_winds',
+  'shrine_prism_arch',
+  'shrine_grand_kettle',
 ]);
 
-function cloneInitialStage2Beds(): FarmBedState[] {
-  return INITIAL_STAGE2_FARM_BEDS.map((b) => ({ ...b }));
+const LEGACY_ZONE_REMAP: Readonly<Record<string, ZoneId>> = {
+  orchard_main: 'sunmallow_orchard',
+  harbour_main: 'pebblecove_harbour',
+  greenhouse_main: 'mossglass_greenhouse',
+  peak_main: 'teapot_peak',
+};
+
+function cloneInitialBeds(): FarmBedState[] {
+  return INITIAL_STAGE3A_FARM_BEDS.map((b) => ({ ...b }));
 }
 
-function createInitialStage2Creatures(): Partial<Record<'wool_lamb', CreatureState>> {
-  return {
-    wool_lamb: {
-      creatureId: 'wool_lamb',
+function createInitialCreatures(): Partial<Record<CreatureId, CreatureState>> {
+  const out: Partial<Record<CreatureId, CreatureState>> = {};
+  for (const def of CREATURES_CATALOG) {
+    out[def.creatureId] = {
+      creatureId: def.creatureId,
       rescued: false,
       washProgress: 0,
       timesPetted: 0,
-    },
-  };
+    };
+  }
+  return out;
 }
 
-function createInitialStage2Shrines(): Partial<Record<'shrine_turning_wheel', ShrineState>> {
-  return {
-    shrine_turning_wheel: {
-      shrineId: 'shrine_turning_wheel',
+function createInitialShrines(): Partial<Record<ShrineId, ShrineState>> {
+  const out: Partial<Record<ShrineId, ShrineState>> = {};
+  for (const def of SHRINES_CATALOG) {
+    out[def.shrineId] = {
+      shrineId: def.shrineId,
       discovered: false,
       completed: false,
-    },
-  };
+    };
+  }
+  return out;
 }
 
 /**
- * Creates a clean, fresh Stage 2 (schemaVersion = 2) save starting inside the
- * grimy Farmhouse Kitchen with all Stage 2 slice systems initialized.
+ * Creates a clean, fresh Stage 3A (schemaVersion = 3) save starting inside the
+ * grimy Farmhouse Kitchen with all Farmstead & Sunmallow Orchard systems initialized.
  */
 export function createFreshSaveData(nowIso: string = new Date().toISOString()): SaveData {
   return {
@@ -94,7 +120,7 @@ export function createFreshSaveData(nowIso: string = new Date().toISOString()): 
     unlockedShortcuts: [],
     cleanedSurfaceIds: [],
     halfWashedMasks: [],
-    farmBeds: cloneInitialStage2Beds(),
+    farmBeds: cloneInitialBeds(),
     unlockedSeeds: [],
     cropInventory: {},
     gadgets: {
@@ -112,9 +138,10 @@ export function createFreshSaveData(nowIso: string = new Date().toISOString()): 
       totalSwaps: 0,
       surfacesSinceLastTea: 0,
     },
-    creatures: createInitialStage2Creatures(),
-    shrines: createInitialStage2Shrines(),
+    creatures: createInitialCreatures(),
+    shrines: createInitialShrines(),
     curioTeacupsFound: [],
+    stickyNotesRead: [],
     farmSpruceUps: [],
     storyBeats: ['intro_cold_open'],
     endingCompleted: false,
@@ -149,11 +176,24 @@ function validateHalfWashedMasks(masks: unknown): masks is HalfWashedMaskSnapsho
   return true;
 }
 
+function mergeMissingBeds(working: Record<string, unknown>, defaults: readonly FarmBedState[]): void {
+  const existingBeds = Array.isArray(working.farmBeds)
+    ? (working.farmBeds as Array<Record<string, unknown>>)
+    : [];
+  const existingBedIds = new Set(
+    existingBeds.map((b) => (typeof b?.bedId === 'string' ? b.bedId : '')),
+  );
+  const mergedBeds: unknown[] = [...existingBeds];
+  for (const defBed of defaults) {
+    if (!existingBedIds.has(defBed.bedId)) {
+      mergedBeds.push({ ...defBed });
+    }
+  }
+  working.farmBeds = mergedBeds;
+}
+
 /**
  * Lossless v1 -> v2 migration step (Stage 1 -> Stage 2 Vertical Slice).
- * Preserves every Stage 1 cleaned surface, half-washed RLE mask, resource,
- * tea swap, active buff, and story beat while initializing Stage 2 zone,
- * farm beds, Barnaby creature record, and Turning Wheel shrine record.
  */
 function migrateV1ToV2(working: Record<string, unknown>): void {
   if (isPlainObject(working.player)) {
@@ -163,22 +203,8 @@ function migrateV1ToV2(working: Record<string, unknown>): void {
     }
   }
 
-  // Merge Stage 2 garden beds without overwriting any existing bed state
-  const existingBeds = Array.isArray(working.farmBeds)
-    ? (working.farmBeds as Array<Record<string, unknown>>)
-    : [];
-  const existingBedIds = new Set(
-    existingBeds.map((b) => (typeof b?.bedId === 'string' ? b.bedId : '')),
-  );
-  const mergedBeds: unknown[] = [...existingBeds];
-  for (const defBed of INITIAL_STAGE2_FARM_BEDS) {
-    if (!existingBedIds.has(defBed.bedId)) {
-      mergedBeds.push({ ...defBed });
-    }
-  }
-  working.farmBeds = mergedBeds;
+  mergeMissingBeds(working, INITIAL_STAGE2_FARM_BEDS);
 
-  // Ensure starter Brass Nozzle gadget entry exists
   if (!isPlainObject(working.gadgets)) {
     working.gadgets = {};
   }
@@ -187,7 +213,6 @@ function migrateV1ToV2(working: Record<string, unknown>): void {
     gadgets.brass_nozzle = { unlocked: true, tier: 1, fuelCharge: 1 };
   }
 
-  // Ensure Barnaby creature record exists
   if (!isPlainObject(working.creatures)) {
     working.creatures = {};
   }
@@ -201,7 +226,6 @@ function migrateV1ToV2(working: Record<string, unknown>): void {
     };
   }
 
-  // Ensure Shrine of the Turning Wheel record exists
   if (!isPlainObject(working.shrines)) {
     working.shrines = {};
   }
@@ -218,8 +242,60 @@ function migrateV1ToV2(working: Record<string, unknown>): void {
 }
 
 /**
+ * Lossless v2 -> v3 migration step (Stage 2 -> Stage 3A Sunmallow Orchard).
+ * Preserves every Stage 1 & 2 surface, RLE mask, farm bed, gadget, meal,
+ * creature, shrine, and buff while adding Orchard beds, Creatures 2-4,
+ * Shrines 2-3, and stickyNotesRead tracking.
+ */
+function migrateV2ToV3(working: Record<string, unknown>): void {
+  if (isPlainObject(working.player)) {
+    const player = working.player as Record<string, unknown>;
+    if (typeof player.zoneId === 'string' && player.zoneId in LEGACY_ZONE_REMAP) {
+      player.zoneId = LEGACY_ZONE_REMAP[player.zoneId];
+    }
+  }
+
+  if (!Array.isArray(working.stickyNotesRead)) {
+    working.stickyNotesRead = [];
+  }
+
+  mergeMissingBeds(working, INITIAL_STAGE3A_FARM_BEDS);
+
+  if (!isPlainObject(working.creatures)) {
+    working.creatures = {};
+  }
+  const creatures = working.creatures as Record<string, unknown>;
+  for (const def of CREATURES_CATALOG) {
+    if (!isPlainObject(creatures[def.creatureId])) {
+      creatures[def.creatureId] = {
+        creatureId: def.creatureId,
+        rescued: false,
+        washProgress: 0,
+        timesPetted: 0,
+      };
+    }
+  }
+
+  if (!isPlainObject(working.shrines)) {
+    working.shrines = {};
+  }
+  const shrines = working.shrines as Record<string, unknown>;
+  for (const def of SHRINES_CATALOG) {
+    if (!isPlainObject(shrines[def.shrineId])) {
+      shrines[def.shrineId] = {
+        shrineId: def.shrineId,
+        discovered: false,
+        completed: false,
+      };
+    }
+  }
+
+  working.schemaVersion = 3;
+}
+
+/**
  * Pure, non-mutating migration & validation pipeline.
- * Always steps forward from historical golden saves (v1 -> v2 -> CURRENT)
+ * Steps forward cleanly from historical golden saves (v1 -> v2 -> v3 -> CURRENT)
  * without losing player progress, and rejects unknown future schema versions cleanly.
  */
 export function migrateSaveData(raw: unknown): MigrationResult {
@@ -248,7 +324,6 @@ export function migrateSaveData(raw: unknown): MigrationResult {
     };
   }
 
-  // Deep clone via JSON so callers never experience input mutation.
   let working: Record<string, unknown>;
   try {
     working = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
@@ -260,9 +335,12 @@ export function migrateSaveData(raw: unknown): MigrationResult {
     };
   }
 
-  // Defensive backfill for early Stage 0/1 optional arrays
+  // Defensive backfill for optional arrays across versions
   if (!Array.isArray(working.curioTeacupsFound)) {
     working.curioTeacupsFound = [];
+  }
+  if (!Array.isArray(working.stickyNotesRead)) {
+    working.stickyNotesRead = [];
   }
   if (!Array.isArray(working.farmSpruceUps)) {
     working.farmSpruceUps = [];
@@ -271,11 +349,14 @@ export function migrateSaveData(raw: unknown): MigrationResult {
     working.unlockedShortcuts = [];
   }
 
-  // Step forward cleanly through schema versions
   let stepVersion = version;
   if (stepVersion === 1) {
     migrateV1ToV2(working);
     stepVersion = 2;
+  }
+  if (stepVersion === 2) {
+    migrateV2ToV3(working);
+    stepVersion = 3;
   }
 
   // Validate required top-level fields
@@ -345,6 +426,7 @@ export function migrateSaveData(raw: unknown): MigrationResult {
     !isStringArray(working.unlockedSeeds) ||
     !isStringArray(working.mealsTasted) ||
     !isStringArray(working.curioTeacupsFound) ||
+    !isStringArray(working.stickyNotesRead) ||
     !isStringArray(working.farmSpruceUps) ||
     !isStringArray(working.storyBeats)
   ) {
