@@ -3,10 +3,12 @@
 // - Only caches starting with CACHE_PREFIX are ever touched.
 // - Cache lookups read strictly from our own CACHE_NAME (never origin-wide caches.match).
 // - Release SW never intercepts /preview/ or /rollback/ sub-channels under its scope.
-// Updates download in the background and activate cleanly on the next launch.
+// Lifecycle:
+// - Broadcasts real precache progress to clients for the friendly first-load progress screen.
+// - Background updates stay waiting without mid-session disruption and activate on next launch.
 
 const STORAGE_PREFIX = 'bramblewick-preview';
-const BUILD_ID = '0.1.0-2b6f7bc';
+const BUILD_ID = '0.1.0-e668d7b';
 const CACHE_PREFIX = `${STORAGE_PREFIX}-cache-`;
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`;
 const PRECACHE_URLS = [
@@ -18,17 +20,50 @@ const PRECACHE_URLS = [
   "./icons/icon-512.png",
   "./assets/index-DwKcYNWr.css",
   "./assets/three-DGv8e5fE.js",
-  "./assets/index-CeVRIsZS.js"
+  "./assets/index-CipjTJmT.js"
 ];
 
 function matchOwnCache(request) {
   return caches.open(CACHE_NAME).then((cache) => cache.match(request));
 }
 
+function broadcastToClients(message) {
+  if (!self.clients || typeof self.clients.matchAll !== 'function') {
+    return Promise.resolve();
+  }
+  return self.clients
+    .matchAll({ includeUncontrolled: true, type: 'window' })
+    .then((clientList) => {
+      for (const client of clientList) {
+        try {
+          client.postMessage(message);
+        } catch {
+          // Ignore disconnected client windows
+        }
+      }
+    })
+    .catch(() => undefined);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const total = PRECACHE_URLS.length;
+      let cached = 0;
+      for (const url of PRECACHE_URLS) {
+        await cache.add(url);
+        cached += 1;
+        await broadcastToClients({
+          type: 'SW_PRECACHE_PROGRESS',
+          cached,
+          total,
+          buildId: BUILD_ID,
+        });
+      }
+      await broadcastToClients({
+        type: 'SW_OFFLINE_READY',
+        buildId: BUILD_ID,
+      });
     }),
   );
 });
