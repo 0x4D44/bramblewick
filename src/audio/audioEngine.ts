@@ -1,6 +1,6 @@
-import { DEFAULT_PLAYER_SETTINGS, type PlayerSettings } from '../core/types';
+import { DEFAULT_PLAYER_SETTINGS, type PlayerSettings, type SurfaceMaterialSound } from '../core/types';
 
-export type WashSurfaceMaterial = 'ceramic' | 'enamel' | 'copper' | 'wood' | 'terracotta';
+export type WashSurfaceMaterial = SurfaceMaterialSound;
 export type DialogueSpeaker = 'bram' | 'pip' | 'maren';
 
 interface WebkitAudioWindow extends Window {
@@ -16,6 +16,7 @@ const MATERIAL_RESONANCE: Record<
   copper: { baseHz: 690, topHz: 1750, q: 2.35, shimmerHz: 1080, shimmerGain: 0.095 },
   wood: { baseHz: 520, topHz: 1380, q: 1.35, shimmerHz: 780, shimmerGain: 0.055 },
   terracotta: { baseHz: 610, topHz: 1580, q: 1.55, shimmerHz: 1420, shimmerGain: 0.065 },
+  stone: { baseHz: 580, topHz: 1490, q: 1.45, shimmerHz: 1620, shimmerGain: 0.06 },
 };
 
 // Warm cosy Kitchen loop in F major / D minor pentatonic (~82 BPM, 8th-note grid)
