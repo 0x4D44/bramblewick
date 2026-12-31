@@ -476,6 +476,63 @@ describe('BramblewickHud', () => {
     expect(trayEl.classList.contains('is-grid-4')).toBe(false);
     expect(trayEl.querySelectorAll('button').length).toBe(6);
 
+    // 8-gadget tray upgrades cleanly to 2x4 grid
+    hud.setGadgetTray([
+      { gadgetId: 'brass_nozzle', shortLabel: 'Nozzle', icon: '💧', tier: 3, equipped: true },
+      { gadgetId: 'suds_cannon', shortLabel: 'Suds', icon: '🫧', tier: 3, equipped: false },
+      { gadgetId: 'pressure_lance', shortLabel: 'Lance', icon: '🎯', tier: 3, equipped: false },
+      { gadgetId: 'kettle_hopper', shortLabel: 'Hopper', icon: '☁', tier: 3, equipped: false },
+      { gadgetId: 'steam_wand', shortLabel: 'Steam', icon: '♨', tier: 3, equipped: false },
+      { gadgetId: 'whisk_spinner', shortLabel: 'Whisk', icon: '🌀', tier: 3, equipped: false },
+      { gadgetId: 'gale_bellows', shortLabel: 'Gale', icon: '🍃', tier: 2, equipped: false },
+      { gadgetId: 'prism_sprayer', shortLabel: 'Prism', icon: '🌈', tier: 1, equipped: false },
+    ]);
+    expect(trayEl.classList.contains('is-grid-4')).toBe(true);
+    expect(trayEl.querySelectorAll('button').length).toBe(8);
+
+    hud.dispose();
+  });
+
+  it('opens Storybook Ending & Postcard Credits overlay, advances pages, and invokes Keep Playing callback', () => {
+    const onEndingKeepPlaying = vi.fn();
+    const hud = new BramblewickHud(host, createCallbacks({ onEndingKeepPlaying }));
+
+    hud.openEndingOverlay({
+      overallCleanPct: 92,
+      spotlessSurfaces: 94,
+      totalSurfaces: 102,
+      rescuedAnimalsCount: 16,
+      totalAnimalsCount: 16,
+      goldenKettleCharms: 12,
+      totalShrinesCount: 12,
+      curiosFoundCount: 12,
+      totalCuriosCount: 12,
+      mealsTastedCount: 12,
+      mugSwaps: 7,
+    });
+
+    const overlay = host.querySelector('[data-testid="ending-overlay"]') as HTMLElement;
+    expect(overlay.hidden).toBe(false);
+    expect(overlay.textContent).toContain('Honest Soup');
+    expect(overlay.textContent).toContain(PERSONAL_DETAILS.herCup.shortLabel);
+
+    // Page 2 shows real postcard journey stats
+    (host.querySelector('[data-testid="ending-next-btn"]') as HTMLButtonElement).click();
+    const stats = host.querySelector('[data-testid="ending-postcard-stats"]') as HTMLElement;
+    expect(stats.textContent).toContain('16/16 Rescued');
+    expect(stats.textContent).toContain('12/12 Teacups');
+    expect(stats.textContent).toContain('7 Mug Swaps');
+
+    // Page 3 -> Keep Playing closes overlay seamlessly
+    (host.querySelector('[data-testid="ending-next-btn"]') as HTMLButtonElement).click();
+    (host.querySelector('[data-testid="ending-keep-playing-btn"]') as HTMLButtonElement).click();
+    expect(overlay.hidden).toBe(true);
+    expect(onEndingKeepPlaying).toHaveBeenCalledTimes(1);
+
+    // Post-ending Tea Prompt celebrates Her Bee Mug first try!
+    hud.setTeaPrompt({ visible: true, wrongCupServed: false, totalSwaps: 7, endingCompleted: true });
+    expect(host.querySelector('[data-testid="hud-tea-swap-btn"]')?.textContent).toContain('Her Bee Mug');
+
     hud.dispose();
   });
 });

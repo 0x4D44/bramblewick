@@ -22,7 +22,13 @@ export type MusicThemeId =
   | 'mossglass_greenhouse'
   | 'shrine_steamed_glass'
   | 'shrine_whirling_brush'
-  | 'shrine_lantern_grove';
+  | 'shrine_lantern_grove'
+  | 'teapot_peak'
+  | 'shrine_four_winds'
+  | 'shrine_prism_arch'
+  | 'shrine_grand_kettle'
+  | 'roast_climax'
+  | 'ending_lullaby';
 
 interface WebkitAudioWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
@@ -345,6 +351,122 @@ const MUSIC_THEMES: Readonly<Record<MusicThemeId, MusicThemeScore>> = {
       [659.25, null, 783.99, null, null, null, null, null],
     ],
   },
+
+  // Crisp sunlit Teapot Peak highland pipe-flute & harp lilt in D major (~96 BPM)
+  teapot_peak: {
+    bpm: 96,
+    melodyStyle: 'flute',
+    bassBars: [
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null], // D5 highland drone
+      [196.0, null, 246.94, null, 293.66, null, 246.94, null], // G6
+      [164.81, null, 220.0, null, 293.66, null, 220.0, null], // A7sus4
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null], // D5
+      [246.94, null, 293.66, null, 369.99, null, 293.66, null], // Bm7 airy
+      [196.0, null, 246.94, null, 329.63, null, 246.94, null], // Gmaj7
+      [146.83, null, 220.0, null, 293.66, null, 246.94, null], // D6
+      [164.81, null, 220.0, null, 277.18, null, null, null], // A highland cadence
+    ],
+    melodyBars: [
+      [587.33, null, 739.99, null, 880.0, null, 739.99, 659.25],
+      [783.99, null, 739.99, null, 587.33, null, null, null],
+      [659.25, null, 739.99, null, 880.0, null, 987.77, null],
+      [880.0, null, 739.99, null, 587.33, null, null, null],
+      [987.77, null, 880.0, null, 739.99, null, 587.33, null],
+      [783.99, null, 659.25, null, 739.99, null, null, null],
+      [587.33, null, 659.25, null, 739.99, null, 880.0, null],
+      [739.99, null, 587.33, null, null, null, null, null],
+    ],
+  },
+
+  // Breezy pinwheel motif for Shrine 10: Four Winds (~90 BPM)
+  shrine_four_winds: {
+    bpm: 90,
+    melodyStyle: 'pastoral',
+    bassBars: [
+      [196.0, null, 293.66, null, 392.0, null, 293.66, null],
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null],
+      [164.81, null, 246.94, null, 329.63, null, 246.94, null],
+      [196.0, null, 293.66, null, 329.63, null, null, null],
+    ],
+    melodyBars: [
+      [783.99, null, 880.0, null, 987.77, null, 880.0, null],
+      [739.99, null, 659.25, null, 783.99, null, null, null],
+      [880.0, null, 987.77, null, 1174.66, null, 987.77, null],
+      [880.0, null, 783.99, null, null, null, null, null],
+    ],
+  },
+
+  // Sparkling rainbow glass-harp motif for Shrine 11: Prism Arch (~82 BPM)
+  shrine_prism_arch: {
+    bpm: 82,
+    melodyStyle: 'celesta',
+    bassBars: [
+      [130.81, null, 196.0, null, 261.63, null, 246.94, null],
+      [174.61, null, 220.0, null, 261.63, null, 246.94, null],
+      [196.0, null, 246.94, null, 293.66, null, 261.63, null],
+      [130.81, null, 196.0, null, 329.63, null, null, null],
+    ],
+    melodyBars: [
+      [659.25, null, 783.99, null, 1046.5, null, 987.77, null],
+      [880.0, null, 783.99, null, 659.25, null, null, null],
+      [783.99, null, 880.0, null, 987.77, null, 1046.5, null],
+      [987.77, null, 783.99, null, null, null, null, null],
+    ],
+  },
+
+  // Majestic warm Highland copper-kettle hymn for Shrine 12: Grand Kettle (~76 BPM)
+  shrine_grand_kettle: {
+    bpm: 76,
+    melodyStyle: 'kalimba',
+    bassBars: [
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null],
+      [196.0, null, 246.94, null, 293.66, null, 246.94, null],
+      [164.81, null, 220.0, null, 277.18, null, 220.0, null],
+      [146.83, null, 220.0, null, 293.66, null, null, null],
+    ],
+    melodyBars: [
+      [587.33, null, 880.0, null, 1174.66, null, 880.0, null],
+      [987.77, null, 880.0, null, 739.99, null, null, null],
+      [659.25, null, 739.99, null, 880.0, null, 739.99, null],
+      [659.25, null, 587.33, null, null, null, null, null],
+    ],
+  },
+
+  // Joyful whimsical orchestral swell for the 3-Phase Sunday Roast 2.0 Climax (~108 BPM)
+  roast_climax: {
+    bpm: 108,
+    melodyStyle: 'concertina',
+    bassBars: [
+      [146.83, null, 220.0, 293.66, 220.0, null, 293.66, null],
+      [196.0, null, 246.94, 293.66, 246.94, null, 293.66, null],
+      [164.81, null, 220.0, 277.18, 220.0, null, 277.18, null],
+      [146.83, null, 220.0, 293.66, 369.99, null, null, null],
+    ],
+    melodyBars: [
+      [587.33, 659.25, 739.99, null, 880.0, null, 987.77, null],
+      [1174.66, null, 987.77, null, 880.0, null, 739.99, null],
+      [880.0, 987.77, 1108.73, null, 987.77, null, 880.0, null],
+      [1174.66, null, 880.0, null, 739.99, null, null, null],
+    ],
+  },
+
+  // Warm heartfelt fireside lullaby-waltz for the Honest Soup Ending & Postcard Credits (~68 BPM)
+  ending_lullaby: {
+    bpm: 68,
+    melodyStyle: 'celesta',
+    bassBars: [
+      [174.61, null, 261.63, null, 329.63, null, 261.63, null], // Fmaj7
+      [146.83, null, 220.0, null, 261.63, null, 220.0, null], // Dm7
+      [116.54, null, 174.61, null, 220.0, null, 174.61, null], // Bbmaj7
+      [130.81, null, 196.0, null, 261.63, null, null, null], // C6 warm
+    ],
+    melodyBars: [
+      [523.25, null, null, 659.25, 698.46, null, 659.25, null],
+      [587.33, null, 523.25, null, 440.0, null, null, null],
+      [466.16, null, 523.25, null, 587.33, null, 523.25, null],
+      [523.25, null, 440.0, null, null, null, null, null],
+    ],
+  },
 };
 
 function clamp01(v: number): number {
@@ -528,41 +650,65 @@ export class AudioEngine {
     const isHopper = gadgetId === 'kettle_hopper';
     const isSteam = gadgetId === 'steam_wand';
     const isWhisk = gadgetId === 'whisk_spinner';
+    const isGale = gadgetId === 'gale_bellows';
+    const isPrism = gadgetId === 'prism_sprayer';
 
-    // Gentle pitch ascent as surface approaches spotless;
-    // Suds Cannon adds lush lower foam warmth, Pressure Lance tightens into a crisp high-velocity jet,
-    // Steam Wand breathes a warm billowy botanical hiss, and Whisk Spinner swirls with cyclic rotary foam!
+    // Gentle pitch ascent as surface approaches spotless; each of the 8 gadgets has a tactile sonic voice!
     const baseHz = isSuds
       ? mat.baseHz * 0.62
       : isLance
         ? mat.baseHz * 1.34
         : isSteam
           ? mat.baseHz * 1.52
-          : isWhisk
-            ? mat.baseHz * 0.72
-            : isHopper
-              ? mat.baseHz * 0.86
-              : mat.baseHz;
+          : isPrism
+            ? mat.baseHz * 1.65
+            : isGale
+              ? mat.baseHz * 0.54
+              : isWhisk
+                ? mat.baseHz * 0.72
+                : isHopper
+                  ? mat.baseHz * 0.86
+                  : mat.baseHz;
     const topHz = isSuds
       ? mat.topHz * 0.68
       : isLance
         ? mat.topHz * 1.28
         : isSteam
           ? mat.topHz * 1.35
-          : isWhisk
-            ? mat.topHz * 0.82
-            : isHopper
-              ? mat.topHz * 0.92
-              : mat.topHz;
+          : isPrism
+            ? mat.topHz * 1.48
+            : isGale
+              ? mat.topHz * 0.74
+              : isWhisk
+                ? mat.topHz * 0.82
+                : isHopper
+                  ? mat.topHz * 0.92
+                  : mat.topHz;
     const centerHz = baseHz + (topHz - baseHz) * (ratio * 0.78 + p * 0.22);
-    const q = (isSuds ? 1.25 : isLance ? mat.q + 1.45 : isSteam ? 0.92 : isWhisk ? 1.5 : mat.q) + p * 0.75;
-    const targetGain = (isSuds ? 0.145 : isLance ? 0.175 : isSteam ? 0.135 : isWhisk ? 0.16 : 0.16) + p * 0.085;
+    const q =
+      (isSuds
+        ? 1.25
+        : isLance
+          ? mat.q + 1.45
+          : isPrism
+            ? mat.q + 1.9
+            : isGale
+              ? 0.75
+              : isSteam
+                ? 0.92
+                : isWhisk
+                  ? 1.5
+                  : mat.q) +
+      p * 0.75;
+    const targetGain =
+      (isSuds ? 0.145 : isLance ? 0.175 : isPrism ? 0.155 : isGale ? 0.165 : isSteam ? 0.135 : 0.16) +
+      p * 0.085;
 
     this.sprayBandpass.frequency.setTargetAtTime(centerHz, now, 0.055);
     this.sprayBandpass.Q.setTargetAtTime(q, now, 0.06);
     this.sprayLowpass.frequency.setTargetAtTime(
-      (isSuds ? 1650 : isLance ? 3200 : isSteam ? 3600 : isWhisk ? 2050 : 2400) +
-        ratio * (isSuds ? 1400 : isLance ? 2500 : isSteam ? 2100 : 2200),
+      (isSuds ? 1650 : isLance ? 3200 : isPrism ? 4200 : isGale ? 1900 : isSteam ? 3600 : isWhisk ? 2050 : 2400) +
+        ratio * (isSuds ? 1400 : isLance ? 2500 : isPrism ? 2600 : isSteam ? 2100 : 2200),
       now,
       0.06,
     );
@@ -570,12 +716,12 @@ export class AudioEngine {
 
     if (this.sprayLfo && this.sprayLfoDepth) {
       this.sprayLfo.frequency.setTargetAtTime(
-        isSuds ? 12.5 : isLance ? 26 : isSteam ? 6.5 : isWhisk ? 9.5 : 17,
+        isSuds ? 12.5 : isLance ? 26 : isPrism ? 22 : isGale ? 7.5 : isSteam ? 6.5 : isWhisk ? 9.5 : 17,
         now,
         0.08,
       );
       this.sprayLfoDepth.gain.setTargetAtTime(
-        isSuds ? 150 : isLance ? 62 : isSteam ? 110 : isWhisk ? 195 : 85,
+        isSuds ? 150 : isLance ? 62 : isPrism ? 95 : isGale ? 240 : isSteam ? 110 : isWhisk ? 195 : 85,
         now,
         0.08,
       );
@@ -585,23 +731,25 @@ export class AudioEngine {
     const shimmerHz = mat.shimmerHz * (0.94 + ratio * 0.18);
     this.sprayShimmerFilter.frequency.setTargetAtTime(shimmerHz, now, 0.06);
     this.sprayShimmerGain.gain.setTargetAtTime(
-      mat.shimmerGain * (isSuds ? 0.55 : isLance ? 1.28 : isSteam ? 0.72 : 1.0) * (0.4 + ratio * 0.85),
+      mat.shimmerGain *
+        (isSuds ? 0.55 : isPrism ? 1.55 : isLance ? 1.28 : isGale ? 0.65 : isSteam ? 0.72 : 1.0) *
+        (0.4 + ratio * 0.85),
       now,
       0.06,
     );
 
-    // Bubbly scrub pops — extra frothy on Suds/Whisk, brisk on Lance, airy gentle micro-fizz on Steam
+    // Bubbly scrub pops — extra frothy on Suds/Whisk, brisk on Lance/Prism, airy on Steam/Gale
     const popInterval =
       isSuds || isWhisk
         ? 0.082 + (1 - ratio) * 0.04
-        : isLance
-          ? 0.11 + (1 - ratio) * 0.05
-          : isSteam
+        : isLance || isPrism
+          ? 0.1 + (1 - ratio) * 0.05
+          : isSteam || isGale
             ? 0.24 + (1 - ratio) * 0.1
             : 0.17 + (1 - ratio) * 0.08;
     if (now - this.lastBubblePopTime > popInterval) {
       this.lastBubblePopTime = now;
-      this.playBubbleMicroPop(isLance ? Math.min(1, ratio + 0.25) : ratio, isSuds || isWhisk);
+      this.playBubbleMicroPop(isLance || isPrism ? Math.min(1, ratio + 0.3) : ratio, isSuds || isWhisk);
     }
   }
 
@@ -877,6 +1025,83 @@ export class AudioEngine {
   }
 
   /**
+   * Crisp alpine breeze gust whoosh when switching to or firing Gale Bellows.
+   */
+  public playGaleBellowsWhoosh(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(420, now);
+      bp.frequency.exponentialRampToValueAtTime(1480, now + 0.18);
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.36);
+      bp.Q.setValueAtTime(1.2, now);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.13, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.4);
+    }
+    this.scheduleWoodwindFluteNote(ctx, this.sfxGain, 587.33, now + 0.04, 0.24, 0.065);
+  }
+
+  /**
+   * Iridescent crystalline rainbow chord when equipping Prism Sprayer.
+   */
+  public playPrismSprayerChime(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const notes = [659.25, 830.61, 987.77, 1318.51, 1567.98];
+    for (let i = 0; i < notes.length; i += 1) {
+      this.scheduleBellPartial(ctx, this.sfxGain, notes[i], now + i * 0.04, 0.55, 0.075);
+    }
+  }
+
+  /**
+   * Joyful escalating fanfare when each Sunday Roast 2.0 climax phase pops clean (phase 0, 1, 2).
+   */
+  public playClimaxPhasePop(phaseIndex: 0 | 1 | 2): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const chords: readonly (readonly number[])[] = [
+      [587.33, 739.99, 880.0, 1174.66], // Phase 1: Mist Vents cleared
+      [659.25, 830.61, 987.77, 1318.51, 1567.98], // Phase 2: Royal Shell dissolved
+      [587.33, 739.99, 880.0, 1174.66, 1479.98, 1760.0], // Phase 3: Sunday Roast 2.0 powered down!
+    ];
+    const notes = chords[phaseIndex];
+    for (let i = 0; i < notes.length; i += 1) {
+      const t = now + i * 0.062;
+      this.scheduleHarpPluck(ctx, this.sfxGain, notes[i], t, 0.9, 0.13);
+      this.scheduleBellPartial(ctx, this.sfxGain, notes[i] * 2, t + 0.01, 0.55, 0.05);
+    }
+    this.scheduleMarimbaNote(ctx, this.sfxGain, phaseIndex === 2 ? 293.66 : 329.63, now, 0.72, 0.15);
+  }
+
+  /**
+   * Heartfelt warm resolving Fmaj9 harp + right-mug ceramic clink when reaching the Honest Soup Ending.
+   */
+  public playEndingFanfare(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.scheduleBellPartial(ctx, this.sfxGain, 2640, now, 0.24, 0.11);
+    const notes = [349.23, 440.0, 523.25, 659.25, 698.46, 880.0, 1046.5];
+    for (let i = 0; i < notes.length; i += 1) {
+      this.scheduleHarpPluck(ctx, this.sfxGain, notes[i], now + 0.08 + i * 0.095, 1.3, 0.115);
+    }
+  }
+
+  /**
    * Adorable warm toy-like sheep "baa!" for Barnaby the Woolly Lamb (petting & rescue).
    */
   public playSheepBaa(): void {
@@ -1145,6 +1370,78 @@ export class AudioEngine {
         gain.connect(this.sfxGain);
         osc.start(t);
         osc.stop(t + 0.13);
+      }
+      return;
+    }
+
+    if (creatureId === 'highland_calf') {
+      // Adorable warm shaggy Highland calf "moo-oo!"
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.linearRampToValueAtTime(196, now + 0.18);
+      osc.frequency.exponentialRampToValueAtTime(142, now + 0.48);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.06);
+      gain.gain.setValueAtTime(0.09, now + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+      osc.connect(lp);
+      lp.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.52);
+      return;
+    }
+
+    if (creatureId === 'mountain_goat') {
+      // Jaunty highland mountain goat "meh-eh!"
+      const osc = ctx.createOscillator();
+      const vib = ctx.createOscillator();
+      const vibGain = ctx.createGain();
+      const bp = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(385, now);
+      osc.frequency.exponentialRampToValueAtTime(310, now + 0.3);
+      vib.type = 'sine';
+      vib.frequency.setValueAtTime(15, now);
+      vibGain.gain.setValueAtTime(22, now);
+      vib.connect(vibGain);
+      vibGain.connect(osc.frequency);
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(980, now);
+      bp.Q.setValueAtTime(2.8, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.1, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      osc.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      vib.start(now);
+      osc.stop(now + 0.36);
+      vib.stop(now + 0.36);
+      return;
+    }
+
+    if (creatureId === 'pine_marten') {
+      // Nimble alpine pine marten chirp-squeak
+      this.scheduleMarimbaNote(ctx, this.sfxGain, 740, now, 0.08, 0.08);
+      this.scheduleBellPartial(ctx, this.sfxGain, 1480, now + 0.06, 0.1, 0.075);
+      this.scheduleBellPartial(ctx, this.sfxGain, 1760, now + 0.12, 0.12, 0.07);
+      return;
+    }
+
+    if (creatureId === 'meadow_skylark') {
+      // Radiant joyful Larkin skylark ascending trill
+      const notes = [880, 1174.66, 1318.51, 1567.98, 1760.0];
+      for (let i = 0; i < notes.length; i += 1) {
+        const t = now + i * 0.055;
+        this.scheduleWoodwindFluteNote(ctx, this.sfxGain, notes[i], t, 0.13, 0.08);
       }
       return;
     }

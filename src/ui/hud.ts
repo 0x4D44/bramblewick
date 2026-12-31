@@ -16,6 +16,7 @@ import { APP_CHANNEL, IS_PREVIEW } from '../env';
 import type { VirtualStickVisualState } from '../input/inputManager';
 import { AlmanacDrawer, type AlmanacViewModel } from './almanacDrawer';
 import { renderHerCupSvg, renderHisCupSvg, renderSpeakerPortraitSvg } from './cupIcons';
+import { EndingOverlay, type EndingViewModel } from './endingOverlay';
 import { MealsDrawer, type TerribleMealCardModel } from './mealsDrawer';
 import { WorkbenchDrawer, type WorkbenchViewModel } from './workbenchDrawer';
 import './styles.css';
@@ -68,6 +69,7 @@ export interface TeaPromptSnapshot {
   readonly visible: boolean;
   readonly wrongCupServed: boolean;
   readonly totalSwaps: number;
+  readonly endingCompleted?: boolean;
 }
 
 export type BackupParseOutcome =
@@ -100,6 +102,8 @@ export interface HudCallbacks {
   readonly onFastTravel?: (zoneId: ZoneId) => void;
   // Stage 3B Kettle-Jet Hopper 1-thumb cosy hop button callback
   readonly onHopClick?: () => void;
+  // Stage 3D Ending storybook Keep Playing callback
+  readonly onEndingKeepPlaying?: () => void;
 }
 
 function formatShortTime(seconds: number): string {
@@ -144,6 +148,7 @@ export class BramblewickHud {
   private readonly loaderFillEl: HTMLDivElement;
 
   // Top bar elements
+  private readonly topBarEl: HTMLElement;
   private readonly kitchenPctTextEl: HTMLSpanElement;
   private readonly kitchenBarFillEl: HTMLDivElement;
   private readonly dewValueEl: HTMLSpanElement;
@@ -179,6 +184,7 @@ export class BramblewickHud {
   private storageFullToastEl: HTMLDivElement | null = null;
   private backupReminderToastEl: HTMLDivElement | null = null;
   private updateBannerToastEl: HTMLDivElement | null = null;
+  private endingReadyBannerEl: HTMLDivElement | null = null;
   private readonly transientToasts = new Set<HTMLDivElement>();
   private readonly transientToastTimers = new Map<HTMLDivElement, number>();
 
@@ -203,10 +209,11 @@ export class BramblewickHud {
   private readonly sprayBtnEl: HTMLButtonElement;
   private sprayPointerId: number | null = null;
 
-  // Stage 2 & 3A Drawers
+  // Stage 2, 3A & 3D Drawers / Overlays
   private readonly workbenchDrawer: WorkbenchDrawer;
   private readonly mealsDrawer: MealsDrawer;
   private readonly almanacDrawer: AlmanacDrawer;
+  private readonly endingOverlay: EndingOverlay;
 
   // Pause / Settings / Backup drawer
   private readonly modalBackdropEl: HTMLDivElement;
@@ -284,6 +291,7 @@ export class BramblewickHud {
     // -----------------------------------------------------------------------
     const topBar = document.createElement('header');
     topBar.className = 'bw-top-bar';
+    this.topBarEl = topBar;
 
     const topStats = document.createElement('div');
     topStats.className = 'bw-top-stats';
@@ -1013,7 +1021,33 @@ export class BramblewickHud {
       onUiTap: () => this.callbacks.onUiTap?.(),
     });
 
+    this.endingOverlay = new EndingOverlay(this.root, {
+      onKeepPlaying: () => {
+        this.syncModalPauseState();
+        this.callbacks.onEndingKeepPlaying?.();
+      },
+      onUiTap: () => this.callbacks.onUiTap?.(),
+    });
+
+    window.addEventListener('resize', this.handleWindowResize);
     this.applySettings(this.settings);
+    this.syncTopHudClearance();
+  }
+
+  private readonly handleWindowResize = (): void => {
+    this.syncTopHudClearance();
+  };
+
+  /**
+   * Measures the wrapped top HUD bar bottom edge so Target Progress pill &
+   * toast stack NEVER overlap 2-buff / 3-row headers in portrait 834x1194 (#106/#108).
+   */
+  public syncTopHudClearance(): void {
+    const rect = this.topBarEl.getBoundingClientRect();
+    if (rect.height > 0 && rect.bottom > 0) {
+      const clearTop = Math.ceil(rect.bottom + 10);
+      this.root.style.setProperty('--bw-top-hud-clear', `${clearTop}px`);
+    }
   }
 
   public setLoadingProgress(progress01: number, statusText: string): void {
@@ -1152,6 +1186,8 @@ export class BramblewickHud {
     } else {
       this.mealPillEl.hidden = true;
     }
+
+    this.syncTopHudClearance();
   }
 
   public setGadgetTray(items: readonly GadgetTrayItem[]): void {
@@ -1305,8 +1341,62 @@ export class BramblewickHud {
       this.pauseOpen ||
       this.workbenchDrawer.isOpen() ||
       this.mealsDrawer.isOpen() ||
-      this.almanacDrawer.isOpen()
+      this.almanacDrawer.isOpen() ||
+      this.endingOverlay.isOpen()
     );
+  }
+
+  public openEndingOverlay(model: EndingViewModel): void {
+    this.clearTransientToasts();
+    this.hideEndingReadyBanner();
+    if (this.pauseOpen) this.setPauseOpen(false);
+    if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
+    if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
+    if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
+    this.endingOverlay.show(model);
+    this.syncModalPauseState();
+  }
+
+  public closeEndingOverlay(): void {
+    if (!this.endingOverlay.isOpen()) return;
+    this.endingOverlay.close();
+    this.syncModalPauseState();
+  }
+
+  public isEndingOverlayOpen(): boolean {
+    return this.endingOverlay.isOpen();
+  }
+
+  public showClimaxPhaseToast(phaseNum: number, title: string, detail: string): void {
+    const toast = this.createToast(`✨ Climax Phase ${phaseNum}/3 — ${title}: ${detail}`, 'warm', [
+      { label: 'Onward!', primary: true, onClick: () => toast.remove() },
+    ]);
+    toast.dataset.testid = `toast-climax-phase-${phaseNum}`;
+  }
+
+  public showEndingReadyBanner(onGoToKitchen: () => void): void {
+    if (this.endingReadyBannerEl) return;
+    const toast = this.createToast(
+      '🍲 Sunday Roast 2.0 powered down with a daisy on top! Bram has Honest Leek & Potato Soup and your Bee Mug waiting in the Kitchen!',
+      'warm',
+      [
+        {
+          label: 'Join Bram in Kitchen →',
+          primary: true,
+          onClick: () => {
+            this.hideEndingReadyBanner();
+            onGoToKitchen();
+          },
+        },
+      ],
+    );
+    toast.dataset.testid = 'banner-ending-ready';
+    this.endingReadyBannerEl = toast;
+  }
+
+  public hideEndingReadyBanner(): void {
+    this.endingReadyBannerEl?.remove();
+    this.endingReadyBannerEl = null;
   }
 
   public showCreatureRescuedToast(animalName: string, bonusNote: string): void {
@@ -1382,7 +1472,11 @@ export class BramblewickHud {
   public setTeaPrompt(state: TeaPromptSnapshot): void {
     this.teaBtnEl.hidden = !state.visible;
     if (!state.visible) return;
-    if (state.wrongCupServed) {
+    if (state.endingCompleted) {
+      const swapWord = state.totalSwaps === 1 ? 'clink' : 'clinks';
+      this.teaTitleEl.textContent = 'Cheers! Her Bee Mug';
+      this.teaSubEl.textContent = `${PERSONAL_DETAILS.herCup.shortLabel} first try ✨ (${state.totalSwaps} ${swapWord})`;
+    } else if (state.wrongCupServed) {
       this.teaTitleEl.textContent = 'Swap Tea Cups';
       this.teaSubEl.textContent = `Claim ${PERSONAL_DETAILS.herCup.shortLabel} ⇄ ${PERSONAL_DETAILS.hisCup.shortLabel}`;
     } else {
@@ -1630,13 +1724,16 @@ export class BramblewickHud {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    window.removeEventListener('resize', this.handleWindowResize);
     this.clearTransientToasts();
+    this.hideEndingReadyBanner();
     if (this.dialogueHideTimer !== null) window.clearTimeout(this.dialogueHideTimer);
     if (this.saveChipTimer !== null) window.clearTimeout(this.saveChipTimer);
     if (this.smartSwapHideTimer !== null) window.clearTimeout(this.smartSwapHideTimer);
     this.workbenchDrawer.dispose();
     this.mealsDrawer.dispose();
     this.almanacDrawer.dispose();
+    this.endingOverlay.dispose();
     this.root.remove();
   }
 
