@@ -141,6 +141,118 @@ const CREATURE_SPECS: Readonly<
       { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 10, 8), [0.14, 0.44, 0.14]), color: '#9C5465' },
     ],
   },
+
+  // Creature #5: Crusty Flop-Sausage -> Mackerel the Harbour Seal Pup!
+  harbour_seal: {
+    grimeType: 'baked_crust',
+    wanderRadius: 1.45,
+    wanderSpeed: 0.45,
+    hopAmp: 0.04,
+    cleanParts: () => [
+      // Plump silver-blue harbour seal body tapering to cheerful tail flipper
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.26, 14, 10), [0, 0.22, 0.02], [0, 0, 0], [0.95, 0.78, 1.45]), color: '#8EAAB8' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.14, 0.28, 8), [0, 0.16, -0.36], [-Math.PI * 0.45, 0, 0]), color: '#7D99A8' },
+      // Clapping side flippers!
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.18, 5, 8), [-0.26, 0.15, 0.1], [0, 0.3, 1.05]), color: '#7995A4' },
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.18, 5, 8), [0.26, 0.15, 0.1], [0, -0.3, -1.05]), color: '#7995A4' },
+      // Round curious seal head + creamy whisker cheeks + dark shiny nose & big glossy eyes!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.175, 12, 10), [0, 0.38, 0.24]), color: '#9FB9C6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.075, 8, 8), [-0.045, 0.34, 0.37]), color: '#E8EFF2' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.075, 8, 8), [0.045, 0.34, 0.37]), color: '#E8EFF2' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.036, 8, 6), [0, 0.38, 0.42]), color: '#241F1E' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.032, 8, 6), [-0.085, 0.43, 0.35]), color: '#1F1B1A' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.032, 8, 6), [0.085, 0.43, 0.35]), color: '#1F1B1A' },
+    ],
+    grimeParts: () => [
+      // Cracked sun-baked toffee crust shell over Mackerel's plump seal body!
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.35, 1), [0, 0.26, 0.02], [0.2, 0.3, 0], [1.0, 0.85, 1.38]), color: '#6E3B20' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.22, 0), [0, 0.42, 0.22]), color: '#9C6236' },
+    ],
+  },
+
+  // Creature #6: Sooty Waddle-Beak -> Pebble the Puffin Chick!
+  puffin_chick: {
+    grimeType: 'roast_grime',
+    wanderRadius: 1.5,
+    wanderSpeed: 0.65,
+    hopAmp: 0.065,
+    cleanParts: () => [
+      // Tuxedo slate-navy back & warm snowy cream belly
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.22, 12, 10), [0, 0.28, -0.02], [0, 0, 0], [0.95, 1.1, 1.0]), color: '#2D3A4B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.185, 12, 10), [0, 0.26, 0.08], [0, 0, 0], [0.9, 1.05, 0.88]), color: '#FAF5EB' },
+      // Rounded navy wings
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.12, 8, 8), [-0.19, 0.28, -0.01], [0, 0, 0.2], [0.45, 0.95, 1.1]), color: '#253140' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.12, 8, 8), [0.19, 0.28, -0.01], [0, 0, -0.2], [0.45, 0.95, 1.1]), color: '#253140' },
+      // Puffin head + bright white cheek discs + cheerful tangerine-and-gold puffin beak!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.155, 12, 10), [0, 0.49, 0.08]), color: '#2D3A4B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.095, 8, 8), [-0.085, 0.48, 0.14]), color: '#FAF5EB' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.095, 8, 8), [0.085, 0.48, 0.14]), color: '#FAF5EB' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.072, 0.16, 8), [0, 0.47, 0.28], [Math.PI / 2, 0, 0]), color: '#F06A35' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.055, 0.068, 0.04, 8), [0, 0.47, 0.22], [Math.PI / 2, 0, 0]), color: '#F6C84C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.024, 8, 6), [-0.08, 0.52, 0.21]), color: '#1B1918' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.024, 8, 6), [0.08, 0.52, 0.21]), color: '#1B1918' },
+      // Bright orange webbed feet
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.09, 0.04, 0.12), [-0.08, 0.04, 0.04]), color: '#F0753A' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.09, 0.04, 0.12), [0.08, 0.04, 0.04]), color: '#F0753A' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.3, 1), [0, 0.34, 0.02], [0.1, 0.2, 0], [1.0, 1.15, 1.0]), color: '#61341D' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.18, 0), [0, 0.52, 0.08]), color: '#8A522C' },
+    ],
+  },
+
+  // Creature #7: Gravy-Pot Scuttler -> Crumpet the Teacup Hermit Crab!
+  teacup_crab: {
+    grimeType: 'baked_crust',
+    wanderRadius: 1.3,
+    wanderSpeed: 0.78,
+    hopAmp: 0.03,
+    cleanParts: () => [
+      // Tilted pale-blue & cream floral porcelain teacup shell on Crumpet's back!
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.24, 0.16, 0.28, 14), [0, 0.26, -0.06], [-0.42, 0, 0]), color: '#B4E0EC' },
+      { geometry: transformGeometry(new THREE.TorusGeometry(0.23, 0.02, 6, 14), [0, 0.36, -0.11], [Math.PI / 2 - 0.42, 0, 0]), color: '#F4CE65' },
+      { geometry: transformGeometry(new THREE.TorusGeometry(0.095, 0.022, 6, 12), [0.22, 0.28, -0.06]), color: '#FFF7E8' },
+      // Cheerful coral-orange crab body, waving pincers & tall cute eye-stalks peeking out!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.15, 10, 8), [0, 0.14, 0.14], [0, 0, 0], [1.2, 0.75, 0.95]), color: '#EE6F52' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.082, 8, 8), [-0.18, 0.19, 0.26]), color: '#F47C5E' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.082, 8, 8), [0.18, 0.19, 0.26]), color: '#F47C5E' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 6), [-0.06, 0.24, 0.2]), color: '#EE6F52' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 6), [0.06, 0.24, 0.2]), color: '#EE6F52' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.03, 8, 6), [-0.06, 0.3, 0.21]), color: '#221C1A' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.03, 8, 6), [0.06, 0.3, 0.21]), color: '#221C1A' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.32, 1), [0, 0.26, -0.02], [0.2, 0.5, 0], [1.05, 0.95, 1.08]), color: '#6E3B20' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.16, 8, 8), [0, 0.18, 0.2]), color: '#945B32' },
+    ],
+  },
+
+  // Creature #8: Slick Dipper-Tube -> Salty the Coastal Otter!
+  coastal_otter: {
+    grimeType: 'sticky_glaze',
+    wanderRadius: 1.65,
+    wanderSpeed: 0.68,
+    hopAmp: 0.055,
+    cleanParts: () => [
+      // Warm cocoa-chestnut sleek otter body + flat otter rudder tail + creamy tummy bib!
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.17, 0.36, 8, 12), [0, 0.22, 0], [Math.PI * 0.42, 0, 0]), color: '#8C5B3C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 10, 8), [0, 0.22, 0.14], [0, 0, 0], [0.9, 0.85, 1.1]), color: '#F2DEC0' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.12, 0.06, 0.34), [0, 0.13, -0.36], [-0.15, 0, 0]), color: '#784A2F' },
+      // Sweet round otter head + tiny round ears + dark nose + shiny pearl clam held on tummy!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.165, 12, 10), [0, 0.36, 0.24]), color: '#9A6746' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.055, 8, 8), [-0.13, 0.44, 0.2]), color: '#784A2F' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.055, 8, 8), [0.13, 0.44, 0.2]), color: '#784A2F' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.036, 8, 6), [0, 0.36, 0.4]), color: '#241B17' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.025, 8, 6), [-0.075, 0.4, 0.35]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.025, 8, 6), [0.075, 0.4, 0.35]), color: '#1F1815' },
+      // Shiny pale-pearl clam clutched cheerfully in Salty's paws!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.085, 10, 8), [0, 0.2, 0.32], [0, 0, 0], [1.2, 0.65, 0.9]), color: '#FFF7EC' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.32, 12, 10), [0, 0.26, 0.04], [0, 0, 0], [0.95, 0.92, 1.38]), color: '#783F56' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.2, 10, 8), [0, 0.38, 0.22]), color: '#9B5668' },
+    ],
+  },
 };
 
 function lerpAngle(a: number, b: number, t: number): number {

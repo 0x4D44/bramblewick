@@ -62,6 +62,9 @@ export type KitchenPoiKind =
   | 'creature_pet'
   | 'orchard_to_yard'
   | 'orchard_bridge_shortcut'
+  | 'harbour_to_yard'
+  | 'harbour_cliff_shortcut'
+  | 'enter_region'
   | 'enter_shrine'
   | 'sticky_note'
   | 'shrine_charm'
@@ -1304,9 +1307,14 @@ export function buildFarmhouseKitchenScene(
     readonly trimHex: string;
     readonly saucerHex: string;
   }> = [
+    // Lower Shelf: Region 1 Sunmallow Orchard Curio Teacups
     { id: 'curio:orchard_blossom', y: 1.47, z: 0.04, cupHex: '#F9C9D4', trimHex: '#F4CE65', saucerHex: '#FFF6E8' },
     { id: 'curio:orchard_honeycomb', y: 1.47, z: 0.42, cupHex: '#FCE39C', trimHex: '#E09A3E', saucerHex: '#FFF9EC' },
     { id: 'curio:orchard_lavender', y: 1.47, z: 0.8, cupHex: '#D5C3F0', trimHex: '#8FC8AE', saucerHex: '#F8F4FF' },
+    // Upper Shelf: Region 2 Pebblecove Harbour Curio Teacups!
+    { id: 'curio:harbour_seashell', y: 1.85, z: 0.04, cupHex: '#9CE0EC', trimHex: '#FFF3C4', saucerHex: '#F2FCFE' },
+    { id: 'curio:harbour_beacon', y: 1.85, z: 0.42, cupHex: '#F48C78', trimHex: '#F5CA4C', saucerHex: '#FFF6EC' },
+    { id: 'curio:harbour_coral', y: 1.85, z: 0.8, cupHex: '#F8B6A8', trimHex: '#7FD6C8', saucerHex: '#FFF5F2' },
   ];
 
   const rebuildCurioShelfMesh = (foundIds: readonly string[]): void => {

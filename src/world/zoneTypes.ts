@@ -26,7 +26,11 @@ export type WorldZoneId =
   | ZoneId
   | 'sunmallow_orchard'
   | 'shrine_foam_bridge'
-  | 'shrine_three_kettles';
+  | 'shrine_three_kettles'
+  | 'pebblecove_harbour'
+  | 'shrine_cracked_shell'
+  | 'shrine_harbour_rooftops'
+  | 'shrine_singing_bell';
 
 export interface CameraNoGoBox {
   readonly minX: number;
@@ -131,6 +135,46 @@ export function buildCropVisualMeshes(
   const cloudMint = new THREE.Mesh(trackGeo(mergeColoredGeometries(mintParts)), decorMat);
   cloudMint.visible = false;
 
+  // 4. Snap-Pea Pod — springy bright-emerald curled pods on cheerful leafy stems!
+  const peaParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    peaParts.push(
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.02, 0.025, 0.26, 6), [cx, 0.13, cz]), color: '#4E9A4E' },
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.15, 5, 8), [cx - 0.055, 0.21, cz + 0.02], [0.25, 0, 0.55]), color: '#56C468' },
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.15, 5, 8), [cx + 0.055, 0.23, cz - 0.02], [-0.2, 0, -0.52]), color: '#68D978' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.042, 8, 6), [cx, 0.29, cz]), color: '#A6F28A' },
+    );
+  }
+  const snapPea = new THREE.Mesh(trackGeo(mergeColoredGeometries(peaParts)), decorMat);
+  snapPea.visible = false;
+
+  // 5. Puff-Kelp — buoyant sea-teal air-bladder fronds swaying like little toy balloons!
+  const kelpParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    kelpParts.push(
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.018, 0.022, 0.22, 6), [cx - 0.04, 0.11, cz], [0, 0, 0.12]), color: '#2F8F8B' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.018, 0.022, 0.26, 6), [cx + 0.04, 0.13, cz], [0, 0, -0.14]), color: '#2F8F8B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.088, 10, 8), [cx - 0.055, 0.26, cz], [0, 0, 0], [0.95, 1.12, 0.95]), color: '#46C2BD' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.078, 10, 8), [cx + 0.055, 0.3, cz + 0.03], [0, 0, 0], [0.95, 1.15, 0.95]), color: '#7AE3D8' },
+    );
+  }
+  const puffKelp = new THREE.Mesh(trackGeo(mergeColoredGeometries(kelpParts)), decorMat);
+  puffKelp.visible = false;
+
+  // 6. Salt-Fig — glossy plum-violet teardrop figs dusted with white sea-salt sparkles!
+  const figParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    figParts.push(
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.13, 0), [cx, 0.09, cz], [0, 0, 0], [1.25, 0.55, 1.25]), color: '#5D9868' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.095, 10, 8), [cx, 0.2, cz], [0, 0, 0], [0.92, 1.18, 0.92]), color: '#6E3E7A' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.072, 8, 8), [cx + 0.065, 0.17, cz + 0.04], [0, 0, 0], [0.9, 1.15, 0.9]), color: '#854D91' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.028, 6, 6), [cx, 0.295, cz + 0.02]), color: '#FFFDF8' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.024, 6, 6), [cx + 0.065, 0.235, cz + 0.05]), color: '#FFFDF8' },
+    );
+  }
+  const saltFig = new THREE.Mesh(trackGeo(mergeColoredGeometries(figParts)), decorMat);
+  saltFig.visible = false;
+
   const boostGlowMesh = new THREE.Mesh(
     trackGeo(ensureVertexColors(new THREE.RingGeometry(0.58, 0.72, 20), '#7CE8F5')),
     waterMat,
@@ -144,6 +188,9 @@ export function buildCropVisualMeshes(
       fizzberry,
       honey_turnip: honeyTurnip,
       cloud_mint: cloudMint,
+      snap_pea: snapPea,
+      puff_kelp: puffKelp,
+      salt_fig: saltFig,
     },
     boostGlowMesh,
   };

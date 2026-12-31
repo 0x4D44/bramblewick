@@ -27,6 +27,8 @@ export interface MarenRig {
     spraying: boolean,
     aimWorldPoint: THREE.Vector3 | null,
     reducedMotion: boolean,
+    hopHeightOffset?: number,
+    gliding?: boolean,
   ): void;
   dispose(): void;
 }
@@ -285,7 +287,7 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   gaugeNeedle.position.set(0, 0.58, -0.373);
   upperBody.add(gaugeNeedle);
 
-  // Gleaming Golden Kettle Charms dangling cheerfully along Gran's copper backpack rail (up to 3 hero charms for Stage 3A+)!
+  // Gleaming Golden Kettle Charms dangling cheerfully along Gran's copper backpack rails (up to 6 charms batched in 1 draw call!)
   const charmMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#F5CA4C',
@@ -297,23 +299,53 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
       roughness: 0.22,
     }),
   );
-  const charmGeo = trackGeo(
-    mergeColoredGeometries([
-      { geometry: transformGeometry(new THREE.SphereGeometry(0.042, 10, 8), [0, -0.04, 0]), color: '#FFE066' },
-      { geometry: transformGeometry(new THREE.TorusGeometry(0.036, 0.008, 6, 12, Math.PI), [0, 0.0, 0]), color: '#FFF2A8' },
-      { geometry: transformGeometry(new THREE.ConeGeometry(0.015, 0.035, 6), [0.038, -0.032, 0], [0, 0, -0.95]), color: '#FFE880' },
-    ]),
-  );
   const charmSlots: ReadonlyArray<readonly [number, number, number]> = [
     [-0.18, 0.24, -0.31],
     [0.0, 0.21, -0.33],
     [0.18, 0.24, -0.31],
+    [-0.14, 0.13, -0.32],
+    [0.0, 0.11, -0.34],
+    [0.14, 0.13, -0.32],
   ];
-  const kettleCharms: THREE.Mesh[] = charmSlots.map(([cx, cy, cz]) => {
-    const charm = new THREE.Mesh(charmGeo, charmMat);
-    charm.position.set(cx, cy, cz);
-    return charm;
-  });
+  const charmRackGroup = new THREE.Group();
+  upperBody.add(charmRackGroup);
+  let charmRackMesh: THREE.Mesh | null = null;
+  let lastBuiltCharmCount = 0;
+
+  const rebuildCharmRack = (count: number): void => {
+    const visibleCount = Math.max(0, Math.min(charmSlots.length, Math.floor(count)));
+    if (visibleCount === lastBuiltCharmCount) return;
+    lastBuiltCharmCount = visibleCount;
+    if (charmRackMesh) {
+      charmRackGroup.remove(charmRackMesh);
+      charmRackMesh.geometry.dispose();
+      charmRackMesh = null;
+    }
+    if (visibleCount === 0) return;
+    const parts: ColoredGeoPart[] = [];
+    for (let i = 0; i < visibleCount; i += 1) {
+      const [cx, cy, cz] = charmSlots[i];
+      parts.push(
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.038, 10, 8), [cx, cy - 0.036, cz]), color: '#FFE066' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.032, 0.007, 6, 10, Math.PI), [cx, cy, cz]), color: '#FFF2A8' },
+        { geometry: transformGeometry(new THREE.ConeGeometry(0.013, 0.032, 6), [cx + 0.034, cy - 0.03, cz], [0, 0, -0.95]), color: '#FFE880' },
+      );
+    }
+    charmRackMesh = new THREE.Mesh(mergeColoredGeometries(parts), charmMat);
+    charmRackGroup.add(charmRackMesh);
+  };
+
+  // Cosy Kettle-Jet Hopper pastel mint-and-cream umbrella-glide canopy (pops open smoothly while hopping/gliding!)
+  const glideCanopy = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        { geometry: transformGeometry(new THREE.ConeGeometry(0.56, 0.24, 10), [0, 1.48, -0.04]), color: '#9BE3C6' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.54, 0.025, 6, 14), [0, 1.37, -0.04], [Math.PI / 2, 0, 0]), color: '#FFF6E2' },
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.014, 0.014, 0.62, 6), [0, 1.15, -0.18]), color: '#E0AF4E' },
+      ]),
+    ),
+    toyMat,
+  );
 
   // --- Left Arm (1 draw call) ---
   const leftArm = new THREE.Group();
@@ -441,6 +473,14 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         waterLiquidMat.color.set('#D6FFF6');
         waterLiquidMat.emissive.set('#84E6D4');
         nozzleMetal.scale.set(1.42, 1.42, 1.05);
+      } else if (gadgetId === 'pressure_lance') {
+        waterLiquidMat.color.set('#6CF2C2');
+        waterLiquidMat.emissive.set('#3AD49D');
+        nozzleMetal.scale.set(0.76, 0.76, 1.55);
+      } else if (gadgetId === 'kettle_hopper') {
+        waterLiquidMat.color.set('#FFE9A8');
+        waterLiquidMat.emissive.set('#F5BE4C');
+        nozzleMetal.scale.set(1.18, 1.18, 0.92);
       } else {
         waterLiquidMat.color.set('#63CBE0');
         waterLiquidMat.emissive.set('#3CA4BC');
@@ -454,21 +494,14 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     },
     setGoldenCharmCount(count: number): void {
       goldenCharmCount = Math.max(0, count);
-      for (let i = 0; i < kettleCharms.length; i += 1) {
-        const charm = kettleCharms[i];
-        if (goldenCharmCount > i) {
-          if (!charm.parent) upperBody.add(charm);
-        } else if (charm.parent) {
-          upperBody.remove(charm);
-        }
-      }
-      // Subtle celebratory golden shimmer boost once 3-Charm Copper Polish perk activates!
-      charmMat.emissiveIntensity = goldenCharmCount >= 3 ? 0.65 : 0.35;
+      rebuildCharmRack(goldenCharmCount);
+      // Warm golden shimmer intensifies at 3-Charm Copper Polish and 6-Charm Sunny Reservoir!
+      charmMat.emissiveIntensity = goldenCharmCount >= 6 ? 0.85 : goldenCharmCount >= 3 ? 0.65 : 0.35;
     },
     triggerCelebration(): void {
       celebrationTimer = 0.72;
     },
-    update(dtSec, moveSpeedNorm, spraying, aimWorldPoint, reducedMotion): void {
+    update(dtSec, moveSpeedNorm, spraying, aimWorldPoint, reducedMotion, hopHeightOffset = 0, gliding = false): void {
       const dt = Math.min(dtSec, 0.05);
       animTime += dt;
 
@@ -487,10 +520,18 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         const p = 1 - celebrationTimer / 0.72;
         hopY = Math.sin(p * Math.PI) * 0.22 * motionScale;
       }
-      const walkBob = moving
+      const walkBob = moving && hopHeightOffset < 0.05
         ? Math.abs(Math.sin(walkPhase)) * 0.055 * moveSpeedNorm * motionScale
         : Math.sin(animTime * 2.2) * 0.012;
-      bodyPivot.position.y = walkBob + hopY;
+      bodyPivot.position.y = walkBob + hopY + Math.max(0, hopHeightOffset);
+
+      // Show cosy mint umbrella-glide canopy smoothly while airborne/gliding with Kettle-Jet Hopper!
+      if (gliding && hopHeightOffset > 0.15) {
+        if (!glideCanopy.parent) upperBody.add(glideCanopy);
+        glideCanopy.rotation.y = animTime * 0.8 * motionScale;
+      } else if (glideCanopy.parent) {
+        upperBody.remove(glideCanopy);
+      }
 
       waterInside.rotation.z = Math.sin(animTime * 4.2) * (moving ? 0.14 : 0.04) * motionScale;
       gaugeNeedle.rotation.z = spraying
@@ -512,23 +553,38 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         rightArm.rotation.y += (0 - rightArm.rotation.y) * Math.min(1, dt * 8);
       }
 
-      // Gently swing all earned Golden Kettle Charms & slosh backpack sight chamber!
-      for (let i = 0; i < kettleCharms.length; i += 1) {
-        const charm = kettleCharms[i];
-        if (charm.parent) {
-          charm.rotation.z = Math.sin(animTime * 4.6 + i * 1.15) * (moving ? 0.28 : 0.08) * motionScale;
-        }
+      // Gently swing earned Golden Kettle Charms rack!
+      if (charmRackMesh) {
+        charmRackGroup.rotation.z = Math.sin(animTime * 4.6) * (moving ? 0.16 : 0.05) * motionScale;
       }
       if (mk3Trim.parent && !reducedMotion) {
         mk3Trim.rotation.z = animTime * (spraying ? 4.5 : 0.9);
       }
-      const sudsScale = equippedGadget === 'suds_cannon' ? 1.42 : 1.0;
-      nozzleMetal.scale.x += (sudsScale - nozzleMetal.scale.x) * Math.min(1, dt * 10);
+      const targetScaleXY =
+        equippedGadget === 'suds_cannon'
+          ? 1.42
+          : equippedGadget === 'pressure_lance'
+            ? 0.76
+            : equippedGadget === 'kettle_hopper'
+              ? 1.18
+              : 1.0;
+      const targetScaleZ =
+        equippedGadget === 'pressure_lance'
+          ? 1.55
+          : equippedGadget === 'suds_cannon'
+            ? 1.05
+            : 1.0;
+      nozzleMetal.scale.x += (targetScaleXY - nozzleMetal.scale.x) * Math.min(1, dt * 10);
       nozzleMetal.scale.y = nozzleMetal.scale.x;
+      nozzleMetal.scale.z += (targetScaleZ - nozzleMetal.scale.z) * Math.min(1, dt * 10);
 
       nozzleGroup.position.z = 0.28 + (spraying && !reducedMotion ? Math.sin(animTime * 46) * 0.008 : 0);
     },
     dispose(): void {
+      if (charmRackMesh) {
+        charmRackMesh.geometry.dispose();
+        charmRackMesh = null;
+      }
       for (const g of ownedGeos) g.dispose();
       for (const m of ownedMats) m.dispose();
     },

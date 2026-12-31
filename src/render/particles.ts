@@ -24,6 +24,7 @@ export interface KitchenParticleSystem {
   emitTeaClinkBurst(worldPos: THREE.Vector3): void;
   emitHeartBurst(worldPos: THREE.Vector3): void;
   emitCropSplashBurst(worldPos: THREE.Vector3): void;
+  emitKettleHopPuff?(worldPos: THREE.Vector3): void;
   emitPipFirefly(worldPos: THREE.Vector3): void;
   setAmbientKitchenEnabled(enabled: boolean): void;
   setTeaMugAnchors(herMugTop: THREE.Vector3, hisMugTop: THREE.Vector3): void;
@@ -403,15 +404,20 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
 
     jetMesh.visible = true;
     const isSuds = jet.gadgetId === 'suds_cannon';
-    const fanScale = (jet.fanWidthScale ?? 1.0) * (isSuds ? 1.42 : 1.0);
+    const isLance = jet.gadgetId === 'pressure_lance';
+    const fanScale = (jet.fanWidthScale ?? 1.0) * (isSuds ? 1.42 : isLance ? 0.56 : 1.0);
     const cuppa = jet.properCuppa ?? properCuppaActive;
-    jetMat.color.set(isSuds ? '#F3FFF9' : cuppa ? '#E8FCFF' : '#C8F6FF');
+    jetMat.color.set(
+      isSuds ? '#F3FFF9' : isLance ? '#AEFFF2' : cuppa ? '#E8FCFF' : '#C8F6FF',
+    );
 
-    // Compute smooth bright pressurized arc curving clearly from Maren's brass nozzle to target
+    // Compute smooth bright pressurized arc (Pressure Lance fires a crisp high-velocity straighter jet!)
     const start = jet.nozzlePos;
     const end = jet.targetPos;
     const dist = start.distanceTo(end);
-    const arcLift = Math.min(isSuds ? 0.62 : 0.46, (isSuds ? 0.22 : 0.12) + dist * (isSuds ? 0.14 : 0.11));
+    const arcLift = isLance
+      ? Math.min(0.14, 0.03 + dist * 0.025)
+      : Math.min(isSuds ? 0.62 : 0.46, (isSuds ? 0.22 : 0.12) + dist * (isSuds ? 0.14 : 0.11));
 
     _vecC.subVectors(end, start).normalize();
     _side.crossVectors(_vecC, _up);
@@ -615,6 +621,41 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     }
   };
 
+  const emitKettleHopPuff = (worldPos: THREE.Vector3): void => {
+    const steamCount = reducedMotion ? 6 : 14;
+    for (let k = 0; k < steamCount; k += 1) {
+      const ang = (k / steamCount) * Math.PI * 2 + Math.random() * 0.3;
+      const spd = 0.65 + Math.random() * 0.75;
+      spawnSteam(
+        worldPos.x + Math.cos(ang) * 0.16,
+        worldPos.y + 0.12,
+        worldPos.z + Math.sin(ang) * 0.16,
+        Math.cos(ang) * spd,
+        0.45 + Math.random() * 0.65,
+        Math.sin(ang) * spd,
+        0.65 + Math.random() * 0.35,
+        0.98,
+        0.97,
+        0.92,
+      );
+    }
+    for (let k = 0; k < (reducedMotion ? 4 : 10); k += 1) {
+      const ang = Math.random() * Math.PI * 2;
+      spawnSparkle(
+        worldPos.x + Math.cos(ang) * 0.2,
+        worldPos.y + 0.18,
+        worldPos.z + Math.sin(ang) * 0.2,
+        Math.cos(ang) * 0.8,
+        0.85 + Math.random() * 0.6,
+        Math.sin(ang) * 0.8,
+        0.55,
+        1.0,
+        0.88,
+        0.44,
+      );
+    }
+  };
+
   const emitPipFirefly = (worldPos: THREE.Vector3): void => {
     spawnSparkle(
       worldPos.x + (Math.random() - 0.5) * 0.2,
@@ -770,6 +811,7 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     emitTeaClinkBurst,
     emitHeartBurst,
     emitCropSplashBurst,
+    emitKettleHopPuff,
     emitPipFirefly,
     setAmbientKitchenEnabled(enabled) {
       ambientKitchenEnabled = enabled;

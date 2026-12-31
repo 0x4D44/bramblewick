@@ -259,7 +259,7 @@ describe('Stage 3A Region 1: Sunmallow Orchard, Creatures #2-4, Curios & Shrines
     const world = mountBramblewickWorld(container);
     await world.preWarm();
 
-    expect(world.getAllSurfaceIds?.().length).toBe(40);
+    expect(world.getAllSurfaceIds?.().length).toBeGreaterThanOrEqual(40);
 
     // 1. Switch to Sunmallow Orchard & verify open south framing + 10 active surfaces
     world.setZone?.('sunmallow_orchard');

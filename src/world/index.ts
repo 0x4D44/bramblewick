@@ -8,4 +8,8 @@ export * from './shrineTurningWheelScene';
 export * from './sunmallowOrchardScene';
 export * from './shrineFoamBridgeScene';
 export * from './shrineThreeKettlesScene';
+export * from './pebblecoveHarbourScene';
+export * from './shrineCrackedShellScene';
+export * from './shrineHarbourRooftopsScene';
+export * from './shrineSingingBellScene';
 export * from './stage1World';

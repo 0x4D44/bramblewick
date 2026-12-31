@@ -42,9 +42,25 @@ import {
   type KitchenSurfaceEntry,
 } from './kitchenScene';
 import {
+  buildPebblecoveHarbourScene,
+  HARBOUR_CAMERA_PROFILE,
+} from './pebblecoveHarbourScene';
+import {
+  buildShrineCrackedShellScene,
+  SHRINE_CRACKED_SHELL_CAMERA_PROFILE,
+} from './shrineCrackedShellScene';
+import {
   buildShrineFoamBridgeScene,
   SHRINE_FOAM_BRIDGE_CAMERA_PROFILE,
 } from './shrineFoamBridgeScene';
+import {
+  buildShrineHarbourRooftopsScene,
+  SHRINE_HARBOUR_ROOFTOPS_CAMERA_PROFILE,
+} from './shrineHarbourRooftopsScene';
+import {
+  buildShrineSingingBellScene,
+  SHRINE_SINGING_BELL_CAMERA_PROFILE,
+} from './shrineSingingBellScene';
 import {
   buildShrineThreeKettlesScene,
   SHRINE_THREE_KETTLES_CAMERA_PROFILE,
@@ -102,8 +118,12 @@ export interface WorldUpdateContext {
   readonly fanWidthScale?: number;
   /** Multiplier for Maren's walk speed (e.g. 1.2 during Bubble Boots meal buff). */
   readonly moveSpeedMultiplier?: number;
-  /** Active gadget (switches water-jet vs Suds Cannon foam pillows!). */
+  /** Active gadget (switches water-jet, Suds Cannon foam pillows, Pressure Lance stream!). */
   readonly equippedGadget?: GadgetId;
+  /** True when Kettle-Jet Hopper is unlocked (allows 1-thumb cosy steam-hop & glide!). */
+  readonly kettleHopUnlocked?: boolean;
+  /** Multiplier for Kettle-Jet Hopper height (e.g. 1.25 during Feather Hop meal buff). */
+  readonly hopHeightMultiplier?: number;
   /** True when Proper Cuppa buff is active (adds golden steam & spray sparkle). */
   readonly properCuppaActive?: boolean;
   /** Optional override for whether the water jet visually fires this frame. */
@@ -171,9 +191,10 @@ export interface Stage1WorldController {
   /** Hydrates all world visuals from a live GameState. */
   syncFromGameState(gameState: GameState): void;
 
-  // --- Stage 2 & 3A Farming, Gadgets, Creatures, Curio Shelf, Spruce-Ups & Shrines ---
+  // --- Stage 2, 3A & 3B Farming, Gadgets, Creatures, Curio Shelf, Spruce-Ups & Shrines ---
   setEquippedGadget?(gadgetId: GadgetId): void;
   setGadgetTier?(gadgetId: GadgetId, tier: GadgetTier): void;
+  triggerKettleHop?(heightMultiplier?: number): void;
   setGoldenCharmCount?(count: number): void;
   syncCurioTeacups?(foundIds: readonly string[]): void;
   syncFarmBeds?(beds: readonly FarmBedState[]): void;
@@ -209,16 +230,27 @@ export interface Stage1WorldController {
 
 export type Stage2WorldController = Stage1WorldController;
 export type Stage3AWorldController = Stage1WorldController;
+export type Stage3BWorldController = Stage1WorldController;
 
 const MAREN_MOVE_SPEED = 2.65;
 const MAREN_COLLISION_RADIUS = 0.36;
 const MAX_WASH_RANGE = 5.6;
+const PRESSURE_LANCE_RANGE = 9.5;
 const CAMERA_MIN_PITCH = 0.14;
 const CAMERA_MAX_PITCH = 0.92;
 
 const ZONE_PROFILES: Readonly<
   Record<
-    'kitchen' | 'farmstead_yard' | 'shrine_turning_wheel' | 'sunmallow_orchard' | 'shrine_foam_bridge' | 'shrine_three_kettles',
+    | 'kitchen'
+    | 'farmstead_yard'
+    | 'shrine_turning_wheel'
+    | 'sunmallow_orchard'
+    | 'shrine_foam_bridge'
+    | 'shrine_three_kettles'
+    | 'pebblecove_harbour'
+    | 'shrine_cracked_shell'
+    | 'shrine_harbour_rooftops'
+    | 'shrine_singing_bell',
     ZoneCameraProfile
   >
 > = {
@@ -267,6 +299,10 @@ const ZONE_PROFILES: Readonly<
   sunmallow_orchard: ORCHARD_CAMERA_PROFILE,
   shrine_foam_bridge: SHRINE_FOAM_BRIDGE_CAMERA_PROFILE,
   shrine_three_kettles: SHRINE_THREE_KETTLES_CAMERA_PROFILE,
+  pebblecove_harbour: HARBOUR_CAMERA_PROFILE,
+  shrine_cracked_shell: SHRINE_CRACKED_SHELL_CAMERA_PROFILE,
+  shrine_harbour_rooftops: SHRINE_HARBOUR_ROOFTOPS_CAMERA_PROFILE,
+  shrine_singing_bell: SHRINE_SINGING_BELL_CAMERA_PROFILE,
 };
 
 function getZoneProfile(zone: WorldZoneId): ZoneCameraProfile {
@@ -275,13 +311,17 @@ function getZoneProfile(zone: WorldZoneId): ZoneCameraProfile {
   if (zone === 'sunmallow_orchard' || zone === 'orchard_main') return ZONE_PROFILES.sunmallow_orchard;
   if (zone === 'shrine_foam_bridge') return ZONE_PROFILES.shrine_foam_bridge;
   if (zone === 'shrine_three_kettles') return ZONE_PROFILES.shrine_three_kettles;
+  if (zone === 'pebblecove_harbour' || zone === 'harbour_main') return ZONE_PROFILES.pebblecove_harbour;
+  if (zone === 'shrine_cracked_shell') return ZONE_PROFILES.shrine_cracked_shell;
+  if (zone === 'shrine_harbour_rooftops') return ZONE_PROFILES.shrine_harbour_rooftops;
+  if (zone === 'shrine_singing_bell') return ZONE_PROFILES.shrine_singing_bell;
   return ZONE_PROFILES.farmstead_yard;
 }
 
 /**
  * Mounts the complete Bramblewick multi-zone 3D world (Stage 1 Kitchen +
- * Stage 2 Farmstead Yard & Shrine 1 + Stage 3A Sunmallow Orchard & Shrines 2–3)
- * into `container`.
+ * Stage 2 Farmstead Yard & Shrine 1 + Stage 3A Sunmallow Orchard & Shrines 2–3 +
+ * Stage 3B Pebblecove Harbour & Shrines 4–6) into `container`.
  */
 export function mountStage1World(
   container: HTMLElement,
@@ -292,13 +332,19 @@ export function mountStage1World(
   let properCuppaActive = false;
   let equippedGadget: GadgetId = 'brass_nozzle';
   let activeZone: WorldZoneId = options.initialZone ?? 'kitchen';
+  let kettleHopHeight = 0;
+  let kettleHopVel = 0;
 
-  // Local mirrored creature wash states for raycast hit reporting across Yard + Orchard!
+  // Local mirrored creature wash states for raycast hit reporting across Yard + Orchard + Harbour!
   const creatureMirror = new Map<CreatureId, { rescued: boolean; washProgress: number }>([
     ['wool_lamb', { rescued: false, washProgress: 0 }],
     ['speckled_hen', { rescued: false, washProgress: 0 }],
     ['hedge_piglet', { rescued: false, washProgress: 0 }],
     ['orchard_bunny', { rescued: false, washProgress: 0 }],
+    ['harbour_seal', { rescued: false, washProgress: 0 }],
+    ['puffin_chick', { rescued: false, washProgress: 0 }],
+    ['teacup_crab', { rescued: false, washProgress: 0 }],
+    ['coastal_otter', { rescued: false, washProgress: 0 }],
   ]);
 
   const scene = new THREE.Scene();
@@ -317,6 +363,10 @@ export function mountStage1World(
   const orchard = buildSunmallowOrchardScene(textures, options.surfaceOverrides);
   const shrineFoam = buildShrineFoamBridgeScene(textures, options.surfaceOverrides);
   const shrineKettles = buildShrineThreeKettlesScene(textures, options.surfaceOverrides);
+  const harbour = buildPebblecoveHarbourScene(textures, options.surfaceOverrides);
+  const shrineShell = buildShrineCrackedShellScene(textures, options.surfaceOverrides);
+  const shrineRooftops = buildShrineHarbourRooftopsScene(textures, options.surfaceOverrides);
+  const shrineBell = buildShrineSingingBellScene(textures, options.surfaceOverrides);
 
   scene.add(
     kitchen.root,
@@ -325,6 +375,10 @@ export function mountStage1World(
     orchard.root,
     shrineFoam.root,
     shrineKettles.root,
+    harbour.root,
+    shrineShell.root,
+    shrineRooftops.root,
+    shrineBell.root,
   );
 
   const lighting = createKitchenLightingRig();
@@ -348,7 +402,7 @@ export function mountStage1World(
   pip.root.position.set(kitchen.marenSpawn.x - 1.05, 0, kitchen.marenSpawn.z + 0.55);
   scene.add(pip.root);
 
-  // Unified lookup map across ALL 40 Stage 1–3A surfaces!
+  // Unified lookup map across ALL 59 Stage 1–3B surfaces!
   const allSurfaces = new Map<string, KitchenSurfaceEntry>();
   const surfaceZoneOwner = new Map<string, WorldZoneId>();
   const registerZoneSurfaces = (zoneId: WorldZoneId, map: ReadonlyMap<string, KitchenSurfaceEntry>): void => {
@@ -363,6 +417,10 @@ export function mountStage1World(
   registerZoneSurfaces('sunmallow_orchard', orchard.surfaces);
   registerZoneSurfaces('shrine_foam_bridge', shrineFoam.surfaces);
   registerZoneSurfaces('shrine_three_kettles', shrineKettles.surfaces);
+  registerZoneSurfaces('pebblecove_harbour', harbour.surfaces);
+  registerZoneSurfaces('shrine_cracked_shell', shrineShell.surfaces);
+  registerZoneSurfaces('shrine_harbour_rooftops', shrineRooftops.surfaces);
+  registerZoneSurfaces('shrine_singing_bell', shrineBell.surfaces);
 
   const renderer = new BramblewickRenderer(container, {
     frameRatePreference: options.initialSettings?.frameRatePreference ?? 'auto_120',
@@ -373,6 +431,10 @@ export function mountStage1World(
       orchard.reuploadAllMasksToGpu();
       shrineFoam.reuploadAllMasksToGpu();
       shrineKettles.reuploadAllMasksToGpu();
+      harbour.reuploadAllMasksToGpu();
+      shrineShell.reuploadAllMasksToGpu();
+      shrineRooftops.reuploadAllMasksToGpu();
+      shrineBell.reuploadAllMasksToGpu();
     },
   });
 
@@ -413,12 +475,17 @@ export function mountStage1World(
 
   function applyZoneVisibilityAndAtmosphere(zone: WorldZoneId): void {
     const isOrchard = zone === 'sunmallow_orchard' || zone === 'orchard_main';
+    const isHarbour = zone === 'pebblecove_harbour' || zone === 'harbour_main';
     kitchen.root.visible = zone === 'kitchen';
     yard.root.visible = zone === 'farmstead_yard';
     shrine.root.visible = zone === 'shrine_turning_wheel';
     orchard.root.visible = isOrchard;
     shrineFoam.root.visible = zone === 'shrine_foam_bridge';
     shrineKettles.root.visible = zone === 'shrine_three_kettles';
+    harbour.root.visible = isHarbour;
+    shrineShell.root.visible = zone === 'shrine_cracked_shell';
+    shrineRooftops.root.visible = zone === 'shrine_harbour_rooftops';
+    shrineBell.root.visible = zone === 'shrine_singing_bell';
     particles.setAmbientKitchenEnabled(zone === 'kitchen');
     const profile = getZoneProfile(zone);
     bgColor.set(profile.bgHex);
@@ -471,6 +538,42 @@ export function mountStage1World(
         obstacles: shrineKettles.obstacles,
         roomBounds: shrineKettles.roomBounds,
         pois: shrineKettles.pois,
+      };
+    }
+    if (activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main') {
+      return {
+        surfaces: harbour.surfaces,
+        washableMeshes: harbour.washableMeshes,
+        obstacles: harbour.obstacles,
+        roomBounds: harbour.roomBounds,
+        pois: harbour.pois,
+      };
+    }
+    if (activeZone === 'shrine_cracked_shell') {
+      return {
+        surfaces: shrineShell.surfaces,
+        washableMeshes: shrineShell.washableMeshes,
+        obstacles: shrineShell.obstacles,
+        roomBounds: shrineShell.roomBounds,
+        pois: shrineShell.pois,
+      };
+    }
+    if (activeZone === 'shrine_harbour_rooftops') {
+      return {
+        surfaces: shrineRooftops.surfaces,
+        washableMeshes: shrineRooftops.washableMeshes,
+        obstacles: shrineRooftops.obstacles,
+        roomBounds: shrineRooftops.roomBounds,
+        pois: shrineRooftops.pois,
+      };
+    }
+    if (activeZone === 'shrine_singing_bell') {
+      return {
+        surfaces: shrineBell.surfaces,
+        washableMeshes: shrineBell.washableMeshes,
+        obstacles: shrineBell.obstacles,
+        roomBounds: shrineBell.roomBounds,
+        pois: shrineBell.pois,
       };
     }
     return {
@@ -585,8 +688,13 @@ export function mountStage1World(
     };
   }
 
+  function getEffectiveWashRange(): number {
+    return equippedGadget === 'pressure_lance' ? PRESSURE_LANCE_RANGE : MAX_WASH_RANGE;
+  }
+
   function raycastAtNdc(ndcX: number, ndcY: number): THREE.Intersection | null {
     const zData = getActiveZoneData();
+    const maxRange = getEffectiveWashRange();
     _rayHits.length = 0;
     _ndc.set(Math.max(-1, Math.min(1, ndcX)), Math.max(-1, Math.min(1, ndcY)));
     raycaster.setFromCamera(_ndc, camera);
@@ -595,7 +703,7 @@ export function mountStage1World(
     const marenPos = maren.root.position;
     for (let i = 0; i < _rayHits.length; i += 1) {
       const hit = _rayHits[i];
-      if (hit.point.distanceTo(marenPos) <= MAX_WASH_RANGE) {
+      if (hit.point.distanceTo(marenPos) <= maxRange) {
         return hit;
       }
     }
@@ -604,8 +712,14 @@ export function mountStage1World(
 
   function raycastCreatureAtNdc(ndcX: number, ndcY: number): CreatureAimHit | null {
     const isOrchard = activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main';
-    if (activeZone !== 'farmstead_yard' && !isOrchard) return null;
-    const targets = activeZone === 'farmstead_yard' ? _creatureRayTargets : orchard.getCreatureWashMeshes();
+    const isHarbour = activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main';
+    if (activeZone !== 'farmstead_yard' && !isOrchard && !isHarbour) return null;
+    const targets =
+      activeZone === 'farmstead_yard'
+        ? _creatureRayTargets
+        : isOrchard
+          ? orchard.getCreatureWashMeshes()
+          : harbour.getCreatureWashMeshes();
     if (targets.length === 0) return null;
 
     _rayHits.length = 0;
@@ -615,7 +729,7 @@ export function mountStage1World(
     if (_rayHits.length === 0) return null;
     const hit = _rayHits[0];
     const dist = hit.point.distanceTo(maren.root.position);
-    if (dist > MAX_WASH_RANGE) return null;
+    if (dist > getEffectiveWashRange()) return null;
     const cid = (hit.object.userData.creatureId as CreatureId | undefined) ?? 'wool_lamb';
     const st = creatureMirror.get(cid);
     return {
@@ -629,7 +743,8 @@ export function mountStage1World(
 
   function pickCreatureTarget(input: FrameInputState): CreatureAimHit | null {
     const isOrchard = activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main';
-    if (activeZone !== 'farmstead_yard' && !isOrchard) return null;
+    const isHarbour = activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main';
+    if (activeZone !== 'farmstead_yard' && !isOrchard && !isHarbour) return null;
 
     if (input.directAimActive) {
       const hit = raycastCreatureAtNdc(input.aimNdcX, input.aimNdcY);
@@ -643,7 +758,9 @@ export function mountStage1World(
       const candidateIds: readonly CreatureId[] =
         activeZone === 'farmstead_yard'
           ? ['wool_lamb']
-          : ['speckled_hen', 'hedge_piglet', 'orchard_bunny'];
+          : isOrchard
+            ? ['speckled_hen', 'hedge_piglet', 'orchard_bunny']
+            : ['harbour_seal', 'puffin_chick', 'teacup_crab', 'coastal_otter'];
       _forward.set(Math.sin(playerYaw), 0, Math.cos(playerYaw));
       let bestHit: CreatureAimHit | null = null;
       let bestDist = Infinity;
@@ -654,10 +771,12 @@ export function mountStage1World(
         const pos =
           cid === 'wool_lamb'
             ? yard.barnaby.getWorldPosition(_tmpVec)
-            : orchard.getCreatureWorldPosition(cid, _tmpVec);
+            : isOrchard
+              ? orchard.getCreatureWorldPosition(cid, _tmpVec)
+              : harbour.getCreatureWorldPosition(cid, _tmpVec);
         if (!pos) continue;
         const dist = pos.distanceTo(maren.root.position);
-        if (dist > MAX_WASH_RANGE * 0.72 || dist >= bestDist) continue;
+        if (dist > getEffectiveWashRange() * 0.72 || dist >= bestDist) continue;
         const dx = pos.x - maren.root.position.x;
         const dz = pos.z - maren.root.position.z;
         const flatLen = Math.max(0.001, Math.hypot(dx, dz));
@@ -763,6 +882,10 @@ export function mountStage1World(
     if (owner === 'sunmallow_orchard') return orchard.findDirtyWorldPoint(surfaceId, out, uvOverride);
     if (owner === 'shrine_foam_bridge') return shrineFoam.findDirtyWorldPoint(surfaceId, out, uvOverride);
     if (owner === 'shrine_three_kettles') return shrineKettles.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'pebblecove_harbour') return harbour.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_cracked_shell') return shrineShell.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_harbour_rooftops') return shrineRooftops.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_singing_bell') return shrineBell.findDirtyWorldPoint(surfaceId, out, uvOverride);
     return false;
   }
 
@@ -821,13 +944,17 @@ export function mountStage1World(
       updateCameraImmediate();
       lighting.focusShadowsOn(maren.root.position.x, maren.root.position.z);
       onProgress?.(0.65, 'Polishing the copper nozzle...');
-      // Temporarily show ALL 6 Stage 1–3A zones during shader compile so zero mid-game hitch occurs on any zone switch!
+      // Temporarily show ALL 10 Stage 1–3B zones during shader compile so zero mid-game hitch occurs on any zone switch!
       kitchen.root.visible = true;
       yard.root.visible = true;
       shrine.root.visible = true;
       orchard.root.visible = true;
       shrineFoam.root.visible = true;
       shrineKettles.root.visible = true;
+      harbour.root.visible = true;
+      shrineShell.root.visible = true;
+      shrineRooftops.root.visible = true;
+      shrineBell.root.visible = true;
       renderer.preWarmShaders(scene, camera);
       applyZoneVisibilityAndAtmosphere(activeZone);
       renderer.renderFrame(scene, camera, 1 / 60, 0);
@@ -837,6 +964,8 @@ export function mountStage1World(
     setZone(zoneId: WorldZoneId, spawnOverride?: { readonly position: Vec3Tuple; readonly yawRad: number }): void {
       const prevZone = activeZone;
       activeZone = zoneId;
+      kettleHopHeight = 0;
+      kettleHopVel = 0;
       applyZoneVisibilityAndAtmosphere(zoneId);
       const profile = getZoneProfile(zoneId);
       cameraPitch = profile.defaultPitch;
@@ -872,14 +1001,34 @@ export function mountStage1World(
       } else if (zoneId === 'shrine_three_kettles') {
         maren.root.position.copy(shrineKettles.spawnPoint);
         playerYaw = shrineKettles.spawnYaw;
-      } else {
-        if (prevZone === 'farmstead_yard') {
-          maren.root.position.set(3.2, 0, -1.05);
-          playerYaw = -Math.PI / 2;
+      } else if (zoneId === 'pebblecove_harbour' || zoneId === 'harbour_main') {
+        if (prevZone === 'shrine_cracked_shell') {
+          maren.root.position.copy(harbour.spawnFromShrine4);
+          playerYaw = Math.PI * 0.5;
+        } else if (prevZone === 'shrine_harbour_rooftops') {
+          maren.root.position.copy(harbour.spawnFromShrine5);
+          playerYaw = 0;
+        } else if (prevZone === 'shrine_singing_bell') {
+          maren.root.position.copy(harbour.spawnFromShrine6);
+          playerYaw = -Math.PI * 0.5;
         } else {
-          maren.root.position.copy(kitchen.marenSpawn);
-          playerYaw = kitchen.marenSpawnYaw;
+          maren.root.position.copy(harbour.spawnDefault);
+          playerYaw = harbour.spawnDefaultYaw;
         }
+      } else if (zoneId === 'shrine_cracked_shell') {
+        maren.root.position.copy(shrineShell.spawnPoint);
+        playerYaw = shrineShell.spawnYaw;
+      } else if (zoneId === 'shrine_harbour_rooftops') {
+        maren.root.position.copy(shrineRooftops.spawnPoint);
+        playerYaw = shrineRooftops.spawnYaw;
+      } else if (zoneId === 'shrine_singing_bell') {
+        maren.root.position.copy(shrineBell.spawnPoint);
+        playerYaw = shrineBell.spawnYaw;
+      } else {
+        // #83 polish: always welcome Maren cleanly in open Kitchen center-south (0.4, 1.5) facing North
+        // so Kitchen fast-travel & Dutch Door returns frame the full Kitchen, Tea Table & Trophy Tea-Shelf!
+        maren.root.position.set(0.4, 0, 1.5);
+        playerYaw = Math.PI;
       }
 
       const zData = getActiveZoneData();
@@ -891,16 +1040,15 @@ export function mountStage1World(
           prevZone === 'shrine_turning_wheel' || prevZone === 'sunmallow_orchard' || prevZone === 'orchard_main'
             ? 0.55
             : 0.18;
-      } else if (zoneId === 'sunmallow_orchard' || zoneId === 'orchard_main') {
-        cameraYaw = profile.defaultYaw;
       } else if (
-        zoneId === 'shrine_turning_wheel' ||
-        zoneId === 'shrine_foam_bridge' ||
-        zoneId === 'shrine_three_kettles'
+        zoneId === 'sunmallow_orchard' ||
+        zoneId === 'orchard_main' ||
+        zoneId === 'pebblecove_harbour' ||
+        zoneId === 'harbour_main'
       ) {
-        cameraYaw = 0.0;
+        cameraYaw = profile.defaultYaw;
       } else {
-        cameraYaw = prevZone === 'farmstead_yard' ? Math.PI * 0.5 : 0.0;
+        cameraYaw = 0.0;
       }
       pip.root.position.set(maren.root.position.x - 0.9, 0, maren.root.position.z + 0.5);
       updateCameraImmediate();
@@ -916,6 +1064,10 @@ export function mountStage1World(
       if (zoneId === 'sunmallow_orchard' || zoneId === 'orchard_main') return Array.from(orchard.surfaces.keys());
       if (zoneId === 'shrine_foam_bridge') return Array.from(shrineFoam.surfaces.keys());
       if (zoneId === 'shrine_three_kettles') return Array.from(shrineKettles.surfaces.keys());
+      if (zoneId === 'pebblecove_harbour' || zoneId === 'harbour_main') return Array.from(harbour.surfaces.keys());
+      if (zoneId === 'shrine_cracked_shell') return Array.from(shrineShell.surfaces.keys());
+      if (zoneId === 'shrine_harbour_rooftops') return Array.from(shrineRooftops.surfaces.keys());
+      if (zoneId === 'shrine_singing_bell') return Array.from(shrineBell.surfaces.keys());
       return Array.from(kitchen.surfaces.keys());
     },
 
@@ -993,11 +1145,26 @@ export function mountStage1World(
       }
       maren.root.rotation.y = playerYaw;
 
-      // 5. Update Maren, Pip, and active zone diorama (Bram / Barnaby / Crops / Waterwheels!)
+      // 5. Update Maren (incl. cosy Kettle-Jet Hopper steam-hop & glide!), Pip, and active zone diorama!
+      if (input.hopPressed && (context?.kettleHopUnlocked || equippedGadget === 'kettle_hopper') && kettleHopHeight <= 0.05) {
+        controller.triggerKettleHop?.(context?.hopHeightMultiplier ?? 1.0);
+      }
+      if (kettleHopHeight > 0 || kettleHopVel > 0) {
+        // Soft buoyant umbrella glide on descent!
+        const gravity = kettleHopVel > 0 ? 11.5 : 3.2;
+        kettleHopVel -= gravity * dt;
+        kettleHopHeight += kettleHopVel * dt;
+        if (kettleHopHeight <= 0) {
+          kettleHopHeight = 0;
+          kettleHopVel = 0;
+        }
+      }
+      const isGliding = kettleHopHeight > 0.15 && kettleHopVel <= 0;
+
       const aimWorldOrNull = activeAimPt
         ? _aimWorld.set(activeAimPt.x, activeAimPt.y, activeAimPt.z)
         : null;
-      maren.update(dt, moveMag, input.spraying, aimWorldOrNull, reducedMotion);
+      maren.update(dt, moveMag, input.spraying, aimWorldOrNull, reducedMotion, kettleHopHeight, isGliding);
       pip.update(dt, maren.root.position, playerYaw, reducedMotion, (pos) => {
         particles.emitPipFirefly(pos);
       });
@@ -1019,6 +1186,17 @@ export function mountStage1World(
         shrineFoam.update(dt, reducedMotion);
       } else if (activeZone === 'shrine_three_kettles') {
         shrineKettles.update(dt, reducedMotion);
+      } else if (activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main') {
+        harbour.update(dt, maren.root.position, reducedMotion, (pos) => {
+          particles.emitSpotlessBurst(pos, 0.75);
+          particles.emitHeartBurst(pos);
+        });
+      } else if (activeZone === 'shrine_cracked_shell') {
+        shrineShell.update(dt, reducedMotion);
+      } else if (activeZone === 'shrine_harbour_rooftops') {
+        shrineRooftops.update(dt, reducedMotion);
+      } else if (activeZone === 'shrine_singing_bell') {
+        shrineBell.update(dt, reducedMotion);
       } else {
         shrine.update(dt, reducedMotion);
       }
@@ -1159,9 +1337,14 @@ export function mountStage1World(
         else if (owner === 'sunmallow_orchard') orchard.triggerSurfaceBounce(surfaceId);
         else if (owner === 'shrine_foam_bridge') shrineFoam.triggerSurfaceBounce(surfaceId);
         else if (owner === 'shrine_three_kettles') shrineKettles.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'pebblecove_harbour') harbour.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_cracked_shell') shrineShell.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_harbour_rooftops') shrineRooftops.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_singing_bell') shrineBell.triggerSurfaceBounce(surfaceId);
         const matchesActive =
           owner === activeZone ||
-          (owner === 'sunmallow_orchard' && activeZone === 'orchard_main');
+          (owner === 'sunmallow_orchard' && activeZone === 'orchard_main') ||
+          (owner === 'pebblecove_harbour' && activeZone === 'harbour_main');
         if (matchesActive) {
           particles.emitSpotlessBurst(entry.worldCenter, entry.celebrationRadius);
           maren.triggerCelebration();
@@ -1267,6 +1450,7 @@ export function mountStage1World(
       kitchen.syncCurioTeacups?.(save.curioTeacupsFound);
       yard.syncFarmBeds(save.farmBeds);
       orchard.syncFarmBeds(save.farmBeds);
+      harbour.syncFarmBeds(save.farmBeds);
       yard.syncFarmSpruceUps(save.farmSpruceUps);
       yard.setOrchardGateOpen(
         save.unlockedShortcuts.includes('orchard_gate') ||
@@ -1283,8 +1467,11 @@ export function mountStage1World(
       shrine.syncShrineState(save.shrines.shrine_turning_wheel, cleanedSet);
       shrineFoam.syncShrineState(save.shrines.shrine_foam_bridge, save.cleanedSurfaceIds);
       shrineKettles.syncShrineState(save.shrines.shrine_three_kettles, save.cleanedSurfaceIds);
+      shrineShell.syncShrineState(save.shrines.shrine_cracked_shell, save.cleanedSurfaceIds);
+      shrineRooftops.syncShrineState(save.shrines.shrine_harbour_rooftops, save.cleanedSurfaceIds);
+      shrineBell.syncShrineState(save.shrines.shrine_singing_bell, save.cleanedSurfaceIds);
 
-      // Restore active zone from schema v2/v3 SaveData
+      // Restore active zone from schema v2/v3/v4 SaveData
       const savedZone = save.player.zoneId as WorldZoneId | undefined;
       if (
         savedZone === 'kitchen' ||
@@ -1293,7 +1480,12 @@ export function mountStage1World(
         savedZone === 'sunmallow_orchard' ||
         savedZone === 'orchard_main' ||
         savedZone === 'shrine_foam_bridge' ||
-        savedZone === 'shrine_three_kettles'
+        savedZone === 'shrine_three_kettles' ||
+        savedZone === 'pebblecove_harbour' ||
+        savedZone === 'harbour_main' ||
+        savedZone === 'shrine_cracked_shell' ||
+        savedZone === 'shrine_harbour_rooftops' ||
+        savedZone === 'shrine_singing_bell'
       ) {
         activeZone = savedZone;
         applyZoneVisibilityAndAtmosphere(activeZone);
@@ -1328,6 +1520,12 @@ export function mountStage1World(
       maren.setGadgetTier?.(gadgetId, tier);
     },
 
+    triggerKettleHop(heightMultiplier = 1.0): void {
+      kettleHopVel = 5.4 * Math.max(0.8, Math.min(1.6, heightMultiplier));
+      kettleHopHeight = Math.max(kettleHopHeight, 0.08);
+      particles.emitKettleHopPuff?.(maren.root.position);
+    },
+
     setGoldenCharmCount(count: number): void {
       maren.setGoldenCharmCount(count);
     },
@@ -1339,6 +1537,7 @@ export function mountStage1World(
     syncFarmBeds(beds: readonly FarmBedState[]): void {
       yard.syncFarmBeds(beds);
       orchard.syncFarmBeds(beds);
+      harbour.syncFarmBeds(beds);
     },
 
     emitCropSplash(bedId: string): void {
@@ -1350,6 +1549,11 @@ export function mountStage1World(
       const orchardVis = orchard.farmBeds.get(bedId);
       if (orchardVis && (activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main')) {
         particles.emitCropSplashBurst(orchardVis.center);
+        return;
+      }
+      const harbourVis = harbour.farmBeds.get(bedId);
+      if (harbourVis && (activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main')) {
+        particles.emitCropSplashBurst(harbourVis.center);
       }
     },
 
@@ -1359,6 +1563,7 @@ export function mountStage1World(
         yard.barnaby.syncState(state.washProgress, state.rescued);
       } else {
         orchard.syncCreature(creatureId, state);
+        harbour.syncCreature(creatureId, state);
         yard.syncRescuedCreature(creatureId, state);
       }
     },
@@ -1386,7 +1591,9 @@ export function mountStage1World(
       const pos =
         activeZone === 'farmstead_yard'
           ? yard.getCreatureWorldPosition(creatureId, _tmpVec)
-          : orchard.getCreatureWorldPosition(creatureId, _tmpVec);
+          : activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main'
+            ? harbour.getCreatureWorldPosition(creatureId, _tmpVec)
+            : orchard.getCreatureWorldPosition(creatureId, _tmpVec);
       return pos ? { x: pos.x, y: pos.y, z: pos.z } : null;
     },
 
@@ -1408,6 +1615,15 @@ export function mountStage1World(
       if (!state || state.shrineId === 'shrine_three_kettles') {
         shrineKettles.syncShrineState(state, cleanedSurfaceIds);
       }
+      if (!state || state.shrineId === 'shrine_cracked_shell') {
+        shrineShell.syncShrineState(state, cleanedSurfaceIds);
+      }
+      if (!state || state.shrineId === 'shrine_harbour_rooftops') {
+        shrineRooftops.syncShrineState(state, cleanedSurfaceIds);
+      }
+      if (!state || state.shrineId === 'shrine_singing_bell') {
+        shrineBell.syncShrineState(state, cleanedSurfaceIds);
+      }
     },
 
     triggerShrineCelebration(): void {
@@ -1421,6 +1637,18 @@ export function mountStage1World(
       } else if (activeZone === 'shrine_three_kettles') {
         shrineKettles.triggerCharmCelebration();
         particles.emitSpotlessBurst(shrineKettles.charmPosition, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_cracked_shell') {
+        shrineShell.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineShell.charmPosition, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_harbour_rooftops') {
+        shrineRooftops.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineRooftops.charmPosition, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_singing_bell') {
+        shrineBell.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineBell.charmPosition, 1.4);
         maren.triggerCelebration();
       }
     },
@@ -1545,6 +1773,10 @@ export function mountStage1World(
       orchard.dispose();
       shrineFoam.dispose();
       shrineKettles.dispose();
+      harbour.dispose();
+      shrineShell.dispose();
+      shrineRooftops.dispose();
+      shrineBell.dispose();
       maren.dispose();
       bram.dispose();
       pip.dispose();

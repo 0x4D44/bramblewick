@@ -681,13 +681,58 @@ export function buildFarmsteadYardScene(
   }
   root.add(fairyLightsGroup);
 
+  // Stage 3B Cosy Farm Spruce-Ups (#3 & #4): Stepping Stones & Pond Lanterns + Sea-Glass Wind-Chime Arch!
+  const pondStonesGroup = new THREE.Group();
+  pondStonesGroup.name = 'spruce:spruce_pond_stones';
+  {
+    const stoneParts: ColoredGeoPart[] = [];
+    for (const [sx, sz, r] of [
+      [2.65, -0.35, 0.28],
+      [3.15, -0.75, 0.26],
+      [2.85, -1.65, 0.27],
+      [3.55, -2.55, 0.26],
+      [4.55, -3.15, 0.29],
+    ]) {
+      stoneParts.push({
+        geometry: transformGeometry(new THREE.CylinderGeometry(r, r * 1.08, 0.08, 10), [sx, 0.04, sz]),
+        color: '#E7DCC8',
+      });
+    }
+    // Twin coastal brass pond lantern posts!
+    for (const [lx, lz] of [[3.05, -2.1], [5.85, -2.35]]) {
+      stoneParts.push(
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.05, 0.065, 1.05, 8), [lx, 0.52, lz]), color: '#8E623D' },
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.11, 8, 8), [lx, 1.12, lz]), color: '#FFE588' },
+      );
+    }
+    pondStonesGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(stoneParts)), decorMat));
+  }
+
+  const seaGlassChimesGroup = new THREE.Group();
+  seaGlassChimesGroup.name = 'spruce:spruce_sea_glass_chimes';
+  {
+    const chimeParts: ColoredGeoPart[] = [
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.065, 0.075, 2.35, 8), [-1.42, 1.18, -0.45]), color: '#B58454' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.065, 0.075, 2.35, 8), [1.42, 1.18, -0.45]), color: '#B58454' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(3.15, 0.14, 0.22), [0, 2.35, -0.45]), color: '#C79662' },
+    ];
+    const seaGlassCols = ['#7AE3D8', '#F4998A', '#A8E8F5', '#FFE27A', '#88D8B8'];
+    for (let i = 0; i < 5; i += 1) {
+      const gx = -1.0 + i * 0.5;
+      chimeParts.push(
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.032, 0.032, 0.34 + (i % 2) * 0.12, 8), [gx, 2.04, -0.45]), color: seaGlassCols[i] },
+      );
+    }
+    seaGlassChimesGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(chimeParts)), decorMat));
+  }
+
   // -------------------------------------------------------------------------
-  // 4. Characters Outdoors: Barnaby (wool_lamb), Rescued Orchard Animals (#2–4) & Bram!
+  // 4. Characters Outdoors: Barnaby (wool_lamb), Rescued Orchard & Harbour Animals (#2–8) & Bram!
   // -------------------------------------------------------------------------
   const barnaby = createBarnabyCharacter(textures);
   root.add(barnaby.root);
 
-  // Rescued Orchard animals happily move into dedicated cosy Farmstead nooks once befriended!
+  // Rescued Orchard & Harbour animals happily move into dedicated cosy Farmstead nooks once befriended!
   interface FarmAnimalSlot {
     readonly id: CreatureId;
     readonly name: string;
@@ -699,14 +744,17 @@ export function buildFarmsteadYardScene(
     { id: 'speckled_hen', name: 'Dot the Speckled Hen', anchor: new THREE.Vector3(-4.85, 0, 3.35) },
     { id: 'hedge_piglet', name: 'Bramble the Hedgehog', anchor: new THREE.Vector3(2.35, 0, -2.55) },
     { id: 'orchard_bunny', name: 'Clover the Lop-Eared Bunny', anchor: new THREE.Vector3(3.45, 0, 3.55) },
+    { id: 'harbour_seal', name: 'Mackerel the Harbour Seal Pup', anchor: new THREE.Vector3(3.65, 0, 0.45) },
+    { id: 'puffin_chick', name: 'Pebble the Puffin Chick', anchor: new THREE.Vector3(-2.65, 0, 4.45) },
+    { id: 'teacup_crab', name: 'Crumpet the Teacup Hermit Crab', anchor: new THREE.Vector3(5.45, 0, 0.15) },
+    { id: 'coastal_otter', name: 'Salty the Coastal Otter', anchor: new THREE.Vector3(5.65, 0, -2.15) },
   ];
   const rescuedAnimals = new Map<CreatureId, FarmAnimalSlot>();
   for (const spec of rescuedAnimalSpecs) {
     const rig = createWashableCreature(spec.id, textures);
     rig.root.position.copy(spec.anchor);
-    rig.root.visible = false;
     rig.setState(true, 1);
-    root.add(rig.root);
+    // Attach into scene graph ONLY when rescued -> zero draw-call cost until befriended!
     rescuedAnimals.set(spec.id, {
       id: spec.id,
       name: spec.name,
@@ -813,12 +861,26 @@ export function buildFarmsteadYardScene(
       const set = new Set(unlockedIds);
       flowerboxesGroup.visible = set.has('spruce_flowerboxes');
       fairyLightsGroup.visible = set.has('spruce_fairy_lights');
+      if (set.has('spruce_pond_stones')) {
+        if (!pondStonesGroup.parent) root.add(pondStonesGroup);
+      } else if (pondStonesGroup.parent) {
+        root.remove(pondStonesGroup);
+      }
+      if (set.has('spruce_sea_glass_chimes')) {
+        if (!seaGlassChimesGroup.parent) root.add(seaGlassChimesGroup);
+      } else if (seaGlassChimesGroup.parent) {
+        root.remove(seaGlassChimesGroup);
+      }
     },
     syncRescuedCreature(creatureId: CreatureId, state: CreatureState): void {
       const slot = rescuedAnimals.get(creatureId);
       if (!slot) return;
       slot.rescued = state.rescued;
-      slot.rig.root.visible = state.rescued;
+      if (state.rescued) {
+        if (!slot.rig.root.parent) root.add(slot.rig.root);
+      } else if (slot.rig.root.parent) {
+        root.remove(slot.rig.root);
+      }
       slot.rig.setState(state.rescued, state.washProgress);
     },
     triggerCreaturePet(creatureId: CreatureId): boolean {

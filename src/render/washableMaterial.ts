@@ -169,10 +169,14 @@ if (uGrimeType > 0.5 && uGrimeType < 1.5) {
   bwGrimeBase += vec3(0.16, 0.05, 0.14) * smoothstep(0.58, 0.88, bwDripDetail);
   bwGrimeRough = 0.15;
 } else if (uGrimeType >= 1.5 && uGrimeType < 2.5) {
-  // Baked Crust: cracked matte toffee with light tan fracture lines (sRGB #3E2417)
-  float crack = smoothstep(0.46, 0.51, abs(bwEdgeNoise - 0.5) * 2.0);
-  bwGrimeBase = mix(vec3(0.24, 0.12, 0.05), vec3(0.068, 0.026, 0.012), crack);
-  bwGrimeRough = 0.84;
+  // Baked Crust: unmistakable sun-baked cracked terracotta-toffee hard shell with pale-biscuit fracture veins!
+  float ridgeA = abs(bwFbm(vWashUv * 16.0 + vec2(2.3, 4.1)) - 0.5) * 2.0;
+  float ridgeB = abs(bwValueNoise(vWashUv * 26.0 + vec2(7.1, 1.9)) - 0.5) * 2.0;
+  float crackLine = 1.0 - smoothstep(0.04, 0.14, min(ridgeA, ridgeB));
+  vec3 shellPlate = mix(vec3(0.29, 0.115, 0.045), vec3(0.16, 0.058, 0.024), bwEdgeNoise);
+  vec3 fractureVein = vec3(0.68, 0.45, 0.24);
+  bwGrimeBase = mix(shellPlate, fractureVein, crackLine * 0.85);
+  bwGrimeRough = 0.88;
 } else if (uGrimeType >= 2.5 && uGrimeType < 3.5) {
   // Taffy-Vine: glossy berry-caramel swirl (sRGB #73392D)
   bwGrimeBase = mix(vec3(0.18, 0.048, 0.036), vec3(0.38, 0.10, 0.068), bwEdgeNoise);
@@ -229,9 +233,12 @@ if (uSnapShimmer > 0.005) {
   totalEmissiveRadiance += shimmerCol * uSnapShimmer * (0.20 + 0.85 * band + 0.55 * twinkle);
 }
 
-// Resistant grime tactile bounce shimmer (e.g. Sticky Glaze repelling plain Brass Nozzle)
+// Resistant grime tactile bounce shimmer (magenta-berry for Sticky Glaze, warm amber-gold crack glint for Baked Crust)
 if (uResistFlash > 0.005 && bwRawGrime > 0.14) {
-  totalEmissiveRadiance += vec3(0.95, 0.42, 0.65) * uResistFlash * bwGrimeCover * 0.65;
+  vec3 resistTint = (uGrimeType >= 1.5 && uGrimeType < 2.5)
+    ? vec3(1.0, 0.68, 0.26)
+    : vec3(0.95, 0.42, 0.65);
+  totalEmissiveRadiance += resistTint * uResistFlash * bwGrimeCover * 0.68;
 }
 
 // Tiny crisp specular sparkle flecks on active suds bubbles
