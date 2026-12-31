@@ -1,9 +1,12 @@
 // Bramblewick Service Worker (scoped to './')
-// Channel isolation: only caches starting with CACHE_PREFIX are ever touched.
+// Channel isolation:
+// - Only caches starting with CACHE_PREFIX are ever touched.
+// - Cache lookups read strictly from our own CACHE_NAME (never origin-wide caches.match).
+// - Release SW never intercepts /preview/ or /rollback/ sub-channels under its scope.
 // Updates download in the background and activate cleanly on the next launch.
 
 const STORAGE_PREFIX = 'bramblewick-preview';
-const BUILD_ID = '0.1.0-1478a48';
+const BUILD_ID = '0.1.0-4a5f6ee';
 const CACHE_PREFIX = `${STORAGE_PREFIX}-cache-`;
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`;
 const PRECACHE_URLS = [
@@ -15,8 +18,12 @@ const PRECACHE_URLS = [
   "./icons/icon-512.png",
   "./assets/index-DwKcYNWr.css",
   "./assets/three-DGv8e5fE.js",
-  "./assets/index-BgtXIs7C.js"
+  "./assets/index-Bid9QKVO.js"
 ];
+
+function matchOwnCache(request) {
+  return caches.open(CACHE_NAME).then((cache) => cache.match(request));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -61,18 +68,32 @@ self.addEventListener('fetch', (event) => {
   const scopePath = new URL(self.registration.scope).pathname;
   if (!url.pathname.startsWith(scopePath)) return;
 
+  // Release SW (/bramblewick/) must never hijack preview (/bramblewick/preview/)
+  // or rollback (/bramblewick/rollback/) sub-channels located under its scope.
+  if (STORAGE_PREFIX === 'bramblewick') {
+    const relPath = url.pathname.slice(scopePath.length);
+    if (
+      relPath === 'preview' ||
+      relPath.startsWith('preview/') ||
+      relPath === 'rollback' ||
+      relPath.startsWith('rollback/')
+    ) {
+      return;
+    }
+  }
+
   if (req.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html').then((cached) => {
+      matchOwnCache('./index.html').then((cached) => {
         if (cached) return cached;
-        return fetch(req).catch(() => caches.match('./'));
+        return fetch(req).catch(() => matchOwnCache('./'));
       }),
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    matchOwnCache(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((response) => {
         if (response && response.ok && response.type === 'basic') {
