@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { migrateSaveData, parseAndValidateBackup } from '../core';
 import { SURFACE_MASK_DIMENSIONS, type FrameInputState } from '../core/types';
+import {
+  SHRINE_FOAM_BRIDGE_SURFACES,
+  SHRINE_THREE_KETTLES_SURFACES,
+  SUNMALLOW_ORCHARD_SURFACES,
+} from '../data/orchard';
 import { createKitchenParticleSystem } from '../render/particles';
 import { createKitchenTextureLibrary } from '../render/textures';
 import { createMarenCharacter, createPipCharacter } from './characters';
@@ -34,19 +42,6 @@ beforeAll(() => {
 afterAll(() => {
   getContextSpy?.mockRestore();
 });
-
-const EXPECTED_ORCHARD_IDS = [
-  'orchard:waterwheel_mill',
-  'orchard:cider_press',
-  'orchard:honeybee_pergola',
-  'orchard:old_stone_bridge',
-  'orchard:bed_west',
-  'orchard:bed_east',
-  'orchard:picnic_gazebo',
-  'orchard:curio_waterfall',
-  'orchard:curio_millwall',
-  'orchard:curio_arbour',
-];
 
 const EXPECTED_SHRINE2_IDS = [
   'shrine2:buoy_west',
@@ -181,9 +176,28 @@ describe('Stage 3A Region 1: Sunmallow Orchard, Creatures #2-4, Curios & Shrines
     const shrine2 = buildShrineFoamBridgeScene(textures);
     const shrine3 = buildShrineThreeKettlesScene(textures);
 
-    expect(Array.from(orchard.surfaces.keys())).toEqual(EXPECTED_ORCHARD_IDS);
-    expect(Array.from(shrine2.surfaces.keys())).toEqual(EXPECTED_SHRINE2_IDS);
-    expect(Array.from(shrine3.surfaces.keys())).toEqual(EXPECTED_SHRINE3_IDS);
+    expect(Array.from(orchard.surfaces.keys())).toEqual(SUNMALLOW_ORCHARD_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(shrine2.surfaces.keys())).toEqual(SHRINE_FOAM_BRIDGE_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(shrine3.surfaces.keys())).toEqual(SHRINE_THREE_KETTLES_SURFACES.map((s) => s.surfaceId));
+
+    for (const def of SUNMALLOW_ORCHARD_SURFACES) {
+      const entry = orchard.surfaces.get(def.surfaceId)!;
+      expect(entry.displayName).toBe(def.displayName);
+      expect(entry.maskTier).toBe(def.maskTier);
+      expect(entry.grimeType).toBe(def.grimeType);
+    }
+    for (const def of SHRINE_FOAM_BRIDGE_SURFACES) {
+      const entry = shrine2.surfaces.get(def.surfaceId)!;
+      expect(entry.displayName).toBe(def.displayName);
+      expect(entry.maskTier).toBe(def.maskTier);
+      expect(entry.grimeType).toBe(def.grimeType);
+    }
+    for (const def of SHRINE_THREE_KETTLES_SURFACES) {
+      const entry = shrine3.surfaces.get(def.surfaceId)!;
+      expect(entry.displayName).toBe(def.displayName);
+      expect(entry.maskTier).toBe(def.maskTier);
+      expect(entry.grimeType).toBe(def.grimeType);
+    }
 
     const allEntries = [
       ...orchard.surfaces.values(),
@@ -303,6 +317,26 @@ describe('Stage 3A Region 1: Sunmallow Orchard, Creatures #2-4, Curios & Shrines
     for (const id of EXPECTED_SHRINE3_IDS) world.snapSurfaceSpotless(id, true);
     world.triggerShrineCelebration?.();
     world.update(1 / 60, IDLE_INPUT);
+
+    // 6. Hydrate directly from real Stage 3A Golden Save (`stage3a-v3.json`)!
+    const fixturePath = path.resolve(process.cwd(), 'tests/fixtures/golden-saves/stage3a-v3.json');
+    const parsed = parseAndValidateBackup(fs.readFileSync(fixturePath, 'utf8'));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const migrated = migrateSaveData(parsed.envelope.data);
+      expect(migrated.ok).toBe(true);
+      if (migrated.ok) {
+        world.applySaveData(migrated.data);
+        expect(world.getZone?.()).toBe('sunmallow_orchard');
+        for (const cleanId of migrated.data.cleanedSurfaceIds) {
+          expect(world.getSurfaceCleanRatio(cleanId), cleanId).toBe(1);
+        }
+        for (const half of migrated.data.halfWashedMasks) {
+          const ratio = world.getSurfaceCleanRatio(half.surfaceId);
+          expect(Math.abs(ratio - half.cleanRatio), half.surfaceId).toBeLessThan(0.02);
+        }
+      }
+    }
 
     world.dispose();
     container.remove();

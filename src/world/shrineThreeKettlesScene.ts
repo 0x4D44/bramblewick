@@ -5,6 +5,7 @@ import type {
   SurfaceMaskTier,
   SurfaceMaterialSound,
 } from '../core/types';
+import { SHRINE_THREE_KETTLES_SURFACES } from '../data/orchard';
 import type { KitchenTextureLibrary } from '../render/textures';
 import { createWashableSurface } from '../render/washableMaterial';
 import type {
@@ -101,14 +102,16 @@ export function buildShrineThreeKettlesScene(
   const surfaces = new Map<string, KitchenSurfaceEntry>();
   const washableMeshes: THREE.Object3D[] = [];
 
+  const canonicalMap = new Map(SHRINE_THREE_KETTLES_SURFACES.map((s) => [s.surfaceId, s]));
   const getSpec = (surfaceId: string) => {
+    const canonical = canonicalMap.get(surfaceId);
     const base = DEFAULT_SHRINE3_SURFACE_SPECS[surfaceId];
     const ov = overrideMap.get(surfaceId);
     return {
-      displayName: ov?.displayName ?? base.displayName,
-      maskTier: ov?.maskTier ?? base.maskTier,
-      grimeType: ov?.grimeType ?? base.grimeType,
-      material: ov?.material ?? base.material,
+      displayName: ov?.displayName ?? canonical?.displayName ?? base.displayName,
+      maskTier: ov?.maskTier ?? canonical?.maskTier ?? base.maskTier,
+      grimeType: ov?.grimeType ?? canonical?.grimeType ?? base.grimeType,
+      material: ov?.material ?? canonical?.material ?? base.material,
     };
   };
 
