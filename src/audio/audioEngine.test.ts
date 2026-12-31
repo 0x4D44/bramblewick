@@ -163,7 +163,7 @@ describe('AudioEngine', () => {
     engine.updateSpray(true, 0.5, 'terracotta', 0.5);
     engine.updateSpray(true, 0.5, 'enamel', 0.5);
 
-    // All procedural sound effects schedule oscillators cleanly
+    // All procedural sound effects schedule oscillators cleanly (Stage 1 + Stage 2)
     const oscBefore = ctx.createdOscillators.length;
     engine.playSpotlessChord();
     engine.playTeaSwap();
@@ -173,7 +173,31 @@ describe('AudioEngine', () => {
     engine.playDialoguePip('maren');
     engine.playUiTap();
     engine.playGrimeResist();
-    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 18);
+    engine.playSudsPuff();
+    engine.playSheepBaa();
+    engine.playCreatureRescued();
+    engine.playCropPlant();
+    engine.playCropHarvest();
+    engine.playWorkbenchUpgrade();
+    engine.playTerribleMeal();
+    engine.playWaterwheelSpin();
+    engine.playShrineComplete();
+    engine.playDoorTransition();
+    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 45);
+
+    // Frothy Suds Cannon spray switches resonant curve cleanly
+    engine.updateSpray(true, 0.5, 'wood', 0.6, 'suds_cannon');
+    const sudsFreq = bandpass.frequency.lastTarget ?? 0;
+    engine.updateSpray(true, 0.5, 'wood', 0.6, 'brass_nozzle');
+    const waterFreq = bandpass.frequency.lastTarget ?? 0;
+    expect(sudsFreq).toBeLessThan(waterFreq);
+
+    // Zone music crossfading tracks active theme cleanly
+    expect(engine.getMusicTheme()).toBe('kitchen');
+    engine.setMusicTheme('farmstead_yard');
+    expect(engine.getMusicTheme()).toBe('farmstead_yard');
+    engine.setMusicTheme('shrine_turning_wheel');
+    expect(engine.getMusicTheme()).toBe('shrine_turning_wheel');
 
     // Live-bound settings adjust gains
     engine.applySettings({

@@ -1,7 +1,13 @@
-import { DEFAULT_PLAYER_SETTINGS, type PlayerSettings, type SurfaceMaterialSound } from '../core/types';
+import {
+  DEFAULT_PLAYER_SETTINGS,
+  type GadgetId,
+  type PlayerSettings,
+  type SurfaceMaterialSound,
+} from '../core/types';
 
 export type WashSurfaceMaterial = SurfaceMaterialSound;
 export type DialogueSpeaker = 'bram' | 'pip' | 'maren';
+export type MusicThemeId = 'kitchen' | 'farmstead_yard' | 'shrine_turning_wheel';
 
 interface WebkitAudioWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
@@ -19,29 +25,85 @@ const MATERIAL_RESONANCE: Record<
   stone: { baseHz: 580, topHz: 1490, q: 1.45, shimmerHz: 1620, shimmerGain: 0.06 },
 };
 
-// Warm cosy Kitchen loop in F major / D minor pentatonic (~82 BPM, 8th-note grid)
-// Frequencies in Hz (100% original procedural lullaby-kitchen cadence)
-const KITCHEN_BASS_BARS: readonly (readonly (number | null)[])[] = [
-  [174.61, null, 220.0, null, 261.63, null, 220.0, null], // Fmaj7
-  [146.83, null, 220.0, null, 261.63, null, 174.61, null], // Dm7
-  [116.54, null, 174.61, null, 220.0, null, 174.61, null], // Bbmaj7
-  [130.81, null, 196.0, null, 220.0, null, 196.0, null], // C6
-  [174.61, null, 261.63, null, 329.63, null, 261.63, null], // Fmaj7 airy
-  [146.83, null, 220.0, null, 293.66, null, 220.0, null], // Dm9
-  [116.54, null, 174.61, null, 233.08, null, 196.0, null], // Bb
-  [130.81, null, 196.0, null, 261.63, null, null, null], // C cadence
-];
+interface MusicThemeScore {
+  readonly bpm: number;
+  readonly bassBars: readonly (readonly (number | null)[])[];
+  readonly melodyBars: readonly (readonly (number | null)[])[];
+  readonly melodyStyle: 'celesta' | 'pastoral' | 'kalimba';
+}
 
-const KITCHEN_MELODY_BARS: readonly (readonly (number | null)[])[] = [
-  [523.25, null, null, 587.33, 659.25, null, 523.25, null],
-  [440.0, null, 523.25, null, 587.33, null, null, null],
-  [587.33, null, 523.25, null, 440.0, null, 392.0, null],
-  [440.0, null, null, 523.25, 392.0, null, null, null],
-  [659.25, null, null, 698.46, 783.99, null, 659.25, null],
-  [587.33, null, 523.25, null, 440.0, null, null, null],
-  [523.25, null, 587.33, null, 659.25, null, 523.25, null],
-  [587.33, null, 523.25, null, null, null, null, null],
-];
+// 100% original procedural scores per zone
+const MUSIC_THEMES: Readonly<Record<MusicThemeId, MusicThemeScore>> = {
+  // Warm cosy Kitchen loop in F major / D minor pentatonic (~82 BPM)
+  kitchen: {
+    bpm: 82,
+    melodyStyle: 'celesta',
+    bassBars: [
+      [174.61, null, 220.0, null, 261.63, null, 220.0, null], // Fmaj7
+      [146.83, null, 220.0, null, 261.63, null, 174.61, null], // Dm7
+      [116.54, null, 174.61, null, 220.0, null, 174.61, null], // Bbmaj7
+      [130.81, null, 196.0, null, 220.0, null, 196.0, null], // C6
+      [174.61, null, 261.63, null, 329.63, null, 261.63, null], // Fmaj7 airy
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null], // Dm9
+      [116.54, null, 174.61, null, 233.08, null, 196.0, null], // Bb
+      [130.81, null, 196.0, null, 261.63, null, null, null], // C cadence
+    ],
+    melodyBars: [
+      [523.25, null, null, 587.33, 659.25, null, 523.25, null],
+      [440.0, null, 523.25, null, 587.33, null, null, null],
+      [587.33, null, 523.25, null, 440.0, null, 392.0, null],
+      [440.0, null, null, 523.25, 392.0, null, null, null],
+      [659.25, null, null, 698.46, 783.99, null, 659.25, null],
+      [587.33, null, 523.25, null, 440.0, null, null, null],
+      [523.25, null, 587.33, null, 659.25, null, 523.25, null],
+      [587.33, null, 523.25, null, null, null, null, null],
+    ],
+  },
+
+  // Sunlit outdoor Farmstead Garden theme in G major / E minor pastoral (~90 BPM)
+  farmstead_yard: {
+    bpm: 90,
+    melodyStyle: 'pastoral',
+    bassBars: [
+      [196.0, null, 246.94, null, 293.66, null, 246.94, null], // Gmaj7
+      [164.81, null, 246.94, null, 293.66, null, 196.0, null], // Em7
+      [130.81, null, 196.0, null, 246.94, null, 196.0, null], // Cmaj7
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null], // D6
+      [196.0, null, 293.66, null, 329.63, null, 293.66, null], // G6 sunny
+      [164.81, null, 246.94, null, 329.63, null, 246.94, null], // Em9
+      [130.81, null, 196.0, null, 261.63, null, 220.0, null], // C
+      [146.83, null, 220.0, null, 293.66, null, null, null], // D breeze
+    ],
+    melodyBars: [
+      [587.33, null, 659.25, null, 783.99, null, 659.25, 587.33],
+      [493.88, null, null, 587.33, 659.25, null, null, null],
+      [659.25, null, 587.33, null, 523.25, null, 493.88, null],
+      [440.0, null, 493.88, null, 587.33, null, null, null],
+      [783.99, null, 880.0, null, 783.99, null, 659.25, null],
+      [587.33, null, 659.25, null, 493.88, null, null, null],
+      [523.25, null, 587.33, null, 659.25, null, 783.99, null],
+      [659.25, null, 587.33, null, null, null, null, null],
+    ],
+  },
+
+  // Serene wooden waterwheel shrine alcove in D major lydian (~74 BPM)
+  shrine_turning_wheel: {
+    bpm: 74,
+    melodyStyle: 'kalimba',
+    bassBars: [
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null], // D5
+      [185.0, null, 220.0, null, 277.18, null, 220.0, null], // F#m7
+      [196.0, null, 246.94, null, 293.66, null, 246.94, null], // Gmaj7
+      [164.81, null, 220.0, null, 277.18, null, null, null], // A6/E
+    ],
+    melodyBars: [
+      [587.33, null, null, 739.99, 880.0, null, 739.99, null],
+      [659.25, null, 739.99, null, 587.33, null, null, null],
+      [783.99, null, 739.99, null, 659.25, null, 587.33, null],
+      [554.37, null, 587.33, null, null, null, null, null],
+    ],
+  },
+};
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -50,9 +112,11 @@ function clamp01(v: number): number {
 /**
  * 100% original procedural Web Audio synthesizer for Bramblewick.
  * Handles iOS Safari gesture unlock + 'interrupted' AudioContext recovery,
- * pitch-rising tactile pressurized water spray, material shimmer, spotless harp+marimba
- * chord, ceramic/tin mug clink + kettle whistle, Pip chime, dialogue tone pips,
- * and a cosy warm Kitchen acoustic-pluck + celesta loop.
+ * pitch-rising water spray & frothy Suds Cannon audio, material shimmer,
+ * spotless harp+marimba chord, ceramic/tin mug clink + kettle whistle,
+ * Pip chime, dialogue pips, sheep baa, farming plucks, workbench fanfare,
+ * terrible meal warble, waterwheel spin, Shrine Golden Kettle Charm chime,
+ * and crossfading zone music themes (Kitchen, Farmstead Yard, Shrine).
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -60,7 +124,7 @@ export class AudioEngine {
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
 
-  // Continuous water spray synth graph
+  // Continuous water / suds spray synth graph
   private noiseBuffer: AudioBuffer | null = null;
   private spraySource: AudioBufferSourceNode | null = null;
   private sprayBandpass: BiquadFilterNode | null = null;
@@ -77,11 +141,13 @@ export class AudioEngine {
   private unlocked = false;
   private disposed = false;
 
-  // Music scheduler
+  // Music scheduler & theme state
+  private currentTheme: MusicThemeId = 'kitchen';
   private musicRunning = false;
   private musicTimerId: number | null = null;
   private musicStepIndex = 0;
   private nextNoteTime = 0;
+  private crossfadeTimerId: number | null = null;
 
   constructor() {
     this.attachLifecycleListeners();
@@ -95,9 +161,44 @@ export class AudioEngine {
     return this.ctx ? this.ctx.state : 'uninitialized';
   }
 
+  public getMusicTheme(): MusicThemeId {
+    return this.currentTheme;
+  }
+
   public applySettings(settings: PlayerSettings): void {
     this.settings = settings;
     this.syncGains();
+  }
+
+  /**
+   * Smoothly crossfades the procedural music loop between Kitchen, sunlit
+   * Farmstead Yard, and Shrine of the Turning Wheel.
+   */
+  public setMusicTheme(theme: MusicThemeId): void {
+    if (this.currentTheme === theme) return;
+    this.currentTheme = theme;
+    this.musicStepIndex = 0;
+
+    if (!this.ctx || !this.musicGain || this.ctx.state !== 'running') {
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+    const targetMusicGain = clamp01(this.settings.musicVolume) * 0.42;
+
+    if (this.crossfadeTimerId !== null) {
+      window.clearTimeout(this.crossfadeTimerId);
+      this.crossfadeTimerId = null;
+    }
+
+    // Gentle dip & swell over ~420 ms for seamless zero-click zone crossfade
+    this.musicGain.gain.setTargetAtTime(0.0001, now, 0.09);
+    this.nextNoteTime = now + 0.24;
+    this.crossfadeTimerId = window.setTimeout(() => {
+      this.crossfadeTimerId = null;
+      if (!this.ctx || !this.musicGain || this.disposed) return;
+      this.musicGain.gain.setTargetAtTime(targetMusicGain, this.ctx.currentTime, 0.14);
+    }, 210);
   }
 
   /**
@@ -147,18 +248,26 @@ export class AudioEngine {
   }
 
   /**
-   * Updates continuous pressurized water spray audio.
+   * Updates continuous pressurized water spray OR frothy Suds Cannon audio.
    * Pitch rises softly as the targeted surface approaches spotless (`cleanRatio` 0..1),
-   * and material shimmer subtly tints ceramic, copper, wood, or terracotta feedback.
+   * and material shimmer subtly tints ceramic, enamel, copper, wood, terracotta, or stone.
    */
   public updateSpray(
     active: boolean,
     cleanRatio = 0,
     material: WashSurfaceMaterial = 'ceramic',
     pressure = 0.5,
+    gadgetId: GadgetId = 'brass_nozzle',
   ): void {
     this.sprayActive = active;
-    if (!this.ctx || !this.sprayMainGain || !this.sprayBandpass || !this.sprayLowpass || !this.sprayShimmerFilter || !this.sprayShimmerGain) {
+    if (
+      !this.ctx ||
+      !this.sprayMainGain ||
+      !this.sprayBandpass ||
+      !this.sprayLowpass ||
+      !this.sprayShimmerFilter ||
+      !this.sprayShimmerGain
+    ) {
       return;
     }
 
@@ -172,26 +281,43 @@ export class AudioEngine {
     const ratio = clamp01(cleanRatio);
     const p = clamp01(pressure);
     const mat = MATERIAL_RESONANCE[material];
+    const isSuds = gadgetId === 'suds_cannon';
 
-    // Gentle pitch ascent as surface approaches spotless
-    const centerHz = mat.baseHz + (mat.topHz - mat.baseHz) * (ratio * 0.78 + p * 0.22);
-    const q = mat.q + p * 0.8;
-    const targetGain = 0.16 + p * 0.09;
+    // Gentle pitch ascent as surface approaches spotless; Suds Cannon adds lush lower foam warmth
+    const baseHz = isSuds ? mat.baseHz * 0.62 : mat.baseHz;
+    const topHz = isSuds ? mat.topHz * 0.68 : mat.topHz;
+    const centerHz = baseHz + (topHz - baseHz) * (ratio * 0.78 + p * 0.22);
+    const q = (isSuds ? 1.25 : mat.q) + p * 0.75;
+    const targetGain = (isSuds ? 0.145 : 0.16) + p * 0.085;
 
     this.sprayBandpass.frequency.setTargetAtTime(centerHz, now, 0.055);
     this.sprayBandpass.Q.setTargetAtTime(q, now, 0.06);
-    this.sprayLowpass.frequency.setTargetAtTime(2400 + ratio * 2200, now, 0.06);
+    this.sprayLowpass.frequency.setTargetAtTime(
+      (isSuds ? 1650 : 2400) + ratio * (isSuds ? 1400 : 2200),
+      now,
+      0.06,
+    );
     this.sprayMainGain.gain.setTargetAtTime(targetGain, now, 0.04);
 
-    // Material shimmer resonance rises subtly as cleaner ceramic/copper is exposed
+    if (this.sprayLfo && this.sprayLfoDepth) {
+      this.sprayLfo.frequency.setTargetAtTime(isSuds ? 12.5 : 17, now, 0.08);
+      this.sprayLfoDepth.gain.setTargetAtTime(isSuds ? 150 : 85, now, 0.08);
+    }
+
+    // Material shimmer resonance rises subtly as cleaner surface is exposed
     const shimmerHz = mat.shimmerHz * (0.94 + ratio * 0.18);
     this.sprayShimmerFilter.frequency.setTargetAtTime(shimmerHz, now, 0.06);
-    this.sprayShimmerGain.gain.setTargetAtTime(mat.shimmerGain * (0.4 + ratio * 0.85), now, 0.06);
+    this.sprayShimmerGain.gain.setTargetAtTime(
+      mat.shimmerGain * (isSuds ? 0.55 : 1.0) * (0.4 + ratio * 0.85),
+      now,
+      0.06,
+    );
 
-    // Gentle bubbly scrub pops while actively spraying
-    if (now - this.lastBubblePopTime > 0.17 + (1 - ratio) * 0.08) {
+    // Bubbly scrub pops — extra frothy & bouncy on Suds Cannon!
+    const popInterval = isSuds ? 0.085 + (1 - ratio) * 0.04 : 0.17 + (1 - ratio) * 0.08;
+    if (now - this.lastBubblePopTime > popInterval) {
       this.lastBubblePopTime = now;
-      this.playBubbleMicroPop(ratio);
+      this.playBubbleMicroPop(ratio, isSuds);
     }
   }
 
@@ -203,13 +329,11 @@ export class AudioEngine {
     if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
-    // Warm marimba triad bed (F4, A4, C5)
     const marimbaNotes = [349.23, 440.0, 523.25];
     for (let i = 0; i < marimbaNotes.length; i += 1) {
       this.scheduleMarimbaNote(ctx, this.sfxGain, marimbaNotes[i], now + i * 0.032, 0.52, 0.15);
     }
 
-    // Sparkling ascending pentatonic harp glissando
     const harpNotes = [523.25, 659.25, 783.99, 1046.5, 1174.66, 1567.98];
     for (let i = 0; i < harpNotes.length; i += 1) {
       this.scheduleHarpPluck(ctx, this.sfxGain, harpNotes[i], now + 0.04 + i * 0.055, 0.72, 0.12 - i * 0.01);
@@ -224,15 +348,12 @@ export class AudioEngine {
     if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
     const now = ctx.currentTime;
 
-    // Ceramic Bee Mug clink (bright warm porcelain partials)
     this.scheduleBellPartial(ctx, this.sfxGain, 2640, now, 0.22, 0.13);
     this.scheduleBellPartial(ctx, this.sfxGain, 4120, now, 0.14, 0.075);
 
-    // Tin Tankard resonant answer clink 55 ms later
     this.scheduleBellPartial(ctx, this.sfxGain, 1510, now + 0.055, 0.26, 0.11);
     this.scheduleBellPartial(ctx, this.sfxGain, 2940, now + 0.055, 0.16, 0.065);
 
-    // Gentle cosy kettle whistle sigh
     const osc = ctx.createOscillator();
     const harmonic = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -309,7 +430,7 @@ export class AudioEngine {
   }
 
   /**
-   * Soft rubbery feedback if spraying resistant grime.
+   * Soft rubbery feedback when hitting Sticky Glaze or resistant grime with plain water.
    */
   public playGrimeResist(): void {
     const ctx = this.ctx;
@@ -318,15 +439,215 @@ export class AudioEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(210, now);
-    osc.frequency.exponentialRampToValueAtTime(145, now + 0.11);
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.12);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.07, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
     osc.connect(gain);
     gain.connect(this.sfxGain);
     osc.start(now);
-    osc.stop(now + 0.14);
+    osc.stop(now + 0.15);
+  }
+
+  /**
+   * Playful frothy foam pop when switching to or firing Suds Cannon.
+   */
+  public playSudsPuff(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.playBubbleMicroPop(0.35, true);
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 466.16, now + 0.03, 0.11, 0.06);
+  }
+
+  /**
+   * Adorable warm toy-like sheep "baa!" for Barnaby the Woolly Lamb (petting & rescue).
+   */
+  public playSheepBaa(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    const voice = ctx.createOscillator();
+    const vib = ctx.createOscillator();
+    const vibGain = ctx.createGain();
+    const formant1 = ctx.createBiquadFilter();
+    const formant2 = ctx.createBiquadFilter();
+    const env = ctx.createGain();
+
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(345, now);
+    voice.frequency.linearRampToValueAtTime(325, now + 0.12);
+    voice.frequency.exponentialRampToValueAtTime(258, now + 0.38);
+
+    vib.type = 'sine';
+    vib.frequency.setValueAtTime(11.5, now);
+    vibGain.gain.setValueAtTime(16, now);
+    vib.connect(vibGain);
+    vibGain.connect(voice.frequency);
+
+    formant1.type = 'bandpass';
+    formant1.frequency.setValueAtTime(760, now);
+    formant1.Q.setValueAtTime(3.2, now);
+
+    formant2.type = 'lowpass';
+    formant2.frequency.setValueAtTime(1850, now);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.11, now + 0.045);
+    env.gain.setValueAtTime(0.095, now + 0.24);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+    voice.connect(formant1);
+    formant1.connect(formant2);
+    formant2.connect(env);
+    env.connect(this.sfxGain);
+
+    voice.start(now);
+    vib.start(now);
+    voice.stop(now + 0.45);
+    vib.stop(now + 0.45);
+  }
+
+  /**
+   * Joyous soap-tornado celebration + happy Barnaby "baa!" when a grime creature pops spotless.
+   */
+  public playCreatureRescued(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const notes = [392.0, 493.88, 587.33, 783.99, 987.77];
+    for (let i = 0; i < notes.length; i += 1) {
+      this.scheduleHarpPluck(ctx, this.sfxGain, notes[i], now + i * 0.055, 0.55, 0.12);
+    }
+    window.setTimeout(() => {
+      if (!this.disposed) this.playSheepBaa();
+    }, 260);
+  }
+
+  /**
+   * Soft earthy pat + ascending wooden sprout pluck when planting a seed in a raised bed.
+   */
+  public playCropPlant(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 293.66, now, 0.14, 0.12);
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 392.0, now + 0.075, 0.18, 0.11);
+    this.scheduleHarpPluck(ctx, this.sfxGain, 587.33, now + 0.13, 0.25, 0.07);
+  }
+
+  /**
+   * Sparkling upward harvest triad pop when picking ripe Fizzberries or Honey-Turnips.
+   */
+  public playCropHarvest(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const notes = [392.0, 493.88, 587.33, 783.99];
+    for (let i = 0; i < notes.length; i += 1) {
+      this.scheduleHarpPluck(ctx, this.sfxGain, notes[i], now + i * 0.048, 0.42, 0.11);
+    }
+  }
+
+  /**
+   * Warm brass clink + triumphant ascending fanfare on Bram's Workbench craft / upgrade / spruce-up.
+   */
+  public playWorkbenchUpgrade(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.scheduleBellPartial(ctx, this.sfxGain, 1780, now, 0.16, 0.11);
+    this.scheduleBellPartial(ctx, this.sfxGain, 2420, now + 0.06, 0.16, 0.09);
+
+    const fanfare = [349.23, 440.0, 523.25, 698.46, 880.0];
+    for (let i = 0; i < fanfare.length; i += 1) {
+      this.scheduleMarimbaNote(ctx, this.sfxGain, fanfare[i], now + 0.11 + i * 0.065, 0.5, 0.13);
+      this.scheduleHarpPluck(ctx, this.sfxGain, fanfare[i] * 2, now + 0.13 + i * 0.065, 0.45, 0.06);
+    }
+  }
+
+  /**
+   * Comical wobbly sci-fi/kitchen warble + cheeky plink when tasting Bram's Terrible Meals!
+   */
+  public playTerribleMeal(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(590, now + 0.2);
+    osc.frequency.exponentialRampToValueAtTime(260, now + 0.42);
+    osc.frequency.exponentialRampToValueAtTime(460, now + 0.58);
+
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(16, now);
+    lfoGain.gain.setValueAtTime(38, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.65);
+    lfo.stop(now + 0.65);
+
+    // Friendly cosy resolving sparkle (since the buff is genuinely great!)
+    this.scheduleHarpPluck(ctx, this.sfxGain, 523.25, now + 0.54, 0.38, 0.1);
+    this.scheduleHarpPluck(ctx, this.sfxGain, 659.25, now + 0.61, 0.42, 0.11);
+  }
+
+  /**
+   * Warm wooden creak-and-splash chime when a Shrine waterwheel starts spinning cleanly.
+   */
+  public playWaterwheelSpin(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 220.0, now, 0.24, 0.13);
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 293.66, now + 0.09, 0.28, 0.13);
+    this.scheduleHarpPluck(ctx, this.sfxGain, 440.0, now + 0.18, 0.45, 0.11);
+    this.scheduleBellPartial(ctx, this.sfxGain, 880.0, now + 0.22, 0.38, 0.06);
+  }
+
+  /**
+   * Radiant ascending Golden Kettle Charm bell-harp celebration on completing a Pocket Shrine!
+   */
+  public playShrineComplete(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const notes = [587.33, 739.99, 880.0, 1108.73, 1174.66, 1760.0];
+    for (let i = 0; i < notes.length; i += 1) {
+      const t = now + i * 0.075;
+      this.scheduleHarpPluck(ctx, this.sfxGain, notes[i], t, 0.95, 0.13);
+      this.scheduleBellPartial(ctx, this.sfxGain, notes[i] * 2, t + 0.01, 0.55, 0.045);
+    }
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 293.66, now, 0.8, 0.14);
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 440.0, now + 0.06, 0.8, 0.12);
+  }
+
+  /**
+   * Soft wooden cottage latch + gentle breeze whoosh when stepping through Dutch Door or Orchard Gate.
+   */
+  public playDoorTransition(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 329.63, now, 0.11, 0.085);
+    this.scheduleMarimbaNote(ctx, this.sfxGain, 440.0, now + 0.08, 0.15, 0.09);
   }
 
   public startMusic(): void {
@@ -348,6 +669,10 @@ export class AudioEngine {
     if (this.disposed) return;
     this.disposed = true;
     this.stopMusic();
+    if (this.crossfadeTimerId !== null) {
+      window.clearTimeout(this.crossfadeTimerId);
+      this.crossfadeTimerId = null;
+    }
     this.detachLifecycleListeners();
     try {
       this.spraySource?.stop();
@@ -381,7 +706,6 @@ export class AudioEngine {
     this.sfxGain = sfx;
     this.syncGains();
 
-    // Generate 2-second warm pink-tinted noise buffer for pressurized water spray
     const sampleRate = ctx.sampleRate || 44100;
     const length = sampleRate * 2;
     const buffer = ctx.createBuffer(1, length, sampleRate);
@@ -393,12 +717,11 @@ export class AudioEngine {
       const white = Math.random() * 2 - 1;
       b0 = 0.997 * b0 + white * 0.029;
       b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.950 * b2 + white * 0.048;
+      b2 = 0.95 * b2 + white * 0.048;
       data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.24) * 0.85));
     }
     this.noiseBuffer = buffer;
 
-    // Continuous water spray chain
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -415,7 +738,6 @@ export class AudioEngine {
     const mainGain = ctx.createGain();
     mainGain.gain.value = 0.0001;
 
-    // Subtle bubbly scrub LFO modulating bandpass frequency
     const lfo = ctx.createOscillator();
     lfo.type = 'sine';
     lfo.frequency.value = 17;
@@ -424,7 +746,6 @@ export class AudioEngine {
     lfo.connect(lfoDepth);
     lfoDepth.connect(bandpass.frequency);
 
-    // Parallel material shimmer filter
     const shimmerFilter = ctx.createBiquadFilter();
     shimmerFilter.type = 'bandpass';
     shimmerFilter.frequency.value = 2400;
@@ -462,25 +783,25 @@ export class AudioEngine {
     this.sfxGain.gain.setTargetAtTime(clamp01(this.settings.sfxVolume), now, 0.03);
   }
 
-  private playBubbleMicroPop(cleanRatio: number): void {
+  private playBubbleMicroPop(cleanRatio: number, frothy = false): void {
     const ctx = this.ctx;
     if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    const startHz = 380 + cleanRatio * 340 + Math.random() * 140;
+    const startHz = (frothy ? 250 : 380) + cleanRatio * (frothy ? 220 : 340) + Math.random() * 140;
     osc.type = 'sine';
     osc.frequency.setValueAtTime(startHz, now);
-    osc.frequency.exponentialRampToValueAtTime(startHz * 1.65, now + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(startHz * (frothy ? 1.9 : 1.65), now + (frothy ? 0.06 : 0.045));
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.022, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    gain.gain.linearRampToValueAtTime(frothy ? 0.034 : 0.022, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + (frothy ? 0.07 : 0.055));
 
     osc.connect(gain);
     gain.connect(this.sfxGain);
     osc.start(now);
-    osc.stop(now + 0.06);
+    osc.stop(now + 0.075);
   }
 
   private scheduleHarpPluck(
@@ -589,7 +910,8 @@ export class AudioEngine {
       return;
     }
 
-    const stepDurationSec = 60 / 82 / 2; // 82 BPM eighth notes (~0.366 s)
+    const score = MUSIC_THEMES[this.currentTheme];
+    const stepDurationSec = 60 / score.bpm / 2;
     const lookaheadSec = 0.26;
 
     if (this.nextNoteTime < ctx.currentTime - 0.5) {
@@ -597,22 +919,29 @@ export class AudioEngine {
     }
 
     while (this.nextNoteTime < ctx.currentTime + lookaheadSec) {
-      const barIdx = Math.floor(this.musicStepIndex / 8) % KITCHEN_BASS_BARS.length;
+      const barIdx = Math.floor(this.musicStepIndex / 8) % score.bassBars.length;
       const stepInBar = this.musicStepIndex % 8;
 
-      const bassNote = KITCHEN_BASS_BARS[barIdx][stepInBar];
+      const bassNote = score.bassBars[barIdx][stepInBar];
       if (bassNote !== null) {
         this.scheduleHarpPluck(ctx, this.musicGain, bassNote, this.nextNoteTime, 0.78, 0.14);
       }
 
-      const melodyNote = KITCHEN_MELODY_BARS[barIdx][stepInBar];
+      const melodyNote = score.melodyBars[barIdx][stepInBar];
       if (melodyNote !== null) {
-        // Warm mellow celesta/Rhodes bell tone
-        this.scheduleMarimbaNote(ctx, this.musicGain, melodyNote, this.nextNoteTime + 0.008, 0.85, 0.085);
-        this.scheduleBellPartial(ctx, this.musicGain, melodyNote * 2, this.nextNoteTime + 0.008, 0.35, 0.02);
+        if (score.melodyStyle === 'pastoral') {
+          this.scheduleHarpPluck(ctx, this.musicGain, melodyNote, this.nextNoteTime + 0.006, 0.68, 0.095);
+          this.scheduleBellPartial(ctx, this.musicGain, melodyNote * 1.5, this.nextNoteTime + 0.01, 0.25, 0.018);
+        } else if (score.melodyStyle === 'kalimba') {
+          this.scheduleMarimbaNote(ctx, this.musicGain, melodyNote, this.nextNoteTime + 0.005, 0.95, 0.09);
+          this.scheduleBellPartial(ctx, this.musicGain, melodyNote * 2, this.nextNoteTime + 0.008, 0.55, 0.032);
+        } else {
+          this.scheduleMarimbaNote(ctx, this.musicGain, melodyNote, this.nextNoteTime + 0.008, 0.85, 0.085);
+          this.scheduleBellPartial(ctx, this.musicGain, melodyNote * 2, this.nextNoteTime + 0.008, 0.35, 0.02);
+        }
       }
 
-      this.musicStepIndex = (this.musicStepIndex + 1) % (KITCHEN_BASS_BARS.length * 8);
+      this.musicStepIndex = (this.musicStepIndex + 1) % (score.bassBars.length * 8);
       this.nextNoteTime += stepDurationSec;
     }
   };
@@ -659,12 +988,10 @@ export class AudioEngine {
     }
   }
 
-  /** Exposed for unit tests to inspect active spray flag without touching private fields. */
   public isSprayActive(): boolean {
     return this.sprayActive;
   }
 
-  /** Exposed for unit tests to verify the noise buffer & LFO were created. */
   public hasSynthGraph(): boolean {
     return this.noiseBuffer !== null && this.sprayLfoDepth !== null;
   }

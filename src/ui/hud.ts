@@ -2,7 +2,11 @@ import {
   DEFAULT_PLAYER_SETTINGS,
   type ActiveInputMode,
   type BackupSummary,
+  type CropId,
   type FrameRatePreference,
+  type GadgetId,
+  type GadgetTier,
+  type MealId,
   type PlayerSettings,
   type TextScaleOption,
 } from '../core/types';
@@ -10,14 +14,45 @@ import { PERSONAL_DETAILS } from '../data/personal';
 import { APP_CHANNEL, IS_PREVIEW } from '../env';
 import type { VirtualStickVisualState } from '../input/inputManager';
 import { renderHerCupSvg, renderHisCupSvg, renderSpeakerPortraitSvg } from './cupIcons';
+import { MealsDrawer, type TerribleMealCardModel } from './mealsDrawer';
+import { WorkbenchDrawer, type WorkbenchViewModel } from './workbenchDrawer';
 import './styles.css';
 
 export interface HudStatsSnapshot {
+  readonly zoneLabel?: string;
   readonly kitchenCleanPct: number;
   readonly spotlessCount: number;
   readonly totalSurfaces: number;
   readonly sparkleDew: number;
+  readonly brassCogs?: number;
+  readonly goldenKettleCharms?: number;
   readonly properCuppaRemainingSec: number | null;
+  readonly mealBuff?: { readonly label: string; readonly remainingSec: number } | null;
+}
+
+export interface GadgetTrayItem {
+  readonly gadgetId: GadgetId;
+  readonly shortLabel: string;
+  readonly icon: string;
+  readonly tier: GadgetTier;
+  readonly equipped: boolean;
+}
+
+export interface ContextActionSnapshot {
+  readonly visible: boolean;
+  readonly label: string;
+  readonly testIdSuffix?: string;
+}
+
+export interface PlantSeedOption {
+  readonly cropId: CropId;
+  readonly label: string;
+}
+
+export interface SmartSwapPromptSnapshot {
+  readonly visible: boolean;
+  readonly label: string;
+  readonly targetGadgetId: GadgetId | null;
 }
 
 export interface TargetSurfaceSnapshot {
@@ -51,6 +86,13 @@ export interface HudCallbacks {
   readonly onNewGameConfirm: () => Promise<void>;
   readonly onBackupReminderSnooze: () => void;
   readonly onUiTap?: () => void;
+  // Stage 2 callbacks (optional so Stage 1 unit tests stay cleanly compatible!)
+  readonly onEquipGadget?: (gadgetId: GadgetId) => void;
+  readonly onContextActionClick?: () => void;
+  readonly onPlantSeedClick?: (cropId: CropId) => void;
+  readonly onCraftOrUpgradeGadget?: (gadgetId: GadgetId) => void;
+  readonly onUnlockSpruceUp?: (spruceUpId: string) => void;
+  readonly onCookMeal?: (mealId: MealId) => void;
 }
 
 function formatShortTime(seconds: number): string {
@@ -98,8 +140,14 @@ export class BramblewickHud {
   private readonly kitchenPctTextEl: HTMLSpanElement;
   private readonly kitchenBarFillEl: HTMLDivElement;
   private readonly dewValueEl: HTMLSpanElement;
+  private readonly cogPillEl: HTMLDivElement;
+  private readonly cogValueEl: HTMLSpanElement;
+  private readonly charmPillEl: HTMLDivElement;
+  private readonly charmValueEl: HTMLSpanElement;
   private readonly cuppaPillEl: HTMLDivElement;
   private readonly cuppaTimeEl: HTMLSpanElement;
+  private readonly mealPillEl: HTMLDivElement;
+  private readonly mealTimeEl: HTMLSpanElement;
   private readonly saveChipEl: HTMLSpanElement;
   private readonly menuBtnEl: HTMLButtonElement;
 
@@ -131,13 +179,23 @@ export class BramblewickHud {
   private readonly aimReticleEl: HTMLDivElement;
 
   // Ergonomic right-side action cluster
+  private readonly smartSwapBtnEl: HTMLButtonElement;
+  private smartSwapTargetGadget: GadgetId | null = null;
+  private smartSwapHideTimer: number | null = null;
+  private readonly contextActionBtnEl: HTMLButtonElement;
+  private readonly plantPickerEl: HTMLDivElement;
   private readonly teaBtnEl: HTMLButtonElement;
   private readonly teaTitleEl: HTMLSpanElement;
   private readonly teaSubEl: HTMLSpanElement;
   private readonly pingBtnEl: HTMLButtonElement;
+  private readonly gadgetTrayEl: HTMLDivElement;
   private readonly sprayLockBtnEl: HTMLButtonElement;
   private readonly sprayBtnEl: HTMLButtonElement;
   private sprayPointerId: number | null = null;
+
+  // Stage 2 Drawers
+  private readonly workbenchDrawer: WorkbenchDrawer;
+  private readonly mealsDrawer: MealsDrawer;
 
   // Pause / Settings / Backup drawer
   private readonly modalBackdropEl: HTMLDivElement;
@@ -245,6 +303,26 @@ export class BramblewickHud {
     dewPill.append(dewDot, this.dewValueEl);
     topStats.appendChild(dewPill);
 
+    // Brass Cogs pill (shown when > 0)
+    this.cogPillEl = document.createElement('div');
+    this.cogPillEl.className = 'bw-pill bw-cog-pill';
+    this.cogPillEl.dataset.testid = 'hud-brass-cogs';
+    this.cogPillEl.hidden = true;
+    this.cogValueEl = document.createElement('span');
+    this.cogValueEl.textContent = '⚙ 0';
+    this.cogPillEl.appendChild(this.cogValueEl);
+    topStats.appendChild(this.cogPillEl);
+
+    // Golden Kettle Charms pill (shown when > 0)
+    this.charmPillEl = document.createElement('div');
+    this.charmPillEl.className = 'bw-pill bw-charm-pill';
+    this.charmPillEl.dataset.testid = 'hud-kettle-charms';
+    this.charmPillEl.hidden = true;
+    this.charmValueEl = document.createElement('span');
+    this.charmValueEl.textContent = '🔔 0';
+    this.charmPillEl.appendChild(this.charmValueEl);
+    topStats.appendChild(this.charmPillEl);
+
     // Proper Cuppa buff pill (visible while buff is active)
     this.cuppaPillEl = document.createElement('div');
     this.cuppaPillEl.className = 'bw-pill bw-cuppa-pill';
@@ -256,6 +334,16 @@ export class BramblewickHud {
     this.cuppaTimeEl.textContent = 'Proper Cuppa 4:00';
     this.cuppaPillEl.append(cuppaIconWrap, this.cuppaTimeEl);
     topStats.appendChild(this.cuppaPillEl);
+
+    // Terrible Meal buff pill (stacks alongside Proper Cuppa!)
+    this.mealPillEl = document.createElement('div');
+    this.mealPillEl.className = 'bw-pill bw-meal-pill';
+    this.mealPillEl.dataset.testid = 'hud-meal-buff';
+    this.mealPillEl.hidden = true;
+    this.mealTimeEl = document.createElement('span');
+    this.mealTimeEl.textContent = '🍽 Bubble Boots 3:00';
+    this.mealPillEl.appendChild(this.mealTimeEl);
+    topStats.appendChild(this.mealPillEl);
 
     // Subtle autosave chip
     this.saveChipEl = document.createElement('span');
@@ -389,6 +477,42 @@ export class BramblewickHud {
     const contextRow = document.createElement('div');
     contextRow.className = 'bw-context-row';
 
+    // Contextual Smart-Swap pill (e.g. "Sticky Glaze! Try Suds Cannon?")
+    this.smartSwapBtnEl = document.createElement('button');
+    this.smartSwapBtnEl.type = 'button';
+    this.smartSwapBtnEl.className = 'bw-smart-swap-btn';
+    this.smartSwapBtnEl.dataset.testid = 'hud-smart-swap-btn';
+    this.smartSwapBtnEl.hidden = true;
+    this.smartSwapBtnEl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onUiTap?.();
+      if (this.smartSwapTargetGadget) {
+        this.callbacks.onEquipGadget?.(this.smartSwapTargetGadget);
+      }
+      this.hideSmartSwapPrompt();
+    });
+    contextRow.appendChild(this.smartSwapBtnEl);
+
+    // Dynamic Stage 2 contextual action button (Dutch Door, Workbench, Meals, Harvest, Pet Barnaby, Shrine)
+    this.contextActionBtnEl = document.createElement('button');
+    this.contextActionBtnEl.type = 'button';
+    this.contextActionBtnEl.className = 'bw-context-btn';
+    this.contextActionBtnEl.dataset.testid = 'hud-context-action-btn';
+    this.contextActionBtnEl.hidden = true;
+    this.contextActionBtnEl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onUiTap?.();
+      this.callbacks.onContextActionClick?.();
+    });
+    contextRow.appendChild(this.contextActionBtnEl);
+
+    // Inline 1-tap seed picker when standing near a clean empty farm bed
+    this.plantPickerEl = document.createElement('div');
+    this.plantPickerEl.className = 'bw-plant-picker';
+    this.plantPickerEl.dataset.testid = 'hud-plant-picker';
+    this.plantPickerEl.hidden = true;
+    contextRow.appendChild(this.plantPickerEl);
+
     // Contextual Swap Tea Cups pill showing Her Mint-Green Bee Mug vs His Tall Striped Tin Tankard
     this.teaBtnEl = document.createElement('button');
     this.teaBtnEl.type = 'button';
@@ -483,7 +607,14 @@ export class BramblewickHud {
     this.sprayBtnEl.addEventListener('pointercancel', releaseSpray);
 
     sprayRow.append(this.sprayLockBtnEl, this.sprayBtnEl);
-    actionCluster.append(contextRow, sprayRow);
+
+    // 1-tap bottom-right Gadget Tray (shown once >= 2 gadgets are unlocked)
+    this.gadgetTrayEl = document.createElement('div');
+    this.gadgetTrayEl.className = 'bw-gadget-tray';
+    this.gadgetTrayEl.dataset.testid = 'hud-gadget-tray';
+    this.gadgetTrayEl.hidden = true;
+
+    actionCluster.append(contextRow, this.gadgetTrayEl, sprayRow);
     this.root.appendChild(actionCluster);
 
     // -----------------------------------------------------------------------
@@ -819,6 +950,22 @@ export class BramblewickHud {
     this.recoveryBackdropEl.appendChild(recCard);
     this.root.appendChild(this.recoveryBackdropEl);
 
+    // -----------------------------------------------------------------------
+    // 10. Stage 2 Drawers (Bram's Workbench & Bram's Terrible Meals)
+    // -----------------------------------------------------------------------
+    this.workbenchDrawer = new WorkbenchDrawer(this.root, {
+      onCraftOrUpgradeGadget: (gadgetId) => this.callbacks.onCraftOrUpgradeGadget?.(gadgetId),
+      onUnlockSpruceUp: (id) => this.callbacks.onUnlockSpruceUp?.(id),
+      onClose: () => this.syncModalPauseState(),
+      onUiTap: () => this.callbacks.onUiTap?.(),
+    });
+
+    this.mealsDrawer = new MealsDrawer(this.root, {
+      onCookMeal: (mealId) => this.callbacks.onCookMeal?.(mealId),
+      onClose: () => this.syncModalPauseState(),
+      onUiTap: () => this.callbacks.onUiTap?.(),
+    });
+
     this.applySettings(this.settings);
   }
 
@@ -917,12 +1064,25 @@ export class BramblewickHud {
 
   public updateHudStats(stats: HudStatsSnapshot): void {
     const pct = Math.max(0, Math.min(100, Math.round(stats.kitchenCleanPct)));
+    const zoneLabel = stats.zoneLabel ?? 'Kitchen';
     this.kitchenPctTextEl.textContent =
       stats.totalSurfaces > 0
-        ? `Kitchen ${pct}% (${stats.spotlessCount}/${stats.totalSurfaces})`
-        : `Kitchen ${pct}%`;
+        ? `${zoneLabel} ${pct}% (${stats.spotlessCount}/${stats.totalSurfaces})`
+        : `${zoneLabel} ${pct}%`;
     this.kitchenBarFillEl.style.width = `${pct}%`;
     this.dewValueEl.textContent = `${stats.sparkleDew} Dew`;
+
+    const cogs = stats.brassCogs ?? 0;
+    this.cogPillEl.hidden = cogs <= 0;
+    if (cogs > 0) {
+      this.cogValueEl.textContent = `⚙ ${cogs}`;
+    }
+
+    const charms = stats.goldenKettleCharms ?? 0;
+    this.charmPillEl.hidden = charms <= 0;
+    if (charms > 0) {
+      this.charmValueEl.textContent = `🔔 ${charms}`;
+    }
 
     if (stats.properCuppaRemainingSec !== null && stats.properCuppaRemainingSec > 0) {
       this.cuppaPillEl.hidden = false;
@@ -930,6 +1090,152 @@ export class BramblewickHud {
     } else {
       this.cuppaPillEl.hidden = true;
     }
+
+    if (stats.mealBuff && stats.mealBuff.remainingSec > 0) {
+      this.mealPillEl.hidden = false;
+      this.mealTimeEl.textContent = `🍽 ${stats.mealBuff.label} ${formatShortTime(stats.mealBuff.remainingSec)}`;
+    } else {
+      this.mealPillEl.hidden = true;
+    }
+  }
+
+  public setGadgetTray(items: readonly GadgetTrayItem[]): void {
+    if (items.length < 2) {
+      this.gadgetTrayEl.hidden = true;
+      return;
+    }
+    this.gadgetTrayEl.hidden = false;
+    this.gadgetTrayEl.replaceChildren();
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `bw-gadget-btn${item.equipped ? ' is-active' : ''}`;
+      btn.dataset.testid = `hud-gadget-${item.gadgetId}`;
+      btn.setAttribute('aria-pressed', String(item.equipped));
+      const main = document.createElement('span');
+      main.textContent = `${item.icon} ${item.shortLabel}`;
+      const tier = document.createElement('span');
+      tier.className = 'bw-gadget-tier';
+      tier.textContent = `Mk ${item.tier}`;
+      btn.append(main, tier);
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.callbacks.onUiTap?.();
+        this.callbacks.onEquipGadget?.(item.gadgetId);
+      });
+      this.gadgetTrayEl.appendChild(btn);
+    }
+  }
+
+  public showSmartSwapPrompt(prompt: SmartSwapPromptSnapshot, durationMs = 4500): void {
+    if (this.smartSwapHideTimer !== null) {
+      window.clearTimeout(this.smartSwapHideTimer);
+      this.smartSwapHideTimer = null;
+    }
+    if (!prompt.visible) {
+      this.hideSmartSwapPrompt();
+      return;
+    }
+    this.smartSwapTargetGadget = prompt.targetGadgetId;
+    this.smartSwapBtnEl.textContent = prompt.label;
+    this.smartSwapBtnEl.hidden = false;
+    this.smartSwapHideTimer = window.setTimeout(() => {
+      this.hideSmartSwapPrompt();
+    }, durationMs);
+  }
+
+  public hideSmartSwapPrompt(): void {
+    if (this.smartSwapHideTimer !== null) {
+      window.clearTimeout(this.smartSwapHideTimer);
+      this.smartSwapHideTimer = null;
+    }
+    this.smartSwapTargetGadget = null;
+    this.smartSwapBtnEl.hidden = true;
+  }
+
+  public setContextAction(action: ContextActionSnapshot): void {
+    this.contextActionBtnEl.hidden = !action.visible;
+    if (!action.visible) return;
+    this.contextActionBtnEl.textContent = action.label;
+    this.contextActionBtnEl.dataset.actionKind = action.testIdSuffix ?? '';
+  }
+
+  public setPlantSeedPicker(options: readonly PlantSeedOption[] | null): void {
+    if (!options || options.length === 0) {
+      this.plantPickerEl.hidden = true;
+      return;
+    }
+    this.plantPickerEl.hidden = false;
+    this.plantPickerEl.replaceChildren();
+    for (const opt of options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bw-plant-btn';
+      btn.dataset.testid = `hud-plant-${opt.cropId}`;
+      btn.textContent = `🌱 Plant ${opt.label}`;
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.callbacks.onUiTap?.();
+        this.callbacks.onPlantSeedClick?.(opt.cropId);
+      });
+      this.plantPickerEl.appendChild(btn);
+    }
+  }
+
+  public setWorkbenchOpen(open: boolean, model?: WorkbenchViewModel): void {
+    if (open) {
+      if (this.pauseOpen) this.setPauseOpen(false);
+      if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
+      if (model) this.workbenchDrawer.render(model);
+    }
+    this.workbenchDrawer.setOpen(open);
+    this.syncModalPauseState();
+  }
+
+  public renderWorkbench(model: WorkbenchViewModel): void {
+    this.workbenchDrawer.render(model);
+  }
+
+  public isWorkbenchOpen(): boolean {
+    return this.workbenchDrawer.isOpen();
+  }
+
+  public setMealsOpen(open: boolean, meals?: readonly TerribleMealCardModel[]): void {
+    if (open) {
+      if (this.pauseOpen) this.setPauseOpen(false);
+      if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
+      if (meals) this.mealsDrawer.render(meals);
+    }
+    this.mealsDrawer.setOpen(open);
+    this.syncModalPauseState();
+  }
+
+  public renderMeals(meals: readonly TerribleMealCardModel[]): void {
+    this.mealsDrawer.render(meals);
+  }
+
+  public isMealsOpen(): boolean {
+    return this.mealsDrawer.isOpen();
+  }
+
+  public isAnyDrawerOpen(): boolean {
+    return this.pauseOpen || this.workbenchDrawer.isOpen() || this.mealsDrawer.isOpen();
+  }
+
+  public showCreatureRescuedToast(animalName: string, bonusNote: string): void {
+    const toast = this.createToast(`🐑 ${animalName} is spotless! ${bonusNote}`, 'warm', [
+      { label: 'Adorable!', primary: true, onClick: () => toast.remove() },
+    ]);
+    toast.dataset.testid = 'toast-creature-rescued';
+  }
+
+  public showShrineCompletedToast(shrineName: string, dewReward: number): void {
+    const toast = this.createToast(
+      `🔔 ${shrineName} Complete! Golden Kettle Charm earned (+${dewReward} Dew)!`,
+      'warm',
+      [{ label: 'Lovely!', primary: true, onClick: () => toast.remove() }],
+    );
+    toast.dataset.testid = 'toast-shrine-complete';
   }
 
   public updateTargetSurface(target: TargetSurfaceSnapshot | null): void {
@@ -995,8 +1301,11 @@ export class BramblewickHud {
 
   public setPauseOpen(open: boolean): void {
     if (this.pauseOpen === open) return;
+    if (open) {
+      if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
+      if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
+    }
     this.pauseOpen = open;
-    this.root.dataset.pauseOpen = String(open);
     this.modalBackdropEl.hidden = !open;
     if (!open) {
       this.newGameConfirmCardEl.hidden = true;
@@ -1006,7 +1315,13 @@ export class BramblewickHud {
         this.recoveryBackdropEl.hidden = false;
       }
     }
-    this.callbacks.onPauseOpenChange(open);
+    this.syncModalPauseState();
+  }
+
+  private syncModalPauseState(): void {
+    const anyOpen = this.isAnyDrawerOpen();
+    this.root.dataset.pauseOpen = String(anyOpen);
+    this.callbacks.onPauseOpenChange(anyOpen);
   }
 
   public isPauseOpen(): boolean {
@@ -1156,6 +1471,9 @@ export class BramblewickHud {
     this.disposed = true;
     if (this.dialogueHideTimer !== null) window.clearTimeout(this.dialogueHideTimer);
     if (this.saveChipTimer !== null) window.clearTimeout(this.saveChipTimer);
+    if (this.smartSwapHideTimer !== null) window.clearTimeout(this.smartSwapHideTimer);
+    this.workbenchDrawer.dispose();
+    this.mealsDrawer.dispose();
     this.root.remove();
   }
 

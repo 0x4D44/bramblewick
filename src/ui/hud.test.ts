@@ -234,4 +234,124 @@ describe('BramblewickHud', () => {
 
     hud.dispose();
   });
+
+  it('supports Stage 2 Gadget Tray, Smart-Swap pill, Plant Picker, Stacking Buffs, Workbench & Terrible Meals drawers', () => {
+    const onEquipGadget = vi.fn();
+    const onPlantSeedClick = vi.fn();
+    const onCraftOrUpgradeGadget = vi.fn();
+    const onUnlockSpruceUp = vi.fn();
+    const onCookMeal = vi.fn();
+
+    const cbs = createCallbacks({
+      onEquipGadget,
+      onPlantSeedClick,
+      onCraftOrUpgradeGadget,
+      onUnlockSpruceUp,
+      onCookMeal,
+    });
+    const hud = new BramblewickHud(host, cbs);
+
+    // Stacking Proper Cuppa + Terrible Meal buff + Cogs + Kettle Charms
+    hud.updateHudStats({
+      zoneLabel: 'Farmstead',
+      kitchenCleanPct: 62,
+      spotlessCount: 5,
+      totalSurfaces: 8,
+      sparkleDew: 140,
+      brassCogs: 2,
+      goldenKettleCharms: 1,
+      properCuppaRemainingSec: 180,
+      mealBuff: { label: 'Bubble Boots', remainingSec: 145 },
+    });
+    expect(host.querySelector('[data-testid="hud-kitchen-clean"]')?.textContent).toContain('Farmstead 62%');
+    expect((host.querySelector('[data-testid="hud-brass-cogs"]') as HTMLElement).hidden).toBe(false);
+    expect((host.querySelector('[data-testid="hud-kettle-charms"]') as HTMLElement).hidden).toBe(false);
+    expect((host.querySelector('[data-testid="hud-proper-cuppa"]') as HTMLElement).hidden).toBe(false);
+    expect((host.querySelector('[data-testid="hud-meal-buff"]') as HTMLElement).hidden).toBe(false);
+    expect(host.querySelector('[data-testid="hud-meal-buff"]')?.textContent).toContain('Bubble Boots 2:25');
+
+    // 1-tap Gadget Tray & Smart-Swap pill
+    hud.setGadgetTray([
+      { gadgetId: 'brass_nozzle', shortLabel: 'Nozzle', icon: '💧', tier: 1, equipped: true },
+      { gadgetId: 'suds_cannon', shortLabel: 'Suds', icon: '🫧', tier: 1, equipped: false },
+    ]);
+    (host.querySelector('[data-testid="hud-gadget-suds_cannon"]') as HTMLButtonElement).click();
+    expect(onEquipGadget).toHaveBeenCalledWith('suds_cannon');
+
+    hud.showSmartSwapPrompt({
+      visible: true,
+      label: '🫧 Sticky Glaze! Try Suds Cannon?',
+      targetGadgetId: 'suds_cannon',
+    });
+    const swapPill = host.querySelector('[data-testid="hud-smart-swap-btn"]') as HTMLButtonElement;
+    expect(swapPill.hidden).toBe(false);
+    swapPill.click();
+    expect(onEquipGadget).toHaveBeenCalledTimes(2);
+    expect(swapPill.hidden).toBe(true);
+
+    // 1-tap Plant Picker
+    hud.setPlantSeedPicker([
+      { cropId: 'fizzberry', label: 'Fizzberry' },
+      { cropId: 'honey_turnip', label: 'Honey-Turnip' },
+    ]);
+    (host.querySelector('[data-testid="hud-plant-fizzberry"]') as HTMLButtonElement).click();
+    expect(onPlantSeedClick).toHaveBeenCalledWith('fizzberry');
+
+    // Workbench Drawer
+    hud.setWorkbenchOpen(true, {
+      sparkleDew: 140,
+      brassCogs: 2,
+      cropSummary: '4 Fizzberries',
+      gadgets: [
+        {
+          gadgetId: 'suds_cannon',
+          name: 'Suds Cannon',
+          bramOriginalName: 'Algorithmic Bubble Cloud',
+          description: 'Dissolves Sticky Glaze cleanly.',
+          unlocked: false,
+          tier: 1,
+          maxTier: 2,
+          actionLabel: 'Fix Suds Cannon',
+          costSummary: '3 Fizzberries · 1 Cog · 20 Dew',
+          canAfford: true,
+          maxed: false,
+        },
+      ],
+      spruceUps: [
+        {
+          id: 'spruce_flowerboxes',
+          name: 'Sunlit Flowerboxes',
+          description: 'Cheery blooms on the porch.',
+          dewCost: 35,
+          unlocked: false,
+          canAfford: true,
+        },
+      ],
+    });
+    expect(host.querySelector('.bw-ui-root')?.getAttribute('data-pause-open')).toBe('true');
+    (host.querySelector('[data-testid="workbench-craft-suds_cannon"]') as HTMLButtonElement).click();
+    expect(onCraftOrUpgradeGadget).toHaveBeenCalledWith('suds_cannon');
+    (host.querySelector('[data-testid="workbench-spruce-btn-spruce_flowerboxes"]') as HTMLButtonElement).click();
+    expect(onUnlockSpruceUp).toHaveBeenCalledWith('spruce_flowerboxes');
+
+    // Terrible Meals Drawer
+    hud.setMealsOpen(true, [
+      {
+        mealId: 'meal_fizzberry',
+        cropId: 'fizzberry',
+        cropName: 'Fizzberry',
+        cropOwned: 4,
+        grandName: 'Deep-Learning Fizzberry Aspic',
+        visualLook: 'Wobbling cobalt jelly cube.',
+        pipNote: 'It vibrates when you speak near it.',
+        buffLabel: 'Bubble Boots (+20% speed)',
+        tasted: false,
+        active: false,
+      },
+    ]);
+    (host.querySelector('[data-testid="meal-cook-meal_fizzberry"]') as HTMLButtonElement).click();
+    expect(onCookMeal).toHaveBeenCalledWith('meal_fizzberry');
+
+    hud.dispose();
+  });
 });
