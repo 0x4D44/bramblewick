@@ -1,6 +1,6 @@
 # Bramblewick — Project Status
 
-**Current stage:** Stage 2 — Vertical Slice (Farmstead Yard, 2 Crops, 2 Gadgets, 1 Shrine, 1 Creature; 20 Minutes at Final Quality) *(Stage 1 COMPLETE & tagged `stage-1`)*
+**Current stage:** Stage 2 — Vertical Slice (Farmstead Yard, 2 Crops, 2 Gadgets, 1 Shrine, 1 Creature; 20 Minutes at Final Quality) *(Landed on `main` & live at `/preview/`, awaiting `@verifier` + `@playtester` Stage 2 sign-off)*
 **Repository:** `https://github.com/0x4D44/bramblewick`
 **Live release URL:** `https://0x4d44.github.io/bramblewick/` *(populated at Stage 5 v1.0 release; no placeholder page)*
 **Preview URL:** `https://0x4d44.github.io/bramblewick/preview/` *(updated on every green merge to `main`)*
@@ -13,7 +13,7 @@
 | 0 | Design doc (`docs/DESIGN.md`), visual direction (`docs/VISUAL_DIRECTION.md`), tech risks (`docs/TECH_RISKS.md`), stage plan (`docs/STAGE_PLAN.md`), `src/data/personal.ts`, `src/core/types.ts` | Complete | Landed on `origin/main` (`stage-0`) |
 | 0 | Independent Stage 0 audit (`@verifier`) & playtest review (`@playtester`) | Complete | Both PASS (emulated WebKit/Chromium iPad Pro + full design review) |
 | 1 | Washing toy (filthy kitchen, husband, robot, tea) + bulletproof save & offline core | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-1` (`programs: 8`, `drawCalls: 87`, 0.78 MB raw) |
-| 2 | Vertical slice (one field, 2 crops, 2 gadgets, 1 shrine, 1 creature; 20 mins at final quality) | In progress | `architect`, `world-art`, and `gameplay` active in parallel |
+| 2 | Vertical slice (one field, 2 crops, 2 gadgets, 1 shrine, 1 creature; 20 mins at final quality) | In review | Landed on `origin/main` & live at `/preview/`; awaiting `@verifier` & `@playtester` Stage 2 PASS |
 | 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | Queued | |
 | 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | Queued | |
 | 5 | Release (v1.0 live at `/bramblewick/`, rollback snapshot, Almanac entry in `0x4d44.github.io`, `HANDOVER.md`) | Queued | |

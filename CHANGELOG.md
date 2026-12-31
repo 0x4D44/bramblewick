@@ -4,6 +4,13 @@ All notable changes to Bramblewick are documented in this file.
 
 ## [Unreleased]
 
+### Stage 2 — Vertical Slice (Wash → Grow → Tinker → Explore)
+- Bumped save schema to `v2` (`CURRENT_SAVE_SCHEMA_VERSION = 2`) with lossless `v1 -> v2` migration verified directly against `tests/fixtures/golden-saves/stage1-v1.json`, plus added Stage 2 Golden Save `tests/fixtures/golden-saves/stage2-v2.json`.
+- Built modular Stage 2 catalogs (`src/data/catalog.ts`, `src/data/farmstead.ts`) and deterministic `GameState` support across 3 zones (`kitchen`, `farmstead_yard`, `shrine_turning_wheel`), 24 total washable surfaces, 4 raised garden beds, 2 crops (`fizzberry`, `honey_turnip`), 2 gadgets (`brass_nozzle`, `suds_cannon` Mk I–II), 2 stacking Terrible Meals (`Bubble Boots`, `Wide Sweep`), Barnaby the Woolly Lamb rescue & petting, 2 Farm Spruce-Ups, and the zero-timer Shrine of the Turning Wheel.
+- Built handmade 3D Farmstead Yard & Shrine of the Turning Wheel scenes (`src/world/farmsteadYardScene.ts`, `src/world/shrineTurningWheelScene.ts`), glistened Sticky Glaze shader mode, 3D crop stages, sculpted Gravy Puffball -> Barnaby, Suds Cannon foam particles, and dangling backpack Golden Kettle Charm — keeping compiled shaders `<= 10` and draw calls `<= 95` in every zone.
+- Wired seamless Dutch Door / Orchard Gate / Shrine traversal, 1-tap Gadget Tray & Sticky Glaze Smart-Swap pill, Workbench & Terrible Meals drawers, 1-tap Plant/Harvest farming, Barnaby 1-finger touch wash & petting, and crossfading Kitchen / Garden / Shrine procedural music themes.
+- Upgraded `scripts/check-playthrough.mjs` to verify both `stage1-v1.json` and `stage2-v2.json` and execute the Stage 2 Wash → Grow → Tinker → Explore automated playthrough & migration suite.
+
 ### Stage 1 — Filthy Kitchen Washing Toy & Production Save/Offline Core
 - Built complete `src/core/` save & simulation engine: strict channel prefixing, FNV-1a checksums, compact 2-bit RLE + Base64 half-washed grime masks, 3-slot atomic IndexedDB rotation with corruption fallback and `QuotaExceededError` preservation, separate `localStorage` settings, single-file `BRAMBLEWICK_BACKUP_V1` export/restore with iPad Share Sheet support, versioned migrations, and Golden Save fixture `tests/fixtures/golden-saves/stage1-v1.json`.
 - Built `src/data/kitchen.ts` with 12 distinct washable Farmhouse Kitchen surfaces and warm, non-interrupting Bram & Pip banter pools driven from `src/data/personal.ts`.

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Automated playthrough & built-artifact verification gate for merge-to-main checks.
- * Stage 1: verifies built dist/ PWA/SW/subpath integrity AND executes the automated
- * Stage 1 Kitchen washing, half-washed persistence, tea-cup swap, 3-slot corruption
- * recovery, QuotaExceeded resilience, and golden-save migration playthrough suite.
+ * Stage 2: verifies built dist/ PWA/SW/subpath integrity, presence of Stage 1 & Stage 2
+ * golden saves (stage1-v1.json, stage2-v2.json), and executes the full automated Stage 1+2
+ * Wash -> Grow -> Tinker -> Explore playthrough, multi-zone world, and v1->v2 migration suite.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -71,12 +71,16 @@ if (jsAssets.length === 0) {
   fail('No JS bundles emitted in dist/assets');
 }
 
-// 5. Verify Stage 1 Golden Save fixture exists and run automated Stage 1 playthrough suite
-const goldenStage1 = path.resolve(process.cwd(), 'tests', 'fixtures', 'golden-saves', 'stage1-v1.json');
-if (!fs.existsSync(goldenStage1)) {
-  fail(`Missing Stage 1 golden save fixture at ${goldenStage1}`);
+// 5. Verify Stage 1 & Stage 2 Golden Save fixtures exist
+const goldenSaves = ['stage1-v1.json', 'stage2-v2.json'];
+for (const name of goldenSaves) {
+  const fixturePath = path.resolve(process.cwd(), 'tests', 'fixtures', 'golden-saves', name);
+  if (!fs.existsSync(fixturePath)) {
+    fail(`Missing golden save fixture at ${fixturePath}`);
+  }
 }
 
+// 6. Run automated Stage 1 + Stage 2 Wash -> Grow -> Tinker -> Explore playthrough & migration suite
 const vitestBin = path.resolve(process.cwd(), 'node_modules', '.bin', 'vitest');
 try {
   execFileSync(
@@ -85,15 +89,17 @@ try {
       'run',
       'src/gameplay/stage1Controller.test.ts',
       'src/world/stage1World.test.ts',
+      'src/world/stage2World.test.ts',
+      'src/core/gameState.test.ts',
       'src/core/migrations.test.ts',
       'src/core/saveStore.test.ts',
     ],
     { stdio: 'inherit' },
   );
 } catch {
-  fail('Automated Stage 1 playthrough & save-migration suite failed.');
+  fail('Automated Stage 2 playthrough & save-migration suite failed.');
 }
 
 console.log(
-  `Playthrough gate PASS (Stage 1 Kitchen Washing Toy): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles, golden save stage1-v1.json, and Stage 1 automated playthrough suite.`,
+  `Playthrough gate PASS (Stage 2 Vertical Slice): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles, golden saves (${goldenSaves.join(', ')}), and Wash->Grow->Tinker->Explore playthrough suite.`,
 );
