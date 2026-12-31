@@ -72,6 +72,8 @@ function finalizeTexture(
 }
 
 export interface KitchenTextureLibrary {
+  /** Tiny 2x2 opaque white texture so non-textured PBR materials share 1 GPU shader program. */
+  readonly whitePixel: THREE.Texture;
   readonly plasterWall: THREE.Texture;
   readonly plasterBump: THREE.Texture;
   readonly terracottaFloor: THREE.Texture;
@@ -103,6 +105,7 @@ export function createKitchenTextureLibrary(): KitchenTextureLibrary {
     return tex;
   };
 
+  const whitePixel = track(createFallbackTexture('#FFFFFF', true));
   const plasterWall = track(buildPlasterTexture());
   const plasterBump = track(buildPlasterBumpTexture());
   const terracottaFloor = track(buildTerracottaTexture());
@@ -120,6 +123,7 @@ export function createKitchenTextureLibrary(): KitchenTextureLibrary {
   const sparkleParticle = track(buildSparkleTexture());
 
   return {
+    whitePixel,
     plasterWall,
     plasterBump,
     terracottaFloor,

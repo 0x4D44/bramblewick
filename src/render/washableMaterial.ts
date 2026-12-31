@@ -28,6 +28,8 @@ export interface WashableMaterialOptions {
   readonly roughness?: number;
   readonly metalness?: number;
   readonly vertexColors?: boolean;
+  /** Softens outer UV border into an organic scalloped gravy splatter edge (used on open floor tiles). */
+  readonly organicBorder?: boolean;
 }
 
 export interface WashableSurfaceHandle {
@@ -83,6 +85,7 @@ interface WashShaderUniforms {
   uPingPulse: { value: number };
   uSnapShimmer: { value: number };
   uWashTime: { value: number };
+  uOrganicBorder: { value: number };
 }
 
 const VERTEX_PARS_INJECT = /* glsl */ `
@@ -102,6 +105,7 @@ uniform float uGrimeType;
 uniform float uPingPulse;
 uniform float uSnapShimmer;
 uniform float uWashTime;
+uniform float uOrganicBorder;
 varying vec2 vWashUv;
 
 float bwHash21(vec2 p) {
@@ -138,8 +142,16 @@ float bwWetness = bwMaskSample.g;
 // Organic scalloped gravy edges even on lightweight 32x32 / 64x64 masks
 float bwEdgeNoise = bwFbm(vWashUv * 18.0);
 float bwDripDetail = bwValueNoise(vWashUv * 42.0 + vec2(1.7, 5.3));
-float bwPerturbed = bwRawGrime + (bwEdgeNoise - 0.5) * 0.22;
-float bwGrimeCover = smoothstep(0.20, 0.44, bwPerturbed) * step(0.015, bwRawGrime);
+float bwBorderFade = 1.0;
+if (uOrganicBorder > 0.5) {
+  // Organic scalloped gravy-splatter edge on floor tiles so it never looks like a rectangular mat!
+  vec2 centered = (vWashUv - 0.5) * 2.0;
+  float lobeNoise = bwFbm(vWashUv * 5.2 + vec2(3.1, 1.4));
+  float splatterDist = max(abs(centered.x), abs(centered.y)) + (lobeNoise - 0.5) * 0.24;
+  bwBorderFade = 1.0 - smoothstep(0.84, 0.99, splatterDist);
+}
+float bwPerturbed = bwRawGrime * bwBorderFade + (bwEdgeNoise - 0.5) * 0.22 * bwBorderFade;
+float bwGrimeCover = smoothstep(0.20, 0.44, bwPerturbed) * step(0.015, bwRawGrime * bwBorderFade);
 
 // Rich glossy roasted-chestnut & caramel gravy in linear working color space (sRGB #5C341E -> #9B5B2B)
 vec3 bwGrimeBase = mix(vec3(0.135, 0.052, 0.020), vec3(0.325, 0.132, 0.042), bwEdgeNoise * 0.72 + bwDripDetail * 0.28);
@@ -251,6 +263,7 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
     uPingPulse: { value: 0 },
     uSnapShimmer: { value: 0 },
     uWashTime: { value: 0 },
+    uOrganicBorder: { value: options.organicBorder ? 1 : 0 },
   };
 
   const material = new THREE.MeshStandardMaterial({
@@ -271,6 +284,7 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
     shader.uniforms.uPingPulse = uniforms.uPingPulse;
     shader.uniforms.uSnapShimmer = uniforms.uSnapShimmer;
     shader.uniforms.uWashTime = uniforms.uWashTime;
+    shader.uniforms.uOrganicBorder = uniforms.uOrganicBorder;
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <uv_pars_vertex>', `#include <uv_pars_vertex>\n${VERTEX_PARS_INJECT}`)

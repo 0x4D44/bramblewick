@@ -103,9 +103,10 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
   jetGeo.setIndex(jetIndices);
 
   const jetMat = new THREE.MeshBasicMaterial({
-    color: '#A7ECFA',
+    color: '#D4FAFF',
+    map: textures.whitePixel,
     transparent: true,
-    opacity: 0.82,
+    opacity: 0.94,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -116,12 +117,12 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
   group.add(jetMesh);
 
   // Bright frothy impact ring disc at splash contact
-  const splashDiscGeo = new THREE.CircleGeometry(0.14, 16);
+  const splashDiscGeo = new THREE.CircleGeometry(0.19, 16);
   const splashDiscMat = new THREE.MeshBasicMaterial({
-    color: '#EFFDFB',
+    color: '#F4FFFF',
     map: textures.softParticle,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.92,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
@@ -149,11 +150,11 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
   dropGeo.setAttribute('color', dropColAttr);
 
   const dropMat = new THREE.PointsMaterial({
-    size: 0.11,
+    size: 0.14,
     map: textures.softParticle,
     vertexColors: true,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.92,
     depthWrite: false,
     sizeAttenuation: true,
   });
@@ -396,13 +397,13 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     jetMesh.visible = true;
     const fanScale = jet.fanWidthScale ?? 1.0;
     const cuppa = jet.properCuppa ?? properCuppaActive;
-    jetMat.color.set(cuppa ? '#BCEFFB' : '#9AE7F8');
+    jetMat.color.set(cuppa ? '#E8FCFF' : '#C8F6FF');
 
-    // Compute smooth gentle ballistic arc between nozzle and target
+    // Compute smooth bright pressurized arc curving clearly from Maren's brass nozzle to target
     const start = jet.nozzlePos;
     const end = jet.targetPos;
     const dist = start.distanceTo(end);
-    const arcLift = Math.min(0.32, dist * 0.085);
+    const arcLift = Math.min(0.46, 0.12 + dist * 0.11);
 
     _vecC.subVectors(end, start).normalize();
     _side.crossVectors(_vecC, _up);
@@ -417,12 +418,12 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
       const t = i / STREAM_SEGMENTS;
       const omt = 1 - t;
       // Parabolic arch + subtle joyful pressurized wiggle
-      const wobble = reducedMotion ? 0 : Math.sin(elapsed * 28 - t * 11) * 0.009 * t;
+      const wobble = reducedMotion ? 0 : Math.sin(elapsed * 28 - t * 11) * 0.011 * t;
       const cx = start.x * omt + end.x * t + _side.x * wobble;
       const cy = start.y * omt + end.y * t + Math.sin(t * Math.PI) * arcLift;
       const cz = start.z * omt + end.z * t + _side.z * wobble;
 
-      const radius = (0.016 + t * 0.044) * fanScale;
+      const radius = (0.025 + t * 0.058) * fanScale;
 
       for (let j = 0; j <= STREAM_RADIAL_SEGS; j += 1) {
         const ang = (j / STREAM_RADIAL_SEGS) * Math.PI * 2;

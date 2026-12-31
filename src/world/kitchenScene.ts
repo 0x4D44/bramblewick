@@ -11,6 +11,7 @@ import { createTeaTraySet, type TeaTrayRig } from './characters';
 import {
   applyWarmVertexAo,
   buildVisibleBoxParts,
+  ensureVertexColors,
   ensureWashUv1,
   findWorldPointForWashUv,
   mergeColoredGeometries,
@@ -164,6 +165,7 @@ export function buildFarmhouseKitchenScene(
       roughness?: number;
       metalness?: number;
       vertexColors?: boolean;
+      organicBorder?: boolean;
     },
     celebrationRadius = 0.7,
   ): KitchenSurfaceEntry => {
@@ -173,21 +175,28 @@ export function buildFarmhouseKitchenScene(
       maskTier: spec.maskTier,
       grimeType: spec.grimeType,
       color: matOpts.color,
-      map: matOpts.map,
-      bumpMap: matOpts.bumpMap,
-      bumpScale: matOpts.bumpScale,
+      map: matOpts.map ?? textures.whitePixel,
+      bumpMap: null, // Unified washable shader signature (map + vertexColors, 1 program for ALL 12 surfaces!)
       roughness: matOpts.roughness,
       metalness: matOpts.metalness,
-      vertexColors: matOpts.vertexColors ?? true,
+      vertexColors: true,
+      organicBorder: matOpts.organicBorder ?? false,
     });
 
     ensureWashUv1(geometry);
+    ensureVertexColors(geometry);
     trackGeo(geometry);
 
     const mesh = new THREE.Mesh(geometry, handle.material);
     mesh.name = `washable:${surfaceId}`;
     mesh.userData.surfaceId = surfaceId;
-    mesh.castShadow = surfaceId !== 'kitchen:floor_tiles';
+    // Only prominent standing 3D props need shadow-map passes (wall-flush trims & floor skip shadow pass)
+    mesh.castShadow =
+      surfaceId !== 'kitchen:floor_tiles' &&
+      surfaceId !== 'kitchen:window_hearth' &&
+      surfaceId !== 'kitchen:dutch_door' &&
+      surfaceId !== 'kitchen:spice_shelf' &&
+      surfaceId !== 'kitchen:copper_kettle';
     mesh.receiveShadow = true;
     propGroup.add(mesh);
 
@@ -216,14 +225,14 @@ export function buildFarmhouseKitchenScene(
   };
 
   // -------------------------------------------------------------------------
-  // Shared Handmade Architectural & Prop Accent Materials (tight draw calls!)
+  // Unified OpaquePBR Materials (ALL use `map + vertexColors`, NO bumpMap ->
+  // compiles to ONE SINGLE WebGL shader program across the entire kitchen!)
   // -------------------------------------------------------------------------
   const plasterMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#F4EDE0',
       map: textures.plasterWall,
-      bumpMap: textures.plasterBump,
-      bumpScale: 0.012,
+      vertexColors: true,
       roughness: 0.88,
     }),
   );
@@ -231,8 +240,7 @@ export function buildFarmhouseKitchenScene(
     new THREE.MeshStandardMaterial({
       color: '#F5E7DA',
       map: textures.terracottaFloor,
-      bumpMap: textures.terracottaBump,
-      bumpScale: 0.012,
+      vertexColors: true,
       roughness: 0.72,
     }),
   );
@@ -240,42 +248,61 @@ export function buildFarmhouseKitchenScene(
     new THREE.MeshStandardMaterial({
       color: '#A77442',
       map: textures.butcherBlock,
+      vertexColors: true,
       roughness: 0.74,
     }),
   );
-  const creamStoneMat = trackMat(
+  const brassMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#EFE5D2',
-      map: textures.stoneHearth,
-      roughness: 0.84,
+      color: '#E2B252',
+      map: textures.whitePixel,
+      vertexColors: true,
+      metalness: 0.82,
+      roughness: 0.25,
     }),
   );
-  const brassMat = trackMat(new THREE.MeshStandardMaterial({ color: '#E2B252', metalness: 0.82, roughness: 0.25 }));
   const copperMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#D47D4A',
       map: textures.hammeredCopper,
-      bumpMap: textures.copperBump,
-      bumpScale: 0.008,
+      vertexColors: true,
       metalness: 0.78,
       roughness: 0.28,
     }),
   );
-  const castIronMat = trackMat(new THREE.MeshStandardMaterial({ color: '#393B3D', metalness: 0.45, roughness: 0.55 }));
-  const creamEnamelMat = trackMat(
+  const castIronMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: '#FFF8EA',
-      map: textures.ceramicGlaze,
-      roughness: 0.24,
-      metalness: 0.05,
+      color: '#393B3D',
+      map: textures.whitePixel,
+      vertexColors: true,
+      metalness: 0.45,
+      roughness: 0.55,
     }),
   );
-  const herbLeafMat = trackMat(new THREE.MeshStandardMaterial({ color: '#70AA59', roughness: 0.82 }));
-  const skyBackdropMat = trackMat(new THREE.MeshBasicMaterial({ color: '#CDEBF5' }));
-  const meadowBackdropMat = trackMat(new THREE.MeshBasicMaterial({ color: '#8CC16B' }));
+  const skyBackdropMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#CDEBF5',
+      emissive: '#CDEBF5',
+      emissiveIntensity: 0.85,
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 1.0,
+    }),
+  );
+  const meadowBackdropMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#8CC16B',
+      emissive: '#58823F',
+      emissiveIntensity: 0.45,
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.92,
+    }),
+  );
   const sunbeamMat = trackMat(
     new THREE.MeshBasicMaterial({
       color: '#FFF5D0',
+      map: textures.whitePixel,
       transparent: true,
       opacity: 0.09,
       depthWrite: false,
@@ -283,14 +310,20 @@ export function buildFarmhouseKitchenScene(
     }),
   );
 
-  // Batch static architectural & decorative geometries by material to stay right in 50-70 draw calls!
+  // Batch static architectural & decorative geometries by material (target ~60-80 total draw calls!)
   const oakStaticGeos: THREE.BufferGeometry[] = [];
   const brassStaticGeos: THREE.BufferGeometry[] = [];
   const ironStaticGeos: THREE.BufferGeometry[] = [];
   const copperStaticGeos: THREE.BufferGeometry[] = [];
   const borderTileGeos: THREE.BufferGeometry[] = [];
   const paintedDecorParts: ColoredGeoPart[] = [];
-  const paintedDecorMat = trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }));
+  const paintedDecorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.62,
+    }),
+  );
 
   const pushTranslated = (
     list: THREE.BufferGeometry[],
@@ -339,11 +372,11 @@ export function buildFarmhouseKitchenScene(
   borderTilesMesh.receiveShadow = true;
   shellGroup.add(borderTilesMesh);
 
-  // Diorama wooden base plinth rim around outer cottage edge
-  const plinthMat = trackMat(new THREE.MeshStandardMaterial({ color: '#8C623D', roughness: 0.82 }));
-  const plinth = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(9.2, 0.28, 7.6)), plinthMat);
-  plinth.position.set(0, -0.15, 0);
-  shellGroup.add(plinth);
+  // Diorama wooden base plinth rim merged into paintedDecorParts (0 extra draw calls!)
+  paintedDecorParts.push({
+    geometry: transformGeometry(new THREE.BoxGeometry(9.2, 0.28, 7.6), [0, -0.15, 0]),
+    color: '#8C623D',
+  });
 
   // North Wall (split around the sunny central cottage window opening X in [-1.05, 1.05], Y in [1.15, 2.65])
   const northWallParts: THREE.BufferGeometry[] = [];
@@ -362,7 +395,7 @@ export function buildFarmhouseKitchenScene(
 
   const wallsMesh = new THREE.Mesh(trackGeo(mergeStaticGeometries(northWallParts)), plasterMat);
   wallsMesh.receiveShadow = true;
-  wallsMesh.castShadow = true;
+  wallsMesh.castShadow = false;
   shellGroup.add(wallsMesh);
 
   // Warm honey-oak ceiling rafters, baseboard wainscoting rails, and window lintel
@@ -374,23 +407,30 @@ export function buildFarmhouseKitchenScene(
   pushTranslated(oakStaticGeos, new THREE.BoxGeometry(8.7, 0.16, 0.08), 0, 0.08, -3.5); // North skirting
   pushTranslated(oakStaticGeos, new THREE.BoxGeometry(0.08, 0.16, 7.1), -4.3, 0.08, 0); // West skirting
 
-  // Cheerful sunlit meadow vista outside the north bay window & east door
-  const skyPanel = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.5, 4.2)), skyBackdropMat);
-  skyPanel.position.set(0, 2.2, -5.8);
+  // Cheerful sunlit meadow vista strictly OUTSIDE the north bay window (z < -4.2, north wall is z = -3.65!)
+  const skyPanel = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.PlaneGeometry(7.5, 4.2))), skyBackdropMat);
+  skyPanel.name = 'exterior:skyPanel';
+  skyPanel.position.set(0, 2.2, -6.2);
   shellGroup.add(skyPanel);
 
-  const meadowHill = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(4.2, 20, 12)), meadowBackdropMat);
-  meadowHill.scale.set(1.5, 0.35, 0.7);
-  meadowHill.position.set(0.4, 0.35, -5.2);
+  const meadowHill = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.SphereGeometry(3.2, 20, 12))), meadowBackdropMat);
+  meadowHill.name = 'exterior:meadowHill';
+  meadowHill.scale.set(2.1, 0.36, 0.22);
+  meadowHill.position.set(0.4, 0.85, -5.65);
   shellGroup.add(meadowHill);
 
-  // Little apple tree canopy peeking cheerfully outside the north window!
-  const treeCanopy = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.95, 14, 12)), herbLeafMat);
-  treeCanopy.position.set(-1.1, 2.15, -4.9);
+  // Little apple tree canopy peeking cheerfully outside the north window (front edge z = -4.25 < -3.65!)
+  const treeCanopy = new THREE.Mesh(
+    trackGeo(ensureVertexColors(new THREE.SphereGeometry(0.85, 14, 12), '#70AA59')),
+    meadowBackdropMat,
+  );
+  treeCanopy.name = 'exterior:treeCanopy';
+  treeCanopy.position.set(-1.1, 2.15, -5.1);
   shellGroup.add(treeCanopy);
 
   // Warm East porch backdrop visible through the upper glass panes of the Dutch Door
-  const eastSky = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.5, 4.0)), skyBackdropMat);
+  const eastSky = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.PlaneGeometry(4.5, 4.0))), skyBackdropMat);
+  eastSky.name = 'exterior:eastSky';
   eastSky.rotation.y = -Math.PI / 2;
   eastSky.position.set(6.2, 2.0, -1.05);
   shellGroup.add(eastSky);
@@ -402,22 +442,25 @@ export function buildFarmhouseKitchenScene(
   beam1.rotation.set(0.58, 0.22, -0.14);
   shellGroup.add(beam1);
 
-  // Cozy oval braided kitchen rug near South entrance & welcome mat by Dutch Door
-  const rugMat = trackMat(new THREE.MeshStandardMaterial({ map: textures.braidedRug, roughness: 0.92 }));
-  const southRug = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.98, 0.98, 0.014, 28)), rugMat);
+  // Cozy oval braided kitchen rug near South entrance
+  const rugMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.braidedRug,
+      vertexColors: true,
+      roughness: 0.92,
+    }),
+  );
+  const southRug = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.CylinderGeometry(0.98, 0.98, 0.014, 28))), rugMat);
   southRug.scale.set(1.42, 1, 0.78);
   southRug.position.set(-0.35, 0.008, 2.95);
   southRug.receiveShadow = true;
   shellGroup.add(southRug);
 
-  // Overhead wrought-iron hanging pot rack with gleaming hammered-copper saucepans
-  pushTranslated(ironStaticGeos, new THREE.TorusGeometry(0.62, 0.022, 8, 24), -0.8, 2.75, -0.8, Math.PI / 2, 0, 0);
-  for (const [cx, cz] of [[-1.32, -0.8], [-0.28, -0.8], [-0.8, -1.32], [-0.8, -0.28]]) {
-    pushTranslated(ironStaticGeos, new THREE.CylinderGeometry(0.01, 0.01, 0.65, 6), cx, 3.08, cz);
-  }
-  for (const [px, pz, r] of [[-1.22, -0.82, 0.14], [-0.8, -1.24, 0.16], [-0.38, -0.78, 0.12]]) {
-    pushTranslated(copperStaticGeos, new THREE.CylinderGeometry(r, r * 0.9, 0.11, 16), px, 2.52, pz);
-    pushTranslated(brassStaticGeos, new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), px, 2.66, pz);
+  // Wall-mounted copper saucepan rail high above the stove mantle (clear of ALL camera orbit sightlines!)
+  pushTranslated(ironStaticGeos, new THREE.CylinderGeometry(0.018, 0.018, 1.44, 10), -2.35, 2.84, -3.34, 0, 0, Math.PI / 2);
+  for (const px of [-2.82, -2.35, -1.88]) {
+    pushTranslated(brassStaticGeos, new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), px, 2.74, -3.34);
+    pushTranslated(copperStaticGeos, new THREE.CylinderGeometry(0.14, 0.13, 0.06, 16), px, 2.52, -3.32, Math.PI / 2, 0, 0);
   }
 
   // =========================================================================
@@ -433,37 +476,40 @@ export function buildFarmhouseKitchenScene(
     root.add(sinkGroup);
 
     const parts: WashableSubPart[] = [
-      // Sage timber lower sink cabinet base
+      // Front-facing sink cabinet, Belfast ceramic apron & top surround, and splashback (100% reachable!)
       ...buildVisibleBoxParts({
         width: 1.48,
         height: 0.56,
         depth: 0.82,
         offsetY: 0.28,
-        faces: { pz: true, px: true, nx: true, py: false, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: false, nz: false, ny: false },
         uvScale: 0.9,
       }),
-      // Deep Belfast ceramic sink apron & basin surround
       ...buildVisibleBoxParts({
         width: 1.46,
         height: 0.34,
         depth: 0.84,
         offsetY: 0.73,
-        faces: { pz: true, px: true, nx: true, py: true, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: true, nz: false, ny: false },
         uvScale: 1.1,
         bottomAo: 0.1,
       }),
-      // Glossy tiled ceramic splashback behind tap
       ...buildVisibleBoxParts({
         width: 1.52,
         height: 0.32,
         depth: 0.08,
         offsetY: 1.05,
         offsetZ: -0.38,
-        faces: { pz: true, py: true, px: false, nx: false, nz: false, ny: false },
+        faces: { pz: true, py: false, px: false, nx: false, nz: false, ny: false },
         uvScale: 1.2,
         bottomAo: 0.08,
       }),
     ];
+    // Clean solid side cheeks so no gaps show from oblique angles while keeping unreachable gaps clean
+    paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.9, 0.82), [-0.73, 0.45, -2.96]), color: '#EFE6D5' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.9, 0.82), [0.73, 0.45, -2.96]), color: '#EFE6D5' },
+    );
 
     registerWashableMesh(
       'kitchen:sink',
@@ -478,34 +524,27 @@ export function buildFarmhouseKitchenScene(
       0.85,
     );
 
-    // Sculpted interior dark-glazed basin depression + curved brass gooseneck tap!
-    const basinInner = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.92, 0.04, 0.52)), creamEnamelMat);
-    basinInner.position.set(0, 0.895, 0.04);
-    sinkGroup.add(basinInner);
+    // Sculpted basin liner, curved brass gooseneck tap, handles & lemon soap batched cleanly!
+    paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.92, 0.04, 0.52), [0, 0.895, -2.92]), color: '#FFF8EA' },
+      {
+        geometry: transformGeometry(new THREE.CapsuleGeometry(0.032, 0.055, 6, 10), [0.56, 0.935, -2.91], [0, 0, Math.PI / 2]),
+        color: '#F3D26C',
+      },
+    );
 
-    // Gooseneck brass tap curve
     const tapCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.9, -0.26),
-      new THREE.Vector3(0, 1.18, -0.24),
-      new THREE.Vector3(0, 1.24, -0.1),
-      new THREE.Vector3(0, 1.12, -0.02),
+      new THREE.Vector3(0, 0.9, -3.22),
+      new THREE.Vector3(0, 1.18, -3.2),
+      new THREE.Vector3(0, 1.24, -3.06),
+      new THREE.Vector3(0, 1.12, -2.98),
     ]);
-    const tapMesh = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(tapCurve, 14, 0.022, 10, false)), brassMat);
-    tapMesh.castShadow = true;
-    sinkGroup.add(tapMesh);
+    brassStaticGeos.push(new THREE.TubeGeometry(tapCurve, 14, 0.022, 10, false));
 
     for (const hx of [-0.14, 0.14]) {
       pushTranslated(brassStaticGeos, new THREE.CylinderGeometry(0.025, 0.028, 0.08, 10), hx, 0.94, -3.22);
       pushTranslated(brassStaticGeos, new THREE.BoxGeometry(0.09, 0.022, 0.022), hx, 0.98, -3.22);
     }
-    // Cute ceramic soap dish & lemon soap bar on draining ledge
-    const soapBar = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.032, 0.055, 6, 10)),
-      trackMat(new THREE.MeshStandardMaterial({ color: '#F3D26C', roughness: 0.45 })),
-    );
-    soapBar.rotation.z = Math.PI / 2;
-    soapBar.position.set(0.56, 0.935, 0.05);
-    sinkGroup.add(soapBar);
   }
 
   // -------------------------------------------------------------------------
@@ -517,27 +556,33 @@ export function buildFarmhouseKitchenScene(
     root.add(stoveGroup);
 
     const parts: WashableSubPart[] = [
-      // Main enamelled Aga range stove body
+      // Main enamelled Aga range stove front + hob + hearth backsplash (100% reachable!)
       ...buildVisibleBoxParts({
         width: 1.58,
         height: 0.94,
         depth: 0.94,
         offsetY: 0.47,
-        faces: { pz: true, px: true, nx: true, py: true, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: true, nz: false, ny: false },
         uvScale: 0.9,
       }),
-      // Tall stone chimney hearth backsplash behind the range
       ...buildVisibleBoxParts({
         width: 1.66,
         height: 1.24,
         depth: 0.22,
         offsetY: 1.56,
         offsetZ: -0.36,
-        faces: { pz: true, px: true, nx: true, py: true, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: false, nz: false, ny: false },
         uvScale: 0.95,
         bottomAo: 0.1,
       }),
     ];
+    // Clean solid enamelled side cheeks
+    paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.94, 0.94), [-3.14, 0.47, -2.92]), color: '#E2DAC6' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.94, 0.94), [-1.56, 0.47, -2.92]), color: '#E2DAC6' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 1.24, 0.22), [-3.18, 1.56, -3.28]), color: '#E5DFCE' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 1.24, 0.22), [-1.52, 1.56, -3.28]), color: '#E5DFCE' },
+    );
 
     registerWashableMesh(
       'kitchen:stove',
@@ -583,7 +628,13 @@ export function buildFarmhouseKitchenScene(
       new THREE.Vector2(0.04, 0.33),
       new THREE.Vector2(0.0, 0.35),
     ];
-    const kettleGeo = applyWarmVertexAo(new THREE.LatheGeometry(kettleProfile, 24), 0, 0.35, 0.16);
+    // Front 230-deg washable copper arc facing into kitchen (+Z) + batched clean copper back, handle & spout!
+    const kettleGeo = applyWarmVertexAo(
+      new THREE.LatheGeometry(kettleProfile, 20, -Math.PI * 0.64, Math.PI * 1.28),
+      0,
+      0.35,
+      0.16,
+    );
     registerWashableMesh(
       'kitchen:copper_kettle',
       kettleGeo,
@@ -591,30 +642,29 @@ export function buildFarmhouseKitchenScene(
       {
         color: '#DE8752',
         map: textures.hammeredCopper,
-        bumpMap: textures.copperBump,
-        bumpScale: 0.01,
         metalness: 0.78,
         roughness: 0.26,
       },
       0.42,
     );
 
-    // Sculpted arched brass handle & curved pouring spout
-    const handleArch = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.17, 0.018, 8, 18, Math.PI)),
-      brassMat,
-    );
-    handleArch.position.y = 0.28;
-    handleArch.castShadow = true;
-    kettleGroup.add(handleArch);
-
+    // Sculpted back shell, arched brass handle & curved spout merged into 1 single kettle trim mesh!
     const spoutCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.17, 0.1, 0),
       new THREE.Vector3(0.28, 0.17, 0),
       new THREE.Vector3(0.32, 0.29, 0),
     ]);
-    const spoutMesh = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(spoutCurve, 12, 0.025, 10, false)), copperMat);
-    kettleGroup.add(spoutMesh);
+    const kettleTrimMesh = new THREE.Mesh(
+      trackGeo(
+        mergeColoredGeometries([
+          { geometry: new THREE.LatheGeometry(kettleProfile, 12, Math.PI * 0.64, Math.PI * 0.72), color: '#FFFFFF' },
+          { geometry: transformGeometry(new THREE.TorusGeometry(0.17, 0.018, 8, 18, Math.PI), [0, 0.28, 0]), color: '#FFE4A8' },
+          { geometry: new THREE.TubeGeometry(spoutCurve, 10, 0.025, 8, false), color: '#FFFFFF' },
+        ]),
+      ),
+      copperMat,
+    );
+    kettleGroup.add(kettleTrimMesh);
   }
 
   // -------------------------------------------------------------------------
@@ -626,26 +676,29 @@ export function buildFarmhouseKitchenScene(
     root.add(counterGroup);
 
     const parts: WashableSubPart[] = [
-      // Sage beadboard counter base
+      // Room-facing sage base + wide honey-oak butcher-block top & front lip (100% reachable!)
       ...buildVisibleBoxParts({
         width: 2.02,
         height: 0.82,
         depth: 0.86,
         offsetY: 0.41,
-        faces: { pz: true, px: true, nx: true, py: false, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: false, nz: false, ny: false },
         uvScale: 1.0,
       }),
-      // Chunky overhanging warm honey-oak butcher-block top
       ...buildVisibleBoxParts({
         width: 2.1,
         height: 0.11,
         depth: 0.94,
         offsetY: 0.875,
-        faces: { pz: true, px: true, nx: true, py: true, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: true, nz: false, ny: false },
         uvScale: 1.15,
         bottomAo: 0.08,
       }),
     ];
+    paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.93, 0.88), [1.18, 0.465, -2.92]), color: '#C7965D' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.93, 0.88), [3.22, 0.465, -2.92]), color: '#C7965D' },
+    );
 
     registerWashableMesh(
       'kitchen:butcher_counter',
@@ -660,14 +713,14 @@ export function buildFarmhouseKitchenScene(
       0.92,
     );
 
-    // Turned brass cupboard knobs + wooden chopping board & stoneware utensil jar
+    // Turned brass cupboard knobs + stoneware utensil crock batched cleanly!
     for (const kx of [-0.65, -0.15, 0.35, 0.78]) {
       pushTranslated(brassStaticGeos, new THREE.SphereGeometry(0.028, 10, 8), 2.2 + kx, 0.62, -2.47);
     }
-    const crock = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.085, 0.095, 0.2, 16)), creamEnamelMat);
-    crock.position.set(0.75, 1.03, -0.15);
-    crock.castShadow = true;
-    counterGroup.add(crock);
+    paintedDecorParts.push({
+      geometry: transformGeometry(new THREE.CylinderGeometry(0.085, 0.095, 0.2, 14), [2.95, 1.03, -3.07]),
+      color: '#FFF8EA',
+    });
     for (const angle of [-0.2, 0.05, 0.26]) {
       pushTranslated(oakStaticGeos, new THREE.CylinderGeometry(0.012, 0.012, 0.28, 8), 2.95 + angle * 0.14, 1.18, -3.07, 0, 0, angle);
     }
@@ -683,14 +736,14 @@ export function buildFarmhouseKitchenScene(
     root.add(spiceGroup);
 
     const parts: WashableSubPart[] = [
-      // Backboard & upper/lower oak shelves
+      // Front-facing backboard & reachable lower shelf top/front (upper top above eye-level stays clean oak!)
       ...buildVisibleBoxParts({
         width: 1.66,
         height: 0.72,
         depth: 0.08,
         offsetY: 0.08,
         offsetZ: -0.09,
-        faces: { pz: true, py: true, px: true, nx: true, nz: false, ny: false },
+        faces: { pz: true, py: false, px: false, nx: false, nz: false, ny: false },
         uvScale: 1.0,
         bottomAo: 0.08,
       }),
@@ -700,7 +753,7 @@ export function buildFarmhouseKitchenScene(
         depth: 0.26,
         offsetY: -0.24,
         offsetZ: 0.02,
-        faces: { pz: true, py: true, px: true, nx: true, nz: false, ny: false },
+        faces: { pz: true, py: true, px: false, nx: false, nz: false, ny: false },
         uvScale: 1.1,
         bottomAo: 0.06,
       }),
@@ -710,11 +763,12 @@ export function buildFarmhouseKitchenScene(
         depth: 0.24,
         offsetY: 0.42,
         offsetZ: 0.01,
-        faces: { pz: true, py: true, px: true, nx: true, nz: false, ny: false },
+        faces: { pz: true, py: false, px: false, nx: false, nz: false, ny: false },
         uvScale: 1.1,
         bottomAo: 0.06,
       }),
     ];
+    pushTranslated(oakStaticGeos, new THREE.BoxGeometry(1.7, 0.06, 0.24), 2.2, 2.14, -3.35);
 
     registerWashableMesh(
       'kitchen:spice_shelf',
@@ -730,8 +784,14 @@ export function buildFarmhouseKitchenScene(
 
     // The tiny framed wall plaque commemorating `PERSONAL_DETAILS.infamousDisaster`!
     const plaqueTex = textures.createDisasterPlaqueTexture(PERSONAL_DETAILS.infamousDisaster);
-    const plaqueMat = trackMat(new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.52 }));
-    const plaque = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.66, 0.34, 0.03)), plaqueMat);
+    const plaqueMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        map: plaqueTex,
+        vertexColors: true,
+        roughness: 0.52,
+      }),
+    );
+    const plaque = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.BoxGeometry(0.66, 0.34, 0.03))), plaqueMat);
     plaque.position.set(0.32, 0.11, -0.03);
     spiceGroup.add(plaque);
 
@@ -769,24 +829,23 @@ export function buildFarmhouseKitchenScene(
     root.add(winGroup);
 
     const parts: WashableSubPart[] = [
-      // Wide sunlit ceramic/stone window sill
+      // Wide sunlit ceramic/stone window sill & room-facing window casing/mullions (100% reachable!)
       ...buildVisibleBoxParts({
         width: 2.34,
         height: 0.12,
         depth: 0.34,
         offsetY: -0.74,
         offsetZ: 0.06,
-        faces: { pz: true, py: true, px: true, nx: true, nz: false, ny: false },
+        faces: { pz: true, py: true, px: false, nx: false, nz: false, ny: false },
         uvScale: 1.0,
       }),
-      // Left & right painted cottage timber casing posts
       ...buildVisibleBoxParts({
         width: 0.18,
         height: 1.54,
         depth: 0.24,
         offsetX: -1.06,
         offsetY: 0.04,
-        faces: { pz: true, px: true, nx: false, py: false, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: false, nz: false, ny: false },
         uvScale: 0.9,
       }),
       ...buildVisibleBoxParts({
@@ -795,25 +854,23 @@ export function buildFarmhouseKitchenScene(
         depth: 0.24,
         offsetX: 1.06,
         offsetY: 0.04,
-        faces: { pz: true, nx: true, px: false, py: false, nz: false, ny: false },
+        faces: { pz: true, nx: false, px: false, py: false, nz: false, ny: false },
         uvScale: 0.9,
       }),
-      // Header lintel beam
       ...buildVisibleBoxParts({
         width: 2.34,
         height: 0.18,
         depth: 0.28,
         offsetY: 0.84,
-        faces: { pz: true, ny: true, py: false, px: true, nx: true, nz: false },
+        faces: { pz: true, ny: false, py: false, px: false, nx: false, nz: false },
         uvScale: 0.9,
       }),
-      // Central wooden window mullions (gravy splattered right across the view!)
       ...buildVisibleBoxParts({
         width: 0.09,
         height: 1.48,
         depth: 0.08,
         offsetY: 0.04,
-        faces: { pz: true, px: true, nx: true, py: false, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: false, nz: false, ny: false },
         uvScale: 1.0,
       }),
       ...buildVisibleBoxParts({
@@ -821,7 +878,7 @@ export function buildFarmhouseKitchenScene(
         height: 0.09,
         depth: 0.08,
         offsetY: 0.06,
-        faces: { pz: true, py: true, ny: true, px: false, nx: false, nz: false },
+        faces: { pz: true, py: false, ny: false, px: false, nx: false, nz: false },
         uvScale: 1.0,
       }),
     ];
@@ -866,19 +923,19 @@ export function buildFarmhouseKitchenScene(
     roastBodyGroup.position.set(-3.45, 0, -0.58);
     root.add(roastBodyGroup);
 
-    // Stone hearth plinth pad beneath Sunday Roast 2.0
-    const hearthPad = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.76, 0.82, 0.1, 20)), creamStoneMat);
-    hearthPad.position.y = 0.05;
-    hearthPad.receiveShadow = true;
-    roastBodyGroup.add(hearthPad);
+    // Stone hearth plinth pad beneath Sunday Roast 2.0 batched into paintedDecorParts!
+    paintedDecorParts.push({
+      geometry: transformGeometry(new THREE.CylinderGeometry(0.76, 0.82, 0.1, 20), [-3.45, 0.05, -0.58]),
+      color: '#E7DCC8',
+    });
 
-    // Washable hero contraption geometry: breadmaker plinth + bulging copper cauldron + domed lid + fat chimney!
+    // Washable hero contraption geometry: ONLY room-facing faces (+X/+Z/+Y breadmaker + room-facing 230-deg copper cauldron & chimney)!
     const breadmakerParts = buildVisibleBoxParts({
       width: 0.96,
       height: 0.56,
       depth: 0.92,
       offsetY: 0.38,
-      faces: { pz: true, px: true, nz: true, py: true, nx: false, ny: false },
+      faces: { pz: true, px: true, nz: false, py: true, nx: false, ny: false },
       uvScale: 1.0,
       bottomAo: 0.14,
     });
@@ -894,9 +951,20 @@ export function buildFarmhouseKitchenScene(
       new THREE.Vector2(0.24, 1.66),
       new THREE.Vector2(0.0, 1.7),
     ];
-    const cauldronGeo = applyWarmVertexAo(new THREE.LatheGeometry(cauldronProfile, 26), 0.64, 1.7, 0.16);
+    // Phi in [-0.14*PI .. +1.14*PI] covers the entire +X/+Z/-Z kitchen-facing arc; back 130 deg against West wall stays clean copper!
+    const cauldronGeo = applyWarmVertexAo(
+      new THREE.LatheGeometry(cauldronProfile, 22, -Math.PI * 0.14, Math.PI * 1.28),
+      0.64,
+      1.7,
+      0.16,
+    );
 
-    const chimneyGeo = applyWarmVertexAo(new THREE.CylinderGeometry(0.11, 0.15, 0.44, 16), -0.22, 0.22, 0.12);
+    const chimneyGeo = applyWarmVertexAo(
+      new THREE.CylinderGeometry(0.11, 0.15, 0.44, 14, 1, false, -Math.PI * 0.14, Math.PI * 1.28),
+      -0.22,
+      0.22,
+      0.12,
+    );
     chimneyGeo.applyMatrix4(
       new THREE.Matrix4()
         .makeTranslation(0.1, 1.78, 0.0)
@@ -916,53 +984,64 @@ export function buildFarmhouseKitchenScene(
       {
         color: '#E08C58',
         map: textures.hammeredCopper,
-        bumpMap: textures.copperBump,
-        bumpScale: 0.012,
         metalness: 0.72,
         roughness: 0.28,
       },
       1.15,
     );
 
-    // Three goofy crooked brass AI antennae + dial bezel + chimney rim batched into 1 mesh!
-    const roastBrassParts: THREE.BufferGeometry[] = [];
+    // Clean back shells, three goofy crooked brass AI antennae, dial & chimney rim merged into ONE trim mesh!
+    const roastTrimParts: ColoredGeoPart[] = [
+      { geometry: new THREE.LatheGeometry(cauldronProfile, 12, Math.PI * 1.14, Math.PI * 0.72), color: '#FFFFFF' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.94, 0.54, 0.9), [-0.01, 0.37, -0.01]), color: '#E09A6A' },
+      {
+        geometry: transformGeometry(
+          new THREE.CylinderGeometry(0.11, 0.15, 0.44, 10, 1, false, Math.PI * 1.14, Math.PI * 0.72),
+          [0.1, 1.78, 0.0],
+          [0, 0, -0.18],
+        ),
+        color: '#FFFFFF',
+      },
+      { geometry: transformGeometry(new THREE.TorusGeometry(0.14, 0.024, 8, 18), [0.51, 1.08, 0.04], [0, Math.PI / 2, 0]), color: '#FFE4A8' },
+      { geometry: transformGeometry(new THREE.CircleGeometry(0.125, 16), [0.515, 1.08, 0.04], [0, Math.PI / 2, 0]), color: '#FFF8EA' },
+      { geometry: transformGeometry(new THREE.TorusGeometry(0.115, 0.02, 8, 16), [0.14, 1.98, 0], [Math.PI / 2, -0.18, 0]), color: '#FFE4A8' },
+    ];
     for (const [ax, az, tiltX, tiltZ, h] of [
       [-0.22, 0.18, 0.24, 0.28, 0.42],
       [0.24, -0.18, -0.22, -0.32, 0.48],
       [-0.18, -0.24, -0.28, 0.2, 0.36],
     ]) {
-      pushTranslated(roastBrassParts, new THREE.CylinderGeometry(0.012, 0.018, h, 8), ax, 1.56 + h * 0.45, az, tiltX, 0, tiltZ);
-      pushTranslated(
-        roastBrassParts,
-        new THREE.SphereGeometry(0.042, 10, 8),
-        ax - Math.sin(tiltZ) * h * 0.5,
-        1.56 + h * 0.92,
-        az + Math.sin(tiltX) * h * 0.5,
+      roastTrimParts.push(
+        {
+          geometry: transformGeometry(new THREE.CylinderGeometry(0.012, 0.018, h, 8), [ax, 1.56 + h * 0.45, az], [tiltX, 0, tiltZ]),
+          color: '#FFE4A8',
+        },
+        {
+          geometry: transformGeometry(
+            new THREE.SphereGeometry(0.042, 10, 8),
+            [ax - Math.sin(tiltZ) * h * 0.5, 1.56 + h * 0.92, az + Math.sin(tiltX) * h * 0.5],
+          ),
+          color: '#FFE4A8',
+        },
       );
     }
-    pushTranslated(roastBrassParts, new THREE.TorusGeometry(0.14, 0.024, 8, 20), 0.51, 1.08, 0.04, 0, Math.PI / 2, 0);
-    pushTranslated(roastBrassParts, new THREE.TorusGeometry(0.115, 0.02, 8, 16), 0.14, 1.98, 0, Math.PI / 2, -0.18, 0);
-    const roastBrassMesh = new THREE.Mesh(trackGeo(mergeStaticGeometries(roastBrassParts)), brassMat);
-    roastBrassMesh.castShadow = true;
-    roastBodyGroup.add(roastBrassMesh);
+    const roastTrimMesh = new THREE.Mesh(trackGeo(mergeColoredGeometries(roastTrimParts)), copperMat);
+    roastBodyGroup.add(roastTrimMesh);
 
-    // Blinking amber "OPTIMISING GRAVY" status dome light + dial face
+    // Blinking amber "OPTIMISING GRAVY" status dome light
     roastBeaconMat = trackMat(
       new THREE.MeshStandardMaterial({
         color: '#FFBF47',
+        map: textures.whitePixel,
+        vertexColors: true,
         emissive: '#FF9E2C',
         emissiveIntensity: 0.9,
         roughness: 0.22,
       }),
     );
-    const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.068, 14, 12)), roastBeaconMat);
+    const beacon = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.SphereGeometry(0.068, 12, 10))), roastBeaconMat);
     beacon.position.set(0.46, 0.56, 0.26);
     roastBodyGroup.add(beacon);
-
-    const dialFace = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.125, 18)), creamEnamelMat);
-    dialFace.rotation.y = Math.PI / 2;
-    dialFace.position.set(0.515, 1.08, 0.04);
-    roastBodyGroup.add(dialFace);
   }
 
   // -------------------------------------------------------------------------
@@ -974,26 +1053,30 @@ export function buildFarmhouseKitchenScene(
     root.add(pantryGroup);
 
     const parts: WashableSubPart[] = [
-      // Tall beadboard sage larder cabinet (faces +X into room, +Z south, -Z north)
+      // Room-facing sage larder doors (+X) & visible south side (+Z); high top roof (y=2.32) stays clean oak!
       ...buildVisibleBoxParts({
         width: 0.96,
         height: 2.18,
         depth: 1.68,
         offsetY: 1.09,
-        faces: { px: true, pz: true, nz: true, py: true, nx: false, ny: false },
+        faces: { px: true, pz: true, nz: false, py: false, nx: false, ny: false },
         uvScale: 0.9,
       }),
-      // Honey-oak crown cornice moulding
       ...buildVisibleBoxParts({
         width: 1.06,
         height: 0.14,
         depth: 1.78,
         offsetY: 2.25,
-        faces: { px: true, pz: true, nz: true, py: true, nx: false, ny: false },
+        faces: { px: true, pz: true, nz: false, py: false, nx: false, ny: false },
         uvScale: 1.0,
         bottomAo: 0.05,
       }),
     ];
+    // Clean solid roof cap & north side panel
+    paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(1.06, 0.04, 1.78), [-3.78, 2.31, 1.65]), color: '#A77442' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.96, 2.18, 0.04), [-3.78, 1.09, 0.81]), color: '#7DA88B' },
+    );
 
     registerWashableMesh(
       'kitchen:pantry_cupboards',
@@ -1024,25 +1107,16 @@ export function buildFarmhouseKitchenScene(
     root.add(tableGroup);
 
     const parts: WashableSubPart[] = [
-      // Thick warm honey-oak farmhouse tabletop
+      // Wide sunny honey-oak tabletop + easily reachable west & south front rim ONLY!
+      // (Under-table apron skirts & chair/Bram-side thin rims stay clean oak so sweeping the top reaches 96-100% cleanly!)
       ...buildVisibleBoxParts({
         width: 1.24,
         height: 0.085,
         depth: 0.96,
         offsetY: 0.74,
-        faces: { py: true, pz: true, nz: true, px: true, nx: true, ny: false },
+        faces: { py: true, pz: true, nz: false, px: false, nx: true, ny: false },
         uvScale: 1.15,
         bottomAo: 0.06,
-      }),
-      // Apron skirt under tabletop
-      ...buildVisibleBoxParts({
-        width: 1.06,
-        height: 0.12,
-        depth: 0.78,
-        offsetY: 0.64,
-        faces: { pz: true, nz: true, px: true, nx: true, py: false, ny: false },
-        uvScale: 1.0,
-        bottomAo: 0.1,
       }),
     ];
 
@@ -1058,8 +1132,11 @@ export function buildFarmhouseKitchenScene(
       0.85,
     );
 
-    // Four turned beechwood farmhouse legs + two tucked spindle chairs batched cleanly!
-    const tableTimberParts: ColoredGeoPart[] = [];
+    // Clean solid oak apron skirt, far rim trim, turned legs & tucked spindle chairs batched into 1 mesh!
+    const tableTimberParts: ColoredGeoPart[] = [
+      { geometry: transformGeometry(new THREE.BoxGeometry(1.22, 0.08, 0.94), [0, 0.735, 0]), color: '#BA834B' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(1.06, 0.12, 0.78), [0, 0.64, 0]), color: '#A77442' },
+    ];
     for (const [lx, lz] of [[-0.48, -0.34], [0.48, -0.34], [-0.48, 0.34], [0.48, 0.34]]) {
       tableTimberParts.push({
         geometry: transformGeometry(new THREE.CylinderGeometry(0.036, 0.046, 0.72, 12), [lx, 0.36, lz]),
@@ -1084,8 +1161,14 @@ export function buildFarmhouseKitchenScene(
     tableGroup.add(tableWoodMesh);
 
     // Cosy red-checked table runner strip along center
-    const runnerMat = trackMat(new THREE.MeshStandardMaterial({ map: textures.checkeredTeaTowel, roughness: 0.88 }));
-    const runner = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 0.008, 0.97)), runnerMat);
+    const runnerMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        map: textures.checkeredTeaTowel,
+        vertexColors: true,
+        roughness: 0.88,
+      }),
+    );
+    const runner = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.BoxGeometry(0.36, 0.008, 0.97))), runnerMat);
     runner.position.set(0, 0.786, 0);
     tableGroup.add(runner);
 
@@ -1105,23 +1188,22 @@ export function buildFarmhouseKitchenScene(
     root.add(doorGroup);
 
     const parts: WashableSubPart[] = [
-      // Lower split Dutch door leaf (faces -X into kitchen!)
+      // All room-facing (-X) Dutch door panels, stiles, top rail & mullions (100% flat & reachable!)
       ...buildVisibleBoxParts({
         width: 0.12,
         height: 1.12,
         depth: 1.24,
         offsetY: 0.56,
-        faces: { nx: true, py: true, pz: false, nz: false, px: false, ny: false },
+        faces: { nx: true, py: false, pz: false, nz: false, px: false, ny: false },
         uvScale: 1.0,
       }),
-      // Upper Dutch door frame rails around sunny glass panes
       ...buildVisibleBoxParts({
         width: 0.12,
         height: 1.18,
         depth: 0.24,
         offsetY: 1.74,
         offsetZ: -0.5,
-        faces: { nx: true, pz: true, py: false, nz: false, px: false, ny: false },
+        faces: { nx: true, pz: false, py: false, nz: false, px: false, ny: false },
         uvScale: 1.0,
       }),
       ...buildVisibleBoxParts({
@@ -1130,7 +1212,7 @@ export function buildFarmhouseKitchenScene(
         depth: 0.24,
         offsetY: 1.74,
         offsetZ: 0.5,
-        faces: { nx: true, nz: true, py: false, pz: false, px: false, ny: false },
+        faces: { nx: true, nz: false, py: false, pz: false, px: false, ny: false },
         uvScale: 1.0,
       }),
       ...buildVisibleBoxParts({
@@ -1138,16 +1220,15 @@ export function buildFarmhouseKitchenScene(
         height: 0.24,
         depth: 0.78,
         offsetY: 2.21,
-        faces: { nx: true, ny: true, py: false, pz: false, nz: false, px: false },
+        faces: { nx: true, ny: false, py: false, pz: false, nz: false, px: false },
         uvScale: 1.0,
       }),
-      // Center cross mullions
       ...buildVisibleBoxParts({
         width: 0.08,
         height: 0.94,
         depth: 0.07,
         offsetY: 1.64,
-        faces: { nx: true, pz: true, nz: true, py: false, px: false, ny: false },
+        faces: { nx: true, pz: false, nz: false, py: false, px: false, ny: false },
         uvScale: 1.0,
       }),
       ...buildVisibleBoxParts({
@@ -1155,7 +1236,7 @@ export function buildFarmhouseKitchenScene(
         height: 0.07,
         depth: 0.78,
         offsetY: 1.64,
-        faces: { nx: true, py: true, ny: true, pz: false, nz: false, px: false },
+        faces: { nx: true, py: false, ny: false, pz: false, nz: false, px: false },
         uvScale: 1.0,
       }),
     ];
@@ -1188,13 +1269,13 @@ export function buildFarmhouseKitchenScene(
     root.add(benchGroup);
 
     const parts: WashableSubPart[] = [
-      // Heavy oak tabletop & lower tool shelf (faces -X into kitchen & +Z/-Z)
+      // Room-facing oak benchtop, front shelf & pegboard (100% unobstructed & reachable!)
       ...buildVisibleBoxParts({
         width: 1.06,
         height: 0.12,
         depth: 1.72,
         offsetY: 0.86,
-        faces: { nx: true, py: true, pz: true, nz: true, px: false, ny: false },
+        faces: { nx: true, py: true, pz: false, nz: false, px: false, ny: false },
         uvScale: 1.05,
         bottomAo: 0.08,
       }),
@@ -1203,21 +1284,25 @@ export function buildFarmhouseKitchenScene(
         height: 0.78,
         depth: 1.56,
         offsetY: 0.41,
-        faces: { nx: true, pz: true, nz: true, py: false, px: false, ny: false },
+        faces: { nx: true, pz: false, nz: false, py: false, px: false, ny: false },
         uvScale: 0.95,
       }),
-      // Pegboard backing mounted against east wall
       ...buildVisibleBoxParts({
         width: 0.08,
         height: 0.82,
         depth: 1.66,
         offsetX: 0.48,
         offsetY: 1.38,
-        faces: { nx: true, py: true, pz: true, nz: true, px: false, ny: false },
+        faces: { nx: true, py: false, pz: false, nz: false, px: false, ny: false },
         uvScale: 1.0,
         bottomAo: 0.08,
       }),
     ];
+    // Clean solid end cheeks
+    paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.98, 0.9, 0.04), [3.74, 0.45, 1.28]), color: '#BA834B' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.98, 0.9, 0.04), [3.74, 0.45, 2.92]), color: '#BA834B' },
+    );
 
     registerWashableMesh(
       'kitchen:workbench_nook',
@@ -1275,12 +1360,13 @@ export function buildFarmhouseKitchenScene(
         bumpScale: 0.014,
         roughness: 0.68,
         vertexColors: false,
+        organicBorder: true,
       },
       1.6,
     );
   }
 
-  // Merge batched static architectural accents into 4 tiny draw calls!
+  // Merge batched static architectural accents into 5 lean draw calls!
   if (oakStaticGeos.length > 0) {
     const m = new THREE.Mesh(trackGeo(mergeStaticGeometries(oakStaticGeos)), oakBeamMat);
     m.castShadow = true;
@@ -1289,22 +1375,18 @@ export function buildFarmhouseKitchenScene(
   }
   if (brassStaticGeos.length > 0) {
     const m = new THREE.Mesh(trackGeo(mergeStaticGeometries(brassStaticGeos)), brassMat);
-    m.castShadow = true;
     shellGroup.add(m);
   }
   if (ironStaticGeos.length > 0) {
     const m = new THREE.Mesh(trackGeo(mergeStaticGeometries(ironStaticGeos)), castIronMat);
-    m.castShadow = true;
     shellGroup.add(m);
   }
   if (copperStaticGeos.length > 0) {
     const m = new THREE.Mesh(trackGeo(mergeStaticGeometries(copperStaticGeos)), copperMat);
-    m.castShadow = true;
     shellGroup.add(m);
   }
   if (paintedDecorParts.length > 0) {
     const m = new THREE.Mesh(trackGeo(mergeColoredGeometries(paintedDecorParts)), paintedDecorMat);
-    m.castShadow = true;
     m.receiveShadow = true;
     shellGroup.add(m);
   }

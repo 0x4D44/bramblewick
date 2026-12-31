@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PERSONAL_DETAILS, type CupPersonalSpec } from '../data/personal';
 import type { KitchenTextureLibrary } from '../render/textures';
 import {
+  ensureVertexColors,
   mergeColoredGeometries,
   transformGeometry,
   type ColoredGeoPart,
@@ -47,14 +48,19 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     return m;
   };
 
-  // Shared painted-toy matte/satin vertex-color material + brushed copper/brass metallic material
-  const toyMat = trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.03 }));
+  // Unified OpaquePBR signature (map + vertexColors, no bumpMap) so EVERY character & world mesh shares 1 WebGL program!
+  const toyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.72,
+      metalness: 0.03,
+    }),
+  );
   const copperBrassMat = trackMat(
     new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: textures.hammeredCopper,
-      bumpMap: textures.copperBump,
-      bumpScale: 0.008,
       metalness: 0.78,
       roughness: 0.27,
     }),
@@ -62,6 +68,8 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   const glassMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#DDF6FA',
+      map: textures.whitePixel,
+      vertexColors: true,
       roughness: 0.1,
       metalness: 0.05,
       transparent: true,
@@ -71,12 +79,21 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   const waterLiquidMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#63CBE0',
+      map: textures.whitePixel,
+      vertexColors: true,
       roughness: 0.16,
       emissive: '#3CA4BC',
       emissiveIntensity: 0.18,
     }),
   );
-  const needleMat = trackMat(new THREE.MeshStandardMaterial({ color: '#C9524A', roughness: 0.45 }));
+  const needleMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#C9524A',
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.45,
+    }),
+  );
 
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
@@ -104,9 +121,9 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         color: '#E6B038',
       },
     ];
-    const legMesh = new THREE.Mesh(trackGeo(mergeColoredGeometries(parts)), toyMat);
-    legMesh.castShadow = true;
-    leg.add(legMesh);
+  const legMesh = new THREE.Mesh(trackGeo(mergeColoredGeometries(parts)), toyMat);
+  legMesh.castShadow = false;
+  leg.add(legMesh);
     return leg;
   };
 
@@ -243,15 +260,24 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   upperBody.add(backpackMetal);
 
   // Glass sight-chamber, sloshing water, and quivering pressure needle (3 tiny animated meshes)
-  const chamberGlass = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.052, 0.052, 0.22, 14)), glassMat);
+  const chamberGlass = new THREE.Mesh(
+    trackGeo(ensureVertexColors(new THREE.CylinderGeometry(0.052, 0.052, 0.22, 14))),
+    glassMat,
+  );
   chamberGlass.position.set(0, 0.4, -0.355);
   upperBody.add(chamberGlass);
 
-  const waterInside = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.042, 0.042, 0.15, 12)), waterLiquidMat);
+  const waterInside = new THREE.Mesh(
+    trackGeo(ensureVertexColors(new THREE.CylinderGeometry(0.042, 0.042, 0.15, 12))),
+    waterLiquidMat,
+  );
   waterInside.position.set(0, 0.375, -0.355);
   upperBody.add(waterInside);
 
-  const gaugeNeedle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.008, 0.032, 0.004)), needleMat);
+  const gaugeNeedle = new THREE.Mesh(
+    trackGeo(ensureVertexColors(new THREE.BoxGeometry(0.008, 0.032, 0.004))),
+    needleMat,
+  );
   gaugeNeedle.position.set(0, 0.58, -0.373);
   upperBody.add(gaugeNeedle);
 
@@ -268,24 +294,23 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     ),
     toyMat,
   );
-  leftArmMesh.castShadow = true;
   leftArm.add(leftArmMesh);
 
-  // --- Right Arm + Gran's Brass Nozzle (2 draw calls: sleeve/hand + gleaming copper/brass lance) ---
+  // --- Right Arm + Gran's Brass Nozzle (held clearly out to Maren's right so the jet is always readable!) ---
   const rightArm = new THREE.Group();
-  rightArm.position.set(0.25, 0.5, 0.02);
+  rightArm.position.set(0.32, 0.5, 0.04);
   upperBody.add(rightArm);
 
   const rightArmMesh = new THREE.Mesh(
     trackGeo(
       mergeColoredGeometries([
         {
-          geometry: transformGeometry(new THREE.CapsuleGeometry(0.064, 0.22, 6, 12), [0, -0.06, 0.12], [-Math.PI * 0.38, 0, 0]),
+          geometry: transformGeometry(new THREE.CapsuleGeometry(0.064, 0.22, 6, 12), [0.02, -0.05, 0.14], [-Math.PI * 0.4, 0.12, 0]),
           color: '#C9524A',
         },
-        { geometry: transformGeometry(new THREE.SphereGeometry(0.058, 10, 10), [0, -0.11, 0.27]), color: '#F2CCB0' },
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.058, 10, 10), [0.05, -0.09, 0.29]), color: '#F2CCB0' },
         {
-          geometry: transformGeometry(new THREE.CylinderGeometry(0.026, 0.032, 0.18, 10), [0.02, -0.1, 0.3], [Math.PI / 2, 0, 0]),
+          geometry: transformGeometry(new THREE.CylinderGeometry(0.026, 0.032, 0.18, 10), [0.06, -0.08, 0.32], [Math.PI / 2, 0, 0]),
           color: '#7E4F32',
         },
       ]),
@@ -296,7 +321,7 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   rightArm.add(rightArmMesh);
 
   const nozzleGroup = new THREE.Group();
-  nozzleGroup.position.set(0.02, -0.1, 0.3);
+  nozzleGroup.position.set(0.06, -0.08, 0.32);
   rightArm.add(nozzleGroup);
 
   const nozzleMetal = new THREE.Mesh(
@@ -379,7 +404,7 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         rightArm.rotation.y += (0 - rightArm.rotation.y) * Math.min(1, dt * 8);
       }
 
-      nozzleGroup.position.z = 0.3 + (spraying && !reducedMotion ? Math.sin(animTime * 46) * 0.008 : 0);
+      nozzleGroup.position.z = 0.32 + (spraying && !reducedMotion ? Math.sin(animTime * 46) * 0.008 : 0);
     },
     dispose(): void {
       for (const g of ownedGeos) g.dispose();
@@ -415,9 +440,29 @@ export function createBramCharacter(textures: KitchenTextureLibrary): BramRig {
     return m;
   };
 
-  const toyMat = trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }));
-  const towelMat = trackMat(new THREE.MeshStandardMaterial({ map: textures.checkeredTeaTowel, roughness: 0.86 }));
-  const brassMat = trackMat(new THREE.MeshStandardMaterial({ color: '#DFB052', metalness: 0.82, roughness: 0.25 }));
+  const toyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.78,
+    }),
+  );
+  const towelMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.checkeredTeaTowel,
+      vertexColors: true,
+      roughness: 0.86,
+    }),
+  );
+  const brassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#DFB052',
+      map: textures.whitePixel,
+      vertexColors: true,
+      metalness: 0.82,
+      roughness: 0.25,
+    }),
+  );
 
   // Legs & boots merged into 1 draw call
   const legParts: ColoredGeoPart[] = [];
@@ -459,10 +504,9 @@ export function createBramCharacter(textures: KitchenTextureLibrary): BramRig {
   torsoPivot.add(torsoMesh);
 
   // Red-checked tea towel tucked into waist
-  const teaTowel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.07, 0.32, 0.16)), towelMat);
+  const teaTowel = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.BoxGeometry(0.07, 0.32, 0.16))), towelMat);
   teaTowel.position.set(-0.27, 0.18, 0.06);
   teaTowel.rotation.z = 0.18;
-  teaTowel.castShadow = true;
   torsoPivot.add(teaTowel);
 
   // Head + tousled hair + warm grin (1 draw call) + crooked round brass spectacles (1 draw call)
@@ -647,16 +691,31 @@ export function createPipCharacter(textures: KitchenTextureLibrary): PipRig {
       metalness: 0.06,
     }),
   );
-  const brassMat = trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.8, roughness: 0.26 }));
+  const brassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      metalness: 0.8,
+      roughness: 0.26,
+    }),
+  );
   const eyeGlowMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: '#F6BE45',
+      map: textures.whitePixel,
+      vertexColors: true,
       emissive: '#F5A623',
       emissiveIntensity: 0.75,
       roughness: 0.2,
     }),
   );
-  const plateMat = trackMat(new THREE.MeshStandardMaterial({ map: textures.pipNameplate, roughness: 0.52 }));
+  const plateMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.pipNameplate,
+      vertexColors: true,
+      roughness: 0.52,
+    }),
+  );
 
   const hoverGroup = new THREE.Group();
   root.add(hoverGroup);
@@ -689,7 +748,7 @@ export function createPipCharacter(textures: KitchenTextureLibrary): PipRig {
   hoverGroup.add(brassTrim);
 
   // Glowing amber dial-eye (1 draw call)
-  const eyeDial = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.064, 18)), eyeGlowMat);
+  const eyeDial = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.CircleGeometry(0.064, 18))), eyeGlowMat);
   eyeDial.position.set(0, 0.37, 0.18);
   hoverGroup.add(eyeDial);
 
@@ -702,7 +761,7 @@ export function createPipCharacter(textures: KitchenTextureLibrary): PipRig {
   hoverGroup.add(eyelid);
 
   // Crooked masking-tape chest strip reading "PIP" (1 draw call)
-  const nameplate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.19, 0.095)), plateMat);
+  const nameplate = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.PlaneGeometry(0.19, 0.095))), plateMat);
   nameplate.position.set(0, 0.21, 0.182);
   hoverGroup.add(nameplate);
 
@@ -720,7 +779,6 @@ export function createPipCharacter(textures: KitchenTextureLibrary): PipRig {
     ),
     brassMat,
   );
-  lidMesh.castShadow = true;
   lidGroup.add(lidMesh);
 
   const antennaGroup = new THREE.Group();
@@ -863,7 +921,13 @@ export function createTeaTraySet(textures: KitchenTextureLibrary): TeaTrayRig {
   };
 
   // Turned beechwood tray + rim + cream biscuit saucer + biscuit merged into 1 draw call!
-  const trayMat = trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56 }));
+  const trayMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.56,
+    }),
+  );
   const trayMesh = new THREE.Mesh(
     trackGeo(
       mergeColoredGeometries([
@@ -996,12 +1060,14 @@ function buildPersonalCupMesh(
   const bodyMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: cupTex,
+      vertexColors: true,
       roughness: v.roughness,
       metalness: v.metalness,
     }),
   );
   const trimMat = trackMat(
     new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
       vertexColors: true,
       roughness: v.roughness,
       metalness: v.metalness,
@@ -1026,8 +1092,9 @@ function buildPersonalCupMesh(
           new THREE.Vector2(r * 1.04, h),
         ];
 
-  const body = new THREE.Mesh(trackGeo(new THREE.LatheGeometry(profile, 26)), bodyMat);
-  body.rotation.y = -Math.PI / 2;
+  const body = new THREE.Mesh(trackGeo(ensureVertexColors(new THREE.LatheGeometry(profile, 26))), bodyMat);
+  // Orient front motif (u = 0.5: yellow bumblebee / crooked rocket) squarely toward +Z kitchen camera!
+  body.rotation.y = Math.PI;
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
@@ -1074,7 +1141,6 @@ function buildPersonalCupMesh(
     ),
     trimMat,
   );
-  trimMesh.castShadow = true;
   group.add(trimMesh);
 
   const steamAnchor = new THREE.Object3D();

@@ -343,6 +343,29 @@ export function findWorldPointForWashUv(
 }
 
 /**
+ * Ensures any geometry carries a white RGB `color` vertex attribute so all
+ * opaque PBR meshes can share ONE compiled Three.js `MeshStandardMaterial`
+ * shader program (`map + vertexColors`, keeping WebGL programs <= 10!).
+ */
+export function ensureVertexColors(
+  geometry: THREE.BufferGeometry,
+  tintHex: THREE.ColorRepresentation = '#FFFFFF',
+): THREE.BufferGeometry {
+  if (!geometry.getAttribute('color')) {
+    const pos = geometry.getAttribute('position');
+    const col = new THREE.Color(tintHex);
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i += 1) {
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+  return geometry;
+}
+
+/**
  * Merges static non-washable decorative meshes sharing the same material into a
  * single BufferGeometry to keep Kitchen draw calls well under the 120 budget.
  */
@@ -365,6 +388,8 @@ export function mergeStaticGeometries(geometries: THREE.BufferGeometry[]): THREE
   const positions = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
   const uvs = new Float32Array(totalVerts * 2);
+  const colors = new Float32Array(totalVerts * 3);
+  colors.fill(1);
 
   let offset = 0;
   for (const g of prepared) {
@@ -391,6 +416,7 @@ export function mergeStaticGeometries(geometries: THREE.BufferGeometry[]): THREE
   out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  out.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   out.computeBoundingBox();
   out.computeBoundingSphere();
   return out;

@@ -90,6 +90,8 @@ export interface Stage1WorldController {
   preWarm(onProgress?: (fraction: number, label: string) => void): Promise<void>;
   /** Advances Maren, camera, raycast aim, characters, particles, washable masks & renders. */
   update(dtSec: number, input: FrameInputState, context?: WorldUpdateContext): WorldFrameSnapshot;
+  /** Raycasts screen NDC [-1..1] against washable props within range (for 1-finger touch-to-wash!). */
+  pickWashableAtNdc?(ndcX: number, ndcY: number): WashAimHit | null;
 
   // --- Washable Surface Operations ---
   stampSurface(
@@ -142,11 +144,11 @@ export interface Stage1WorldController {
 
 const MAREN_MOVE_SPEED = 2.65;
 const MAREN_COLLISION_RADIUS = 0.36;
-const MAX_WASH_RANGE = 5.4;
-const CAMERA_DEFAULT_PITCH = 0.44; // ~25 deg warm diorama elevation
-const CAMERA_MIN_PITCH = 0.16;
+const MAX_WASH_RANGE = 5.6;
+const CAMERA_DEFAULT_PITCH = 0.34; // ~19.5 deg cosy framing showing Belfast Sink, Window & Tea Table cleanly!
+const CAMERA_MIN_PITCH = 0.14;
 const CAMERA_MAX_PITCH = 0.92;
-const CAMERA_BASE_DIST = 4.45;
+const CAMERA_BASE_DIST = 4.35;
 
 /**
  * Mounts the complete Stage 1 Bramblewick 3D Farmhouse Kitchen world into `container`.
@@ -294,81 +296,7 @@ export function mountStage1World(
     pos.z = Math.max(b.minZ, Math.min(b.maxZ, pos.z));
   }
 
-  function pickWashTarget(input: FrameInputState): WashAimHit | null {
-    _rayHits.length = 0;
-
-    if (input.directAimActive) {
-      // Apple Pencil or direct touch-drag aim: raycast through exact screen NDC!
-      _ndc.set(
-        Math.max(-1, Math.min(1, input.aimNdcX)),
-        Math.max(-1, Math.min(1, input.aimNdcY)),
-      );
-      raycaster.setFromCamera(_ndc, camera);
-      raycaster.intersectObjects(kitchen.washableMeshes, false, _rayHits);
-    } else {
-      // Center reticle aim from camera (biased slightly downward toward kitchen counter height)
-      _ndc.set(0, -0.05);
-      raycaster.setFromCamera(_ndc, camera);
-      raycaster.intersectObjects(kitchen.washableMeshes, false, _rayHits);
-    }
-
-    // Pick closest hit within generous washing range from Maren's nozzle
-    const marenPos = maren.root.position;
-    let chosen: THREE.Intersection | null = null;
-    for (let i = 0; i < _rayHits.length; i += 1) {
-      const hit = _rayHits[i];
-      const distToMaren = hit.point.distanceTo(marenPos);
-      if (distToMaren <= MAX_WASH_RANGE) {
-        chosen = hit;
-        break;
-      }
-    }
-
-    // Gentle magnetic auto-aim assist: when spraying without direct Pencil/touch point,
-    // if center ray missed or landed on an already-spotless surface, nudge softly onto
-    // the nearest grimy surface in front of Maren!
-    if (
-      autoAimSpray &&
-      !input.directAimActive &&
-      (!chosen || getHitCleanRatio(chosen) >= 0.995)
-    ) {
-      let bestScore = Infinity;
-      let bestSurfaceId: string | null = null;
-      _forward.set(Math.sin(playerYaw), 0, Math.cos(playerYaw));
-
-      for (const entry of kitchen.surfaces.values()) {
-        if (entry.handle.getCleanRatio() >= 0.995) continue;
-        if (!kitchen.findDirtyWorldPoint(entry.surfaceId, _tmpVec)) continue;
-        const dist = _tmpVec.distanceTo(marenPos);
-        if (dist > MAX_WASH_RANGE * 0.88) continue;
-        const toTargetX = _tmpVec.x - marenPos.x;
-        const toTargetZ = _tmpVec.z - marenPos.z;
-        const flatLen = Math.max(0.001, Math.hypot(toTargetX, toTargetZ));
-        const dot = (toTargetX * _forward.x + toTargetZ * _forward.z) / flatLen;
-        if (dot < 0.2) continue;
-        const score = dist * (1.35 - dot * 0.5);
-        if (score < bestScore) {
-          bestScore = score;
-          bestSurfaceId = entry.surfaceId;
-        }
-      }
-
-      if (bestSurfaceId && kitchen.findDirtyWorldPoint(bestSurfaceId, _tmpVec)) {
-        maren.getNozzleTipWorldPosition(_nozzlePos);
-        _moveVec.subVectors(_tmpVec, _nozzlePos).normalize();
-        raycaster.set(_nozzlePos, _moveVec);
-        _rayHits.length = 0;
-        const targetEntry = kitchen.surfaces.get(bestSurfaceId);
-        if (targetEntry) {
-          raycaster.intersectObject(targetEntry.mesh, false, _rayHits);
-          if (_rayHits.length > 0 && _rayHits[0].point.distanceTo(marenPos) <= MAX_WASH_RANGE) {
-            chosen = _rayHits[0];
-          }
-        }
-      }
-    }
-
-    if (!chosen) return null;
+  function buildHitResult(chosen: THREE.Intersection): WashAimHit | null {
     const surfaceId = chosen.object.userData.surfaceId as string | undefined;
     if (!surfaceId) return null;
     const entry = kitchen.surfaces.get(surfaceId);
@@ -392,9 +320,104 @@ export function mountStage1World(
       v: washUv.y,
       worldPoint: { x: chosen.point.x, y: chosen.point.y, z: chosen.point.z },
       worldNormal: { x: _hitNormal.x, y: _hitNormal.y, z: _hitNormal.z },
-      distance: chosen.point.distanceTo(marenPos),
+      distance: chosen.point.distanceTo(maren.root.position),
       cleanRatio: entry.handle.getCleanRatio(),
     };
+  }
+
+  function raycastAtNdc(ndcX: number, ndcY: number): THREE.Intersection | null {
+    _rayHits.length = 0;
+    _ndc.set(Math.max(-1, Math.min(1, ndcX)), Math.max(-1, Math.min(1, ndcY)));
+    raycaster.setFromCamera(_ndc, camera);
+    raycaster.intersectObjects(kitchen.washableMeshes, false, _rayHits);
+
+    const marenPos = maren.root.position;
+    for (let i = 0; i < _rayHits.length; i += 1) {
+      const hit = _rayHits[i];
+      if (hit.point.distanceTo(marenPos) <= MAX_WASH_RANGE) {
+        return hit;
+      }
+    }
+    return null;
+  }
+
+  function pickWashTarget(input: FrameInputState): WashAimHit | null {
+    const marenPos = maren.root.position;
+    let chosen: THREE.Intersection | null = null;
+
+    if (input.directAimActive) {
+      // Apple Pencil or direct 1-finger touch-wash: raycast through exact screen NDC!
+      chosen = raycastAtNdc(input.aimNdcX, input.aimNdcY);
+    } else if (cameraPitch > 0.65) {
+      // Player tilted camera steeply downward -> wash the terracotta floor right in front!
+      chosen = raycastAtNdc(0, -0.05);
+    } else {
+      // Button-hold Spray: prefer forward eye/counter-level props (Belfast Sink, Stove, Tea Table!)
+      // ahead of kitchen:floor_tiles unless no counter-level prop is in view!
+      const eyeRayA = raycastAtNdc(0, 0.14);
+      const eyeRayB = raycastAtNdc(0, 0.04);
+      const eyeRayC = raycastAtNdc(0, 0.24);
+      if (eyeRayA && eyeRayA.object.userData.surfaceId !== 'kitchen:floor_tiles') {
+        chosen = eyeRayA;
+      } else if (eyeRayB && eyeRayB.object.userData.surfaceId !== 'kitchen:floor_tiles') {
+        chosen = eyeRayB;
+      } else if (eyeRayC && eyeRayC.object.userData.surfaceId !== 'kitchen:floor_tiles') {
+        chosen = eyeRayC;
+      } else {
+        chosen = eyeRayB ?? eyeRayA;
+      }
+    }
+
+    // Gentle magnetic auto-aim assist: when spraying without direct Pencil/touch point,
+    // if center ray missed, hit only the floor while a dirty counter-level prop is directly
+    // ahead, or landed on an already-spotless surface, nudge softly onto the nearest dirty prop!
+    const lookingSteeplyDown = cameraPitch > 0.65;
+    const hitFloorOnly = chosen?.object.userData.surfaceId === 'kitchen:floor_tiles';
+    if (
+      autoAimSpray &&
+      !input.directAimActive &&
+      (!chosen || getHitCleanRatio(chosen) >= 0.995 || (hitFloorOnly && !lookingSteeplyDown))
+    ) {
+      let bestScore = Infinity;
+      let bestSurfaceId: string | null = null;
+      _forward.set(Math.sin(playerYaw), 0, Math.cos(playerYaw));
+
+      for (const entry of kitchen.surfaces.values()) {
+        if (entry.handle.getCleanRatio() >= 0.995) continue;
+        if (!lookingSteeplyDown && hitFloorOnly && entry.surfaceId === 'kitchen:floor_tiles') continue;
+        if (!kitchen.findDirtyWorldPoint(entry.surfaceId, _tmpVec)) continue;
+        const dist = _tmpVec.distanceTo(marenPos);
+        if (dist > MAX_WASH_RANGE * 0.9) continue;
+        const toTargetX = _tmpVec.x - marenPos.x;
+        const toTargetZ = _tmpVec.z - marenPos.z;
+        const flatLen = Math.max(0.001, Math.hypot(toTargetX, toTargetZ));
+        const dot = (toTargetX * _forward.x + toTargetZ * _forward.z) / flatLen;
+        if (dot < 0.35) continue;
+        const floorPenalty = entry.surfaceId === 'kitchen:floor_tiles' ? 1.8 : 1.0;
+        const score = dist * (1.35 - dot * 0.5) * floorPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestSurfaceId = entry.surfaceId;
+        }
+      }
+
+      if (bestSurfaceId && kitchen.findDirtyWorldPoint(bestSurfaceId, _tmpVec)) {
+        maren.getNozzleTipWorldPosition(_nozzlePos);
+        _moveVec.subVectors(_tmpVec, _nozzlePos).normalize();
+        raycaster.set(_nozzlePos, _moveVec);
+        _rayHits.length = 0;
+        const targetEntry = kitchen.surfaces.get(bestSurfaceId);
+        if (targetEntry) {
+          raycaster.intersectObject(targetEntry.mesh, false, _rayHits);
+          if (_rayHits.length > 0 && _rayHits[0].point.distanceTo(marenPos) <= MAX_WASH_RANGE) {
+            chosen = _rayHits[0];
+          }
+        }
+      }
+    }
+
+    if (!chosen) return null;
+    return buildHitResult(chosen);
   }
 
   function getHitCleanRatio(hit: THREE.Intersection): number {
@@ -584,6 +607,12 @@ export function mountStage1World(
         nearbyInteraction: findNearbyInteraction(),
         rendered,
       };
+    },
+
+    pickWashableAtNdc(ndcX: number, ndcY: number): WashAimHit | null {
+      camera.updateMatrixWorld();
+      const hit = raycastAtNdc(ndcX, ndcY);
+      return hit ? buildHitResult(hit) : null;
     },
 
     stampSurface(surfaceId, u, v, radiusUv, strength, worldPoint, worldNormal) {

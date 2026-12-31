@@ -248,10 +248,34 @@ describe('Stage 1 Farmhouse Kitchen scene & Stage1WorldController', () => {
     scene.add(kitchen.root, particles.group, maren.root, bram.root, pip.root);
 
     let drawObjects = 0;
+    let shadowCasters = 0;
     let totalTriangles = 0;
+    const shaderSignatures = new Set<string>();
+    // Account for Three.js shadow-map depth shader program
+    shaderSignatures.add('MeshDepthMaterial:shadow');
+
+    const recordMaterialSig = (mat: THREE.Material, isInstanced: boolean): void => {
+      const std = mat as THREE.MeshStandardMaterial;
+      const customKey =
+        typeof mat.customProgramCacheKey === 'function' ? mat.customProgramCacheKey() : '';
+      const sig = [
+        mat.type,
+        customKey,
+        isInstanced ? 'inst' : 'mesh',
+        std.map ? 'map' : 'nomap',
+        std.bumpMap ? 'bump' : 'nobump',
+        mat.vertexColors ? 'vc' : 'novc',
+        mat.transparent ? 'trans' : 'opaque',
+        mat.side === THREE.DoubleSide ? 'ds' : 'fs',
+      ].join('|');
+      shaderSignatures.add(sig);
+    };
+
     scene.traverse((obj) => {
       if (obj instanceof THREE.InstancedMesh) {
         drawObjects += 1;
+        if (obj.castShadow) shadowCasters += 1;
+        recordMaterialSig(obj.material as THREE.Material, true);
         const idx = obj.geometry.getIndex();
         const trisPerInstance = idx
           ? idx.count / 3
@@ -259,17 +283,50 @@ describe('Stage 1 Farmhouse Kitchen scene & Stage1WorldController', () => {
         totalTriangles += trisPerInstance * obj.count;
       } else if (obj instanceof THREE.Mesh) {
         drawObjects += 1;
+        if (obj.castShadow) shadowCasters += 1;
+        recordMaterialSig(obj.material as THREE.Material, false);
         const idx = obj.geometry.getIndex();
         totalTriangles += idx
           ? idx.count / 3
           : obj.geometry.getAttribute('position').count / 3;
       } else if (obj instanceof THREE.Points) {
         drawObjects += 1;
+        recordMaterialSig(obj.material as THREE.Material, false);
       }
     });
 
-    expect(drawObjects).toBeLessThanOrEqual(120);
+    // Total WebGL draw calls (main pass + directional shadow pass) strictly under 90 target (120 hard ceiling)
+    expect(drawObjects + shadowCasters).toBeLessThanOrEqual(90);
+    // Compiled GPU shader programs strictly under <= 10 target (14 hard ceiling)
+    expect(shaderSignatures.size).toBeLessThanOrEqual(10);
     expect(totalTriangles).toBeLessThanOrEqual(120_000);
+
+    // Regression guard: exterior vista meshes (meadowHill, skyPanel, treeCanopy) must NEVER clip into north wall (z = -3.65)!
+    kitchen.root.updateMatrixWorld(true);
+    const northWallBackZ = -3.78;
+    const box = new THREE.Box3();
+    for (const extName of ['exterior:skyPanel', 'exterior:meadowHill', 'exterior:treeCanopy']) {
+      const extObj = kitchen.root.getObjectByName(extName);
+      expect(extObj, `Expected exterior object ${extName}`).toBeDefined();
+      box.setFromObject(extObj!);
+      expect(box.max.z, `${extName} clipped into kitchen! max.z=${box.max.z}`).toBeLessThan(northWallBackZ);
+    }
+
+    // Regression guard: Tea Table grime mask covers tabletop + reachable west/south rim only (no hidden apron skirts!),
+    // so scrubbing only the top face reaches >= 85% cleanly without crawling underneath!
+    const tableEntry = kitchen.surfaces.get('kitchen:tea_table')!;
+    const tableMesh = tableEntry.mesh;
+    const ray = new THREE.Raycaster();
+    for (let gx = -0.58; gx <= 0.58; gx += 0.14) {
+      for (let gz = -0.44; gz <= 0.44; gz += 0.14) {
+        ray.set(new THREE.Vector3(2.22 + gx, 1.5, 0.45 + gz), new THREE.Vector3(0, -1, 0));
+        const hits = ray.intersectObject(tableMesh, false);
+        if (hits.length > 0 && hits[0].uv1) {
+          tableEntry.handle.stampUv(hits[0].uv1.x, hits[0].uv1.y, 0.18, 1.0);
+        }
+      }
+    }
+    expect(tableEntry.handle.getCleanRatio()).toBeGreaterThanOrEqual(0.86);
 
     kitchen.dispose();
     particles.dispose();
@@ -277,5 +334,23 @@ describe('Stage 1 Farmhouse Kitchen scene & Stage1WorldController', () => {
     bram.dispose();
     pip.dispose();
     textures.dispose();
+  });
+
+  it('targets Belfast Sink ahead of floor at spawn and supports pickWashableAtNdc', () => {
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { value: 1194, configurable: true });
+    Object.defineProperty(container, 'clientHeight', { value: 834, configurable: true });
+    document.body.appendChild(container);
+
+    const world = mountStage1World(container);
+    const snap = world.update(1 / 60, IDLE_INPUT);
+    expect(snap.aimHit).not.toBeNull();
+    expect(snap.aimHit?.surfaceId).toBe('kitchen:sink');
+
+    const picked = world.pickWashableAtNdc?.(0, 0.14);
+    expect(picked).not.toBeNull();
+
+    world.dispose();
+    container.remove();
   });
 });
