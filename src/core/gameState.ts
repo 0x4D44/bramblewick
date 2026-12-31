@@ -6,6 +6,7 @@ import {
   type KitchenBanterPoolKey,
 } from '../data/kitchen';
 import {
+  DIRTY_PIXEL_THRESHOLD,
   computeCleanRatio,
   decodeHalfWashedMask,
   encodeHalfWashedMask,
@@ -404,11 +405,13 @@ export class GameState {
         const cur = rt.bytes[idx];
         if (cur === 0) continue;
 
-        // Smooth circular falloff with solid clean core
+        // Smooth circular falloff with solid clean core; snap pixels <= DIRTY_PIXEL_THRESHOLD (42)
+        // straight to 0 so no faint invisible ghost grime can ever stall cleanRatio below 96%.
         const norm = Math.sqrt(distSq / rSq);
         const falloff = norm < 0.55 ? 1 : Math.max(0, 1 - (norm - 0.55) / 0.45);
         const delta = Math.max(1, Math.round(255 * effectiveStrength * falloff));
-        const next = Math.max(0, cur - delta);
+        const rawNext = cur > delta ? cur - delta : 0;
+        const next = rawNext <= DIRTY_PIXEL_THRESHOLD ? 0 : rawNext;
         if (next !== cur) {
           rt.bytes[idx] = next;
           pixelsChanged++;

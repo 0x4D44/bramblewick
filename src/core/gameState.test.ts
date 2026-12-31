@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KITCHEN_BANTER_POOLS, KITCHEN_SURFACES } from '../data/kitchen';
 import { PERSONAL_DETAILS } from '../data/personal';
 import { AMBIENT_WASH_QUIET_MS, GameState, SURFACES_PER_FRESH_TEA_TRAY } from './gameState';
+import { DIRTY_PIXEL_THRESHOLD } from './maskCodec';
 import { DEFAULT_PLAYER_SETTINGS, type GameEvent } from './types';
 
 describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
@@ -160,5 +161,34 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     for (const text of allTexts) {
       expect(text.length).toBeLessThanOrEqual(110);
     }
+  });
+
+  it('snaps scrubbed pixels <= DIRTY_PIXEL_THRESHOLD (42) straight to 0 so no invisible ghost grime stalls progress', () => {
+    const state = new GameState();
+    // Repeated gentle passes over a region must never leave lingering bytes in [1..42]
+    for (let pass = 0; pass < 5; pass++) {
+      state.stampSurface(
+        {
+          surfaceId: 'kitchen:sink',
+          u: 0.5,
+          v: 0.5,
+          radiusUv: 0.35,
+          strength: 0.35,
+          gadgetId: 'brass_nozzle',
+        },
+        DEFAULT_PLAYER_SETTINGS,
+        1000 + pass * 100,
+      );
+    }
+
+    const mask = state.getSurfaceMaskBytes('kitchen:sink')!;
+    let ghostPixels = 0;
+    let cleanPixels = 0;
+    for (let i = 0; i < mask.length; i++) {
+      if (mask[i] === 0) cleanPixels++;
+      else if (mask[i] <= DIRTY_PIXEL_THRESHOLD) ghostPixels++;
+    }
+    expect(cleanPixels).toBeGreaterThan(200);
+    expect(ghostPixels).toBe(0);
   });
 });
