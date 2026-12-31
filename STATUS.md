@@ -1,6 +1,6 @@
 # Bramblewick — Project Status
 
-**Current stage:** Stage 3B — Region 2: Pebblecove Harbour & Tidepools *(Landed on `main` & live at `/preview/`, awaiting `@verifier` + `@playtester` Stage 3B sign-off)*
+**Current stage:** Stage 3C — Region 3: Mossglass Greenhouse & Briar Woods *(Stage 3B Region 2 COMPLETE & tagged `stage-3b`)*
 **Repository:** `https://github.com/0x4D44/bramblewick`
 **Live release URL:** `https://0x4d44.github.io/bramblewick/` *(populated at Stage 5 v1.0 release; no placeholder page)*
 **Preview URL:** `https://0x4d44.github.io/bramblewick/preview/` *(updated on every green merge to `main`)*
@@ -14,7 +14,7 @@
 | 0 | Independent Stage 0 audit (`@verifier`) & playtest review (`@playtester`) | Complete | Both PASS (emulated WebKit/Chromium iPad Pro + full design review) |
 | 1 | Washing toy (filthy kitchen, husband, robot, tea) + bulletproof save & offline core | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-1` (`programs: 8`, `drawCalls: 87`, 0.78 MB raw) |
 | 2 | Vertical slice (one field, 2 crops, 2 gadgets, 1 shrine, 1 creature; 20 mins at final quality) | Complete | Both `@verifier` & `@playtester` PASS; tagged `stage-2` (`programs: 8`, `drawCalls: 43–87`, 0.88 MB raw, lossless `v1->v2`) |
-| 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | In review (3B) | **3A COMPLETE** (`stage-3a`). **3B** (Region 2: Pebblecove Harbour & Shrines 4–6) landed on `origin/main` & live at `/preview/`; awaiting `@verifier` & `@playtester` PASS |
+| 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | In progress (3C) | **3A** (`stage-3a`) & **3B** (`stage-3b`, `programs: 9`, `drawCalls: 35–89`, 1.03 MB raw, lossless `v1->v4`) COMPLETE. **3C** (Region 3: Mossglass Greenhouse) active across `architect`, `world-art`, and `gameplay` |
 | 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | Queued | |
 | 5 | Release (v1.0 live at `/bramblewick/`, rollback snapshot, Almanac entry in `0x4d44.github.io`, `HANDOVER.md`) | Queued | |
 
