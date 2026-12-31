@@ -655,7 +655,7 @@ export function mountStage1Game(
         const penScale = frameInput.mode === 'pencil' ? 0.78 + frameInput.penPressure * 0.44 : 1.0;
         const baseRadiusUv = BRUSH_RADIUS_BY_TIER[tier] * penScale;
         const worldRadiusUv = baseRadiusUv * buffFanMult;
-        const strength = clamp(dt * 16, 0.12, 0.65);
+        const strength = clamp(dt * 38, 0.38, 0.95);
 
         const stampRes = gameState.stampSurface(
           {
