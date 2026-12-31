@@ -35,6 +35,12 @@ export interface InputManagerCallbacks {
    * under the finger without requiring Spray Lock, while empty/clean touches orbit.
    */
   readonly shouldDirectWashTouchAt?: (ndcX: number, ndcY: number) => boolean;
+  /**
+   * Optional high-priority direct-wash check (e.g. grimy creatures) tested BEFORE
+   * spawning the bottom-left floating movement thumbstick so scrubbing a creature
+   * sitting in the lower-left feels effortless.
+   */
+  readonly shouldPrioritizeDirectTouchAt?: (ndcX: number, ndcY: number) => boolean;
 }
 
 interface MutableFrameInputState {
@@ -620,7 +626,19 @@ export class InputManager {
       const inBottomLeftStickZone =
         relX < LEFT_STICK_ZONE_X_RATIO && relY >= LEFT_STICK_ZONE_MIN_Y_RATIO;
 
-      if (inBottomLeftStickZone && this.stickPointerId === null && this.secondOrbitPointerId === null) {
+      this.clientToNdc(ev.clientX, ev.clientY, this.scratchVec);
+      const touchNdcX = this.scratchVec.x;
+      const touchNdcY = this.scratchVec.y;
+      const prioritizeDirectWash =
+        this.rightTouchPointerId === null &&
+        (this.callbacks.shouldPrioritizeDirectTouchAt?.(touchNdcX, touchNdcY) ?? false);
+
+      if (
+        inBottomLeftStickZone &&
+        !prioritizeDirectWash &&
+        this.stickPointerId === null &&
+        this.secondOrbitPointerId === null
+      ) {
         this.stickPointerId = ev.pointerId;
         this.stickOriginX = ev.clientX;
         this.stickOriginY = ev.clientY;
@@ -633,10 +651,11 @@ export class InputManager {
         this.rightTouchLastY = ev.clientY;
         this.rightTouchStartTime = performance.now();
         this.rightTouchMoved = false;
-        this.clientToNdc(ev.clientX, ev.clientY, this.scratchVec);
-        this.touchAimNdcX = this.scratchVec.x;
-        this.touchAimNdcY = this.scratchVec.y;
-        const hitGrime = this.callbacks.shouldDirectWashTouchAt?.(this.touchAimNdcX, this.touchAimNdcY) ?? false;
+        this.touchAimNdcX = touchNdcX;
+        this.touchAimNdcY = touchNdcY;
+        const hitGrime =
+          prioritizeDirectWash ||
+          (this.callbacks.shouldDirectWashTouchAt?.(this.touchAimNdcX, this.touchAimNdcY) ?? false);
         this.rightTouchAimMode = this.uiSprayToggled || this.uiSprayHeld || hitGrime;
       } else if (this.secondOrbitPointerId === null) {
         // Two-finger gesture anywhere smoothly switches to camera orbit without spraying

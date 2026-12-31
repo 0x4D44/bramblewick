@@ -354,4 +354,82 @@ describe('BramblewickHud', () => {
 
     hud.dispose();
   });
+
+  it('opens Farm Almanac & Island Map drawer, renders curios/animals/zones, and fires fast-travel callback', () => {
+    const onOpenAlmanacRequest = vi.fn();
+    const onFastTravel = vi.fn();
+    const hud = new BramblewickHud(host, createCallbacks({ onOpenAlmanacRequest, onFastTravel }));
+
+    (host.querySelector('[data-testid="hud-almanac-btn"]') as HTMLButtonElement).click();
+    expect(onOpenAlmanacRequest).toHaveBeenCalledTimes(1);
+
+    hud.setAlmanacOpen(true, {
+      overallCleanPct: 54,
+      mugSwaps: 1,
+      goldenKettleCharms: 3,
+      charmPerkNote: 'Copper Polish active (+10% wash flow across all gadgets)!',
+      tastedMealsCount: 2,
+      totalMealsCount: 3,
+      unlockedSeedsCount: 3,
+      totalCropsCount: 3,
+      completedShrinesCount: 3,
+      totalShrinesCount: 3,
+      zones: [
+        {
+          zoneId: 'kitchen',
+          label: 'Farmhouse Kitchen',
+          cleanPct: 80,
+          spotlessCount: 9,
+          totalCount: 12,
+          unlocked: true,
+          isCurrent: false,
+          canFastTravel: true,
+        },
+        {
+          zoneId: 'farmstead_yard',
+          label: 'Bramblewick Farmyard',
+          cleanPct: 60,
+          spotlessCount: 5,
+          totalCount: 8,
+          unlocked: true,
+          isCurrent: true,
+          canFastTravel: true,
+        },
+      ],
+      animals: [
+        {
+          creatureId: 'speckled_hen',
+          name: 'Dot the Speckled Hen',
+          home: 'Cottage Coop',
+          rescued: true,
+          timesPetted: 2,
+        },
+      ],
+      curios: [
+        {
+          curioId: 'curio:orchard_waterfall',
+          name: 'Apple-Blossom Demitasse',
+          regionLabel: 'Sunmallow Orchard',
+          found: true,
+        },
+      ],
+    });
+
+    expect(host.querySelector('[data-testid="almanac-summary"]')?.textContent).toContain('1 mug swap');
+    expect(host.querySelector('[data-testid="almanac-animal-speckled_hen"]')?.textContent).toContain(
+      'Dot the Speckled Hen',
+    );
+    expect(host.querySelector('[data-testid="almanac-curio-curio:orchard_waterfall"]')?.textContent).toContain(
+      'Apple-Blossom Demitasse',
+    );
+
+    (host.querySelector('[data-testid="almanac-travel-kitchen"]') as HTMLButtonElement).click();
+    expect(onFastTravel).toHaveBeenCalledWith('kitchen');
+    expect(hud.isAlmanacOpen()).toBe(false);
+
+    hud.showCurioTeacupToast('Apple-Blossom Demitasse', 1);
+    expect(host.querySelector('[data-testid="toast-curio-found"]')).not.toBeNull();
+
+    hud.dispose();
+  });
 });

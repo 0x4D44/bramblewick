@@ -238,4 +238,22 @@ describe('InputManager', () => {
 
     directInput.dispose();
   });
+
+  it('prioritizes 1-finger direct wash on a grimy creature in the bottom-left zone before spawning the movement stick', () => {
+    input.dispose();
+    const creatureInput = new InputManager(canvas, {
+      shouldPrioritizeDirectTouchAt: (ndcX, ndcY) => ndcX < -0.5 && ndcY < -0.3,
+    });
+
+    // Touch directly on a grimy creature sitting at bottom-left (clientX=160, clientY=620)
+    canvas.dispatchEvent(
+      createPointerEvent('pointerdown', { pointerId: 40, pointerType: 'touch', clientX: 160, clientY: 620 }),
+    );
+    const frame = creatureInput.poll(0.016);
+    expect(frame.spraying).toBe(true);
+    expect(frame.directAimActive).toBe(true);
+    expect(creatureInput.getVirtualStickVisual().active).toBe(false);
+
+    creatureInput.dispose();
+  });
 });

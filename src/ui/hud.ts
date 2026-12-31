@@ -9,10 +9,12 @@ import {
   type MealId,
   type PlayerSettings,
   type TextScaleOption,
+  type ZoneId,
 } from '../core/types';
 import { PERSONAL_DETAILS } from '../data/personal';
 import { APP_CHANNEL, IS_PREVIEW } from '../env';
 import type { VirtualStickVisualState } from '../input/inputManager';
+import { AlmanacDrawer, type AlmanacViewModel } from './almanacDrawer';
 import { renderHerCupSvg, renderHisCupSvg, renderSpeakerPortraitSvg } from './cupIcons';
 import { MealsDrawer, type TerribleMealCardModel } from './mealsDrawer';
 import { WorkbenchDrawer, type WorkbenchViewModel } from './workbenchDrawer';
@@ -93,6 +95,9 @@ export interface HudCallbacks {
   readonly onCraftOrUpgradeGadget?: (gadgetId: GadgetId) => void;
   readonly onUnlockSpruceUp?: (spruceUpId: string) => void;
   readonly onCookMeal?: (mealId: MealId) => void;
+  // Stage 3A Almanac / Island Map fast-travel callbacks
+  readonly onOpenAlmanacRequest?: () => void;
+  readonly onFastTravel?: (zoneId: ZoneId) => void;
 }
 
 function formatShortTime(seconds: number): string {
@@ -193,9 +198,10 @@ export class BramblewickHud {
   private readonly sprayBtnEl: HTMLButtonElement;
   private sprayPointerId: number | null = null;
 
-  // Stage 2 Drawers
+  // Stage 2 & 3A Drawers
   private readonly workbenchDrawer: WorkbenchDrawer;
   private readonly mealsDrawer: MealsDrawer;
+  private readonly almanacDrawer: AlmanacDrawer;
 
   // Pause / Settings / Backup drawer
   private readonly modalBackdropEl: HTMLDivElement;
@@ -367,6 +373,23 @@ export class BramblewickHud {
       previewPill.append(dot, label);
       topRight.appendChild(previewPill);
     }
+
+    const almanacBtn = document.createElement('button');
+    almanacBtn.type = 'button';
+    almanacBtn.className = 'bw-icon-btn';
+    almanacBtn.dataset.testid = 'hud-almanac-btn';
+    almanacBtn.setAttribute('aria-label', 'Open Farm Almanac and Island Map');
+    almanacBtn.textContent = '📖 Map';
+    almanacBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onUiTap?.();
+      if (this.almanacDrawer.isOpen()) {
+        this.setAlmanacOpen(false);
+      } else {
+        this.callbacks.onOpenAlmanacRequest?.();
+      }
+    });
+    topRight.appendChild(almanacBtn);
 
     this.menuBtnEl = document.createElement('button');
     this.menuBtnEl.type = 'button';
@@ -966,6 +989,12 @@ export class BramblewickHud {
       onUiTap: () => this.callbacks.onUiTap?.(),
     });
 
+    this.almanacDrawer = new AlmanacDrawer(this.root, {
+      onFastTravel: (zoneId) => this.callbacks.onFastTravel?.(zoneId),
+      onClose: () => this.syncModalPauseState(),
+      onUiTap: () => this.callbacks.onUiTap?.(),
+    });
+
     this.applySettings(this.settings);
   }
 
@@ -1186,6 +1215,7 @@ export class BramblewickHud {
     if (open) {
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
+      if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
       if (model) this.workbenchDrawer.render(model);
     }
     this.workbenchDrawer.setOpen(open);
@@ -1204,6 +1234,7 @@ export class BramblewickHud {
     if (open) {
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
+      if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
       if (meals) this.mealsDrawer.render(meals);
     }
     this.mealsDrawer.setOpen(open);
@@ -1218,24 +1249,75 @@ export class BramblewickHud {
     return this.mealsDrawer.isOpen();
   }
 
+  public setAlmanacOpen(open: boolean, model?: AlmanacViewModel): void {
+    if (open) {
+      if (this.pauseOpen) this.setPauseOpen(false);
+      if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
+      if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
+      if (model) this.almanacDrawer.render(model);
+    }
+    this.almanacDrawer.setOpen(open);
+    this.syncModalPauseState();
+  }
+
+  public renderAlmanac(model: AlmanacViewModel): void {
+    this.almanacDrawer.render(model);
+  }
+
+  public isAlmanacOpen(): boolean {
+    return this.almanacDrawer.isOpen();
+  }
+
   public isAnyDrawerOpen(): boolean {
-    return this.pauseOpen || this.workbenchDrawer.isOpen() || this.mealsDrawer.isOpen();
+    return (
+      this.pauseOpen ||
+      this.workbenchDrawer.isOpen() ||
+      this.mealsDrawer.isOpen() ||
+      this.almanacDrawer.isOpen()
+    );
   }
 
   public showCreatureRescuedToast(animalName: string, bonusNote: string): void {
-    const toast = this.createToast(`🐑 ${animalName} is spotless! ${bonusNote}`, 'warm', [
+    const toast = this.createToast(`🐾 ${animalName} is spotless! ${bonusNote}`, 'warm', [
       { label: 'Adorable!', primary: true, onClick: () => toast.remove() },
     ]);
     toast.dataset.testid = 'toast-creature-rescued';
   }
 
-  public showShrineCompletedToast(shrineName: string, dewReward: number): void {
+  public showShrineCompletedToast(shrineName: string, dewReward: number, extraNote?: string): void {
+    const suffix = extraNote ? ` ${extraNote}` : '';
     const toast = this.createToast(
-      `🔔 ${shrineName} Complete! Golden Kettle Charm earned (+${dewReward} Dew)!`,
+      `🔔 ${shrineName} Complete! Golden Kettle Charm earned (+${dewReward} Dew)!${suffix}`,
       'warm',
       [{ label: 'Lovely!', primary: true, onClick: () => toast.remove() }],
     );
     toast.dataset.testid = 'toast-shrine-complete';
+  }
+
+  public showCurioTeacupToast(cupName: string, totalFound: number): void {
+    const cupWord = totalFound === 1 ? 'teacup' : 'teacups';
+    const toast = this.createToast(
+      `☕ Found "${cupName}"! Placed on your Kitchen Tea-Shelf (${totalFound} ${cupWord} collected).`,
+      'warm',
+      [{ label: 'Charming!', primary: true, onClick: () => toast.remove() }],
+    );
+    toast.dataset.testid = 'toast-curio-found';
+  }
+
+  public showRegionRestoredToast(regionName: string): void {
+    const toast = this.createToast(
+      `✨ ${regionName} gleams spotless! A fresh breeze sweeps across Bramblewick!`,
+      'warm',
+      [{ label: 'Wonderful!', primary: true, onClick: () => toast.remove() }],
+    );
+    toast.dataset.testid = 'toast-region-restored';
+  }
+
+  public showStickyNoteToast(title: string, text: string): void {
+    const toast = this.createToast(`📝 Bram's Note — ${title}: "${text}"`, 'sage', [
+      { label: 'Tuck away', primary: true, onClick: () => toast.remove() },
+    ]);
+    toast.dataset.testid = 'toast-sticky-note';
   }
 
   public updateTargetSurface(target: TargetSurfaceSnapshot | null): void {
@@ -1304,6 +1386,7 @@ export class BramblewickHud {
     if (open) {
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
+      if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
     }
     this.pauseOpen = open;
     this.modalBackdropEl.hidden = !open;
@@ -1474,6 +1557,7 @@ export class BramblewickHud {
     if (this.smartSwapHideTimer !== null) window.clearTimeout(this.smartSwapHideTimer);
     this.workbenchDrawer.dispose();
     this.mealsDrawer.dispose();
+    this.almanacDrawer.dispose();
     this.root.remove();
   }
 

@@ -1,5 +1,6 @@
 import {
   DEFAULT_PLAYER_SETTINGS,
+  type CreatureId,
   type GadgetId,
   type PlayerSettings,
   type SurfaceMaterialSound,
@@ -7,7 +8,13 @@ import {
 
 export type WashSurfaceMaterial = SurfaceMaterialSound;
 export type DialogueSpeaker = 'bram' | 'pip' | 'maren';
-export type MusicThemeId = 'kitchen' | 'farmstead_yard' | 'shrine_turning_wheel';
+export type MusicThemeId =
+  | 'kitchen'
+  | 'farmstead_yard'
+  | 'shrine_turning_wheel'
+  | 'sunmallow_orchard'
+  | 'shrine_foam_bridge'
+  | 'shrine_three_kettles';
 
 interface WebkitAudioWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
@@ -101,6 +108,68 @@ const MUSIC_THEMES: Readonly<Record<MusicThemeId, MusicThemeScore>> = {
       [659.25, null, 739.99, null, 587.33, null, null, null],
       [783.99, null, 739.99, null, 659.25, null, 587.33, null],
       [554.37, null, 587.33, null, null, null, null, null],
+    ],
+  },
+
+  // Golden sunlit Sunmallow Orchard & Millstream folk loop in A major / F# minor (~94 BPM)
+  sunmallow_orchard: {
+    bpm: 94,
+    melodyStyle: 'pastoral',
+    bassBars: [
+      [220.0, null, 277.18, null, 329.63, null, 277.18, null], // Amaj7
+      [185.0, null, 220.0, null, 277.18, null, 220.0, null], // F#m7
+      [146.83, null, 220.0, null, 277.18, null, 220.0, null], // Dmaj7
+      [164.81, null, 246.94, null, 329.63, null, 246.94, null], // E6
+      [220.0, null, 329.63, null, 440.0, null, 329.63, null], // A sunny lilt
+      [185.0, null, 277.18, null, 329.63, null, 277.18, null], // F#m9
+      [146.83, null, 220.0, null, 293.66, null, 246.94, null], // D
+      [164.81, null, 246.94, null, 277.18, null, null, null], // E cadence
+    ],
+    melodyBars: [
+      [659.25, null, 739.99, null, 880.0, null, 739.99, 659.25],
+      [554.37, null, null, 659.25, 739.99, null, null, null],
+      [739.99, null, 659.25, null, 587.33, null, 554.37, null],
+      [493.88, null, 554.37, null, 659.25, null, null, null],
+      [880.0, null, 987.77, null, 880.0, null, 739.99, null],
+      [659.25, null, 739.99, null, 554.37, null, null, null],
+      [587.33, null, 659.25, null, 739.99, null, 880.0, null],
+      [739.99, null, 659.25, null, null, null, null, null],
+    ],
+  },
+
+  // Bubbly airy Foam Bridge shrine motif in C Lydian (~78 BPM)
+  shrine_foam_bridge: {
+    bpm: 78,
+    melodyStyle: 'kalimba',
+    bassBars: [
+      [130.81, null, 196.0, null, 246.94, null, 196.0, null],
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null],
+      [164.81, null, 246.94, null, 293.66, null, 246.94, null],
+      [196.0, null, 246.94, null, 293.66, null, null, null],
+    ],
+    melodyBars: [
+      [523.25, null, 659.25, null, 739.99, null, 659.25, null],
+      [587.33, null, null, 739.99, 880.0, null, null, null],
+      [783.99, null, 739.99, null, 659.25, null, 587.33, null],
+      [659.25, null, 523.25, null, null, null, null, null],
+    ],
+  },
+
+  // Warm melodic Three Kettles shrine motif in G major (~76 BPM)
+  shrine_three_kettles: {
+    bpm: 76,
+    melodyStyle: 'celesta',
+    bassBars: [
+      [196.0, null, 246.94, null, 293.66, null, 246.94, null],
+      [130.81, null, 196.0, null, 261.63, null, 196.0, null],
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null],
+      [196.0, null, 293.66, null, 392.0, null, null, null],
+    ],
+    melodyBars: [
+      [587.33, null, 783.99, null, 987.77, null, 783.99, null],
+      [659.25, null, 783.99, null, 659.25, null, null, null],
+      [739.99, null, 659.25, null, 587.33, null, 493.88, null],
+      [587.33, null, 783.99, null, null, null, null, null],
     ],
   },
 };
@@ -511,9 +580,9 @@ export class AudioEngine {
   }
 
   /**
-   * Joyous soap-tornado celebration + happy Barnaby "baa!" when a grime creature pops spotless.
+   * Joyous soap-tornado celebration + signature animal voice when a grime creature pops spotless.
    */
-  public playCreatureRescued(): void {
+  public playCreatureRescued(creatureId: CreatureId = 'wool_lamb'): void {
     const ctx = this.ctx;
     if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
     const now = ctx.currentTime;
@@ -522,8 +591,117 @@ export class AudioEngine {
       this.scheduleHarpPluck(ctx, this.sfxGain, notes[i], now + i * 0.055, 0.55, 0.12);
     }
     window.setTimeout(() => {
-      if (!this.disposed) this.playSheepBaa();
-    }, 260);
+      if (!this.disposed) this.playCreatureVoice(creatureId);
+    }, 250);
+  }
+
+  /**
+   * Playful species-matched voice when rescuing or petting a rescued Farm animal.
+   */
+  public playCreatureVoice(creatureId: CreatureId): void {
+    if (creatureId === 'wool_lamb') {
+      this.playSheepBaa();
+      return;
+    }
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    if (creatureId === 'speckled_hen') {
+      // Cheerful rhythmic "cluck-cluck-bawk!"
+      const freqs = [560, 620, 490];
+      for (let i = 0; i < freqs.length; i += 1) {
+        const t = now + i * 0.085;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freqs[i], t);
+        osc.frequency.exponentialRampToValueAtTime(freqs[i] * (i === 2 ? 0.68 : 1.25), t + 0.065);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.095, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.085);
+      }
+      return;
+    }
+
+    if (creatureId === 'hedge_piglet') {
+      // Adorable soft squeaky hedgehog snuffle-chirp
+      this.scheduleMarimbaNote(ctx, this.sfxGain, 415.3, now, 0.07, 0.075);
+      this.scheduleBellPartial(ctx, this.sfxGain, 1180, now + 0.07, 0.09, 0.065);
+      this.scheduleBellPartial(ctx, this.sfxGain, 1340, now + 0.14, 0.11, 0.07);
+      return;
+    }
+
+    if (creatureId === 'orchard_bunny') {
+      // Bouncy bunny hop-squeak
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.13);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 0.21);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.24);
+      return;
+    }
+
+    // Friendly warm critter chirp fallback for upcoming regions
+    this.scheduleHarpPluck(ctx, this.sfxGain, 659.25, now, 0.18, 0.09);
+    this.scheduleHarpPluck(ctx, this.sfxGain, 880.0, now + 0.08, 0.22, 0.09);
+  }
+
+  /**
+   * Rising harmonic copper-kettle steam chime for Shrine of the Three Kettles (step 0..2).
+   */
+  public playKettleChime(stepIndex: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const rootNotes = [587.33, 739.99, 880.0]; // D5 -> F#5 -> A5 rising triad
+    const root = rootNotes[Math.max(0, Math.min(rootNotes.length - 1, stepIndex))];
+
+    // Gentle whistling copper kettle harmonic + bell shimmer
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(root * 0.96, now);
+    osc.frequency.exponentialRampToValueAtTime(root, now + 0.12);
+    osc.frequency.setValueAtTime(root, now + 0.36);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.095, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.58);
+
+    this.scheduleBellPartial(ctx, this.sfxGain, root * 2, now + 0.04, 0.48, 0.06);
+    this.scheduleHarpPluck(ctx, this.sfxGain, root * 1.5, now + 0.09, 0.5, 0.08);
+  }
+
+  /**
+   * Delicate sparkling porcelain-bell arpeggio when discovering a Porcelain Curio Teacup!
+   */
+  public playCurioFound(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const notes = [880.0, 1108.73, 1318.51, 1760.0];
+    for (let i = 0; i < notes.length; i += 1) {
+      this.scheduleBellPartial(ctx, this.sfxGain, notes[i], now + i * 0.055, 0.45, 0.085);
+      this.scheduleHarpPluck(ctx, this.sfxGain, notes[i] * 0.5, now + i * 0.055, 0.42, 0.07);
+    }
   }
 
   /**

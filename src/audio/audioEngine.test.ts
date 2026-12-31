@@ -183,7 +183,14 @@ describe('AudioEngine', () => {
     engine.playWaterwheelSpin();
     engine.playShrineComplete();
     engine.playDoorTransition();
-    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 45);
+    engine.playCreatureVoice('speckled_hen');
+    engine.playCreatureVoice('hedge_piglet');
+    engine.playCreatureVoice('orchard_bunny');
+    engine.playKettleChime(0);
+    engine.playKettleChime(1);
+    engine.playKettleChime(2);
+    engine.playCurioFound();
+    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 60);
 
     // Frothy Suds Cannon spray switches resonant curve cleanly
     engine.updateSpray(true, 0.5, 'wood', 0.6, 'suds_cannon');
@@ -192,10 +199,16 @@ describe('AudioEngine', () => {
     const waterFreq = bandpass.frequency.lastTarget ?? 0;
     expect(sudsFreq).toBeLessThan(waterFreq);
 
-    // Zone music crossfading tracks active theme cleanly
+    // Zone music crossfading tracks active theme cleanly (Stage 2 + Stage 3A)
     expect(engine.getMusicTheme()).toBe('kitchen');
     engine.setMusicTheme('farmstead_yard');
     expect(engine.getMusicTheme()).toBe('farmstead_yard');
+    engine.setMusicTheme('sunmallow_orchard');
+    expect(engine.getMusicTheme()).toBe('sunmallow_orchard');
+    engine.setMusicTheme('shrine_foam_bridge');
+    expect(engine.getMusicTheme()).toBe('shrine_foam_bridge');
+    engine.setMusicTheme('shrine_three_kettles');
+    expect(engine.getMusicTheme()).toBe('shrine_three_kettles');
     engine.setMusicTheme('shrine_turning_wheel');
     expect(engine.getMusicTheme()).toBe('shrine_turning_wheel');
 
