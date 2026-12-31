@@ -4,6 +4,12 @@ All notable changes to Bramblewick are documented in this file.
 
 ## [Unreleased]
 
+### Stage 3B — Region 2: Pebblecove Harbour & Tidepools
+- Bumped save schema to `v4` (`CURRENT_SAVE_SCHEMA_VERSION = 4`) with lossless multi-hop `v1 -> v2 -> v3 -> v4` migration verified against `stage1-v1.json`, `stage2-v2.json`, and `stage3a-v3.json`, plus added Golden Save `tests/fixtures/golden-saves/stage3b-v4.json`.
+- Built Region 2 (`pebblecove_harbour`) and Shrines 4–6 (`shrine_cracked_shell`, `shrine_harbour_rooftops`, `shrine_singing_bell`) with 19 new washable surfaces (59 total across 10 zones), cracked `baked_crust` shader veins, Striped Boathouse, Tidal Clocktower, Sea-Glass Conservatory (+2 coastal beds), sweeping-beam Lighthouse, Cliff Steps shortcut, Crops #4–6 (`snap_pea`, `puff_kelp`, `salt_fig`), Meals #4–6 (`crisp_pressure`, `feather_hop`, `sparkle_eye`), Gadgets #3–4 (`pressure_lance`, `kettle_hopper` Mk I–III + 1-thumb Hop & umbrella glide), Creatures #5–8 (`Mackerel`, `Pebble`, `Crumpet`, `Salty`) relocating to Farmstead Yard/Pond, 6 Curio Teacups on Kitchen Tea-Shelf, 6 batched Golden Kettle Charms (**Sunny Reservoir** perk), 2 coastal Farm Spruce-Ups, Act 2A story beats (`harbour_notebook_found`, `harbour_restored`), and original coastal concertina/wave music & SFX.
+- Included polish fixes: open center-south Kitchen fast-travel spawn (`#83`) and transient info-toast deduplication/auto-clear when opening drawers (`#82`).
+- Upgraded `scripts/check-playthrough.mjs` to verify `stage1-v1.json` through `stage3b-v4.json` and run the 10-zone playthrough + `v1 -> v4` migration suite.
+
 ### Stage 3A — Region 1: Sunmallow Orchard & Millstream
 - Bumped save schema to `v3` (`CURRENT_SAVE_SCHEMA_VERSION = 3`) with lossless multi-hop `v1 -> v2 -> v3` migration verified against both `stage1-v1.json` and `stage2-v2.json`, plus added Golden Save `tests/fixtures/golden-saves/stage3a-v3.json`.
 - Built Region 1 (`sunmallow_orchard`) and Shrines 2–3 (`shrine_foam_bridge`, `shrine_three_kettles`) with 16 new washable surfaces (40 total across 6 zones), Waterwheel Mill, Cider Press, Honeybee Pergola, Old Stone Bridge shortcut, 2 Orchard raised beds (`cloud_mint`), Meal #3 (`meal_mint` / `Dew Magnet`), Mk III upgrades (`brass_nozzle`, `suds_cannon`), 3 Porcelain Curio Teacups synced to the Kitchen Trophy Tea-Shelf, 3 Bram Sticky Notes, Creatures #2–4 (`Dot`, `Bramble`, `Clover`) moving to Farmstead Yard nooks once rescued, 3-Charm Copper Polish passive perk, and Act 1 `orchard_restored` beat.
