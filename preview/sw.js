@@ -3,7 +3,7 @@
 // Updates download in the background and activate cleanly on the next launch.
 
 const STORAGE_PREFIX = 'bramblewick-preview';
-const BUILD_ID = '0.1.0-2a5cb18';
+const BUILD_ID = '0.1.0-1478a48';
 const CACHE_PREFIX = `${STORAGE_PREFIX}-cache-`;
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`;
 const PRECACHE_URLS = [
@@ -15,7 +15,7 @@ const PRECACHE_URLS = [
   "./icons/icon-512.png",
   "./assets/index-DwKcYNWr.css",
   "./assets/three-DGv8e5fE.js",
-  "./assets/index-PMm9pau9.js"
+  "./assets/index-BgtXIs7C.js"
 ];
 
 self.addEventListener('install', (event) => {
