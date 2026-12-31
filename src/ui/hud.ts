@@ -98,6 +98,8 @@ export interface HudCallbacks {
   // Stage 3A Almanac / Island Map fast-travel callbacks
   readonly onOpenAlmanacRequest?: () => void;
   readonly onFastTravel?: (zoneId: ZoneId) => void;
+  // Stage 3B Kettle-Jet Hopper 1-thumb cosy hop button callback
+  readonly onHopClick?: () => void;
 }
 
 function formatShortTime(seconds: number): string {
@@ -177,6 +179,8 @@ export class BramblewickHud {
   private storageFullToastEl: HTMLDivElement | null = null;
   private backupReminderToastEl: HTMLDivElement | null = null;
   private updateBannerToastEl: HTMLDivElement | null = null;
+  private readonly transientToasts = new Set<HTMLDivElement>();
+  private readonly transientToastTimers = new Map<HTMLDivElement, number>();
 
   // Floating stick & aim reticle
   private readonly stickRingEl: HTMLDivElement;
@@ -194,6 +198,7 @@ export class BramblewickHud {
   private readonly teaSubEl: HTMLSpanElement;
   private readonly pingBtnEl: HTMLButtonElement;
   private readonly gadgetTrayEl: HTMLDivElement;
+  private readonly hopBtnEl: HTMLButtonElement;
   private readonly sprayLockBtnEl: HTMLButtonElement;
   private readonly sprayBtnEl: HTMLButtonElement;
   private sprayPointerId: number | null = null;
@@ -578,9 +583,22 @@ export class BramblewickHud {
     });
     contextRow.appendChild(this.pingBtnEl);
 
-    // Spray Lock toggle + Big Ergonomic Spray Hold button
+    // Spray Lock toggle + 1-thumb Kettle-Hopper button + Big Ergonomic Spray Hold button
     const sprayRow = document.createElement('div');
     sprayRow.className = 'bw-spray-row';
+
+    this.hopBtnEl = document.createElement('button');
+    this.hopBtnEl.type = 'button';
+    this.hopBtnEl.className = 'bw-hop-btn';
+    this.hopBtnEl.dataset.testid = 'hud-hop-btn';
+    this.hopBtnEl.setAttribute('aria-label', 'Kettle-Hop jump');
+    this.hopBtnEl.hidden = true;
+    this.hopBtnEl.textContent = '☁ Hop';
+    this.hopBtnEl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      this.callbacks.onUiTap?.();
+      this.callbacks.onHopClick?.();
+    });
 
     this.sprayLockBtnEl = document.createElement('button');
     this.sprayLockBtnEl.type = 'button';
@@ -629,7 +647,7 @@ export class BramblewickHud {
     this.sprayBtnEl.addEventListener('pointerup', releaseSpray);
     this.sprayBtnEl.addEventListener('pointercancel', releaseSpray);
 
-    sprayRow.append(this.sprayLockBtnEl, this.sprayBtnEl);
+    sprayRow.append(this.hopBtnEl, this.sprayLockBtnEl, this.sprayBtnEl);
 
     // 1-tap bottom-right Gadget Tray (shown once >= 2 gadgets are unlocked)
     this.gadgetTrayEl = document.createElement('div');
@@ -927,7 +945,7 @@ export class BramblewickHud {
     const controlsNote = document.createElement('p');
     controlsNote.className = 'bw-controls-note';
     controlsNote.textContent =
-      'Touch: bottom-left thumb moves, scrub any grimy item with 1 finger to wash directly, drag clean walls or use 2 fingers to look. Apple Pencil points & sprays directly. Keyboard: WASD/Arrows, Left-Click/Space spray, Right-Drag look, E swap tea, Q Pip Ping.';
+      'Touch: bottom-left thumb moves, scrub any grimy item with 1 finger to wash directly, drag clean walls or use 2 fingers to look, tap Hop when Kettle-Hopper is unlocked. Apple Pencil points & sprays directly. Keyboard: WASD/Arrows, Left-Click/Space spray, Right-Drag look, E interact, F hop, Q Pip Ping.';
     saveSec.appendChild(controlsNote);
 
     drawerBody.append(comfortSec, soundSec, saveSec);
@@ -1091,6 +1109,14 @@ export class BramblewickHud {
     this.sprayBtnEl.classList.toggle('is-pulse-hint', active);
   }
 
+  public setHopButtonVisible(visible: boolean): void {
+    this.hopBtnEl.hidden = !visible;
+  }
+
+  public setHopActive(active: boolean): void {
+    this.hopBtnEl.classList.toggle('is-hopping', active);
+  }
+
   public updateHudStats(stats: HudStatsSnapshot): void {
     const pct = Math.max(0, Math.min(100, Math.round(stats.kitchenCleanPct)));
     const zoneLabel = stats.zoneLabel ?? 'Kitchen';
@@ -1213,6 +1239,7 @@ export class BramblewickHud {
 
   public setWorkbenchOpen(open: boolean, model?: WorkbenchViewModel): void {
     if (open) {
+      this.clearTransientToasts();
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
       if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
@@ -1232,6 +1259,7 @@ export class BramblewickHud {
 
   public setMealsOpen(open: boolean, meals?: readonly TerribleMealCardModel[]): void {
     if (open) {
+      this.clearTransientToasts();
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
       if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
@@ -1251,6 +1279,7 @@ export class BramblewickHud {
 
   public setAlmanacOpen(open: boolean, model?: AlmanacViewModel): void {
     if (open) {
+      this.clearTransientToasts();
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
@@ -1320,6 +1349,13 @@ export class BramblewickHud {
     toast.dataset.testid = 'toast-sticky-note';
   }
 
+  public showHarbourNotebookToast(title: string, text: string): void {
+    const toast = this.createToast(`📓 ${title}: "${text}"`, 'warm', [
+      { label: 'Keep safe', primary: true, onClick: () => toast.remove() },
+    ]);
+    toast.dataset.testid = 'toast-harbour-notebook';
+  }
+
   public updateTargetSurface(target: TargetSurfaceSnapshot | null): void {
     if (!target) {
       this.targetWrapEl.classList.remove('is-visible');
@@ -1384,6 +1420,7 @@ export class BramblewickHud {
   public setPauseOpen(open: boolean): void {
     if (this.pauseOpen === open) return;
     if (open) {
+      this.clearTransientToasts();
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
       if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
@@ -1543,15 +1580,47 @@ export class BramblewickHud {
   }
 
   public showInfoToast(message: string, tone: 'sage' | 'warm' | 'warning' = 'sage', durationMs = 4200): void {
+    // Deduplicate identical active transient toasts & cap stack to avoid overlaying drawers (#82)
+    for (const existing of this.transientToasts) {
+      if (existing.dataset.toastKey === message) {
+        this.removeTransientToast(existing);
+      }
+    }
+    while (this.transientToasts.size >= 2) {
+      const oldest = this.transientToasts.values().next().value;
+      if (!oldest) break;
+      this.removeTransientToast(oldest);
+    }
+
     const toast = this.createToast(message, tone, []);
-    window.setTimeout(() => {
-      toast.remove();
+    toast.dataset.toastKey = message;
+    this.transientToasts.add(toast);
+    const timer = window.setTimeout(() => {
+      this.removeTransientToast(toast);
     }, durationMs);
+    this.transientToastTimers.set(toast, timer);
+  }
+
+  public clearTransientToasts(): void {
+    for (const toast of Array.from(this.transientToasts)) {
+      this.removeTransientToast(toast);
+    }
+  }
+
+  private removeTransientToast(toast: HTMLDivElement): void {
+    const timer = this.transientToastTimers.get(toast);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      this.transientToastTimers.delete(toast);
+    }
+    this.transientToasts.delete(toast);
+    toast.remove();
   }
 
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearTransientToasts();
     if (this.dialogueHideTimer !== null) window.clearTimeout(this.dialogueHideTimer);
     if (this.saveChipTimer !== null) window.clearTimeout(this.saveChipTimer);
     if (this.smartSwapHideTimer !== null) window.clearTimeout(this.smartSwapHideTimer);

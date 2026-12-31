@@ -432,4 +432,33 @@ describe('BramblewickHud', () => {
 
     hud.dispose();
   });
+
+  it('shows 1-thumb Kettle-Hopper button when unlocked and deduplicates/clears transient info toasts when a drawer opens (#82)', () => {
+    const onHopClick = vi.fn();
+    const hud = new BramblewickHud(host, createCallbacks({ onHopClick }));
+
+    const hopBtn = host.querySelector('[data-testid="hud-hop-btn"]') as HTMLButtonElement;
+    expect(hopBtn.hidden).toBe(true);
+    hud.setHopButtonVisible(true);
+    expect(hopBtn.hidden).toBe(false);
+    hopBtn.click();
+    expect(onHopClick).toHaveBeenCalledTimes(1);
+
+    // Rapid duplicate info toasts deduplicate instead of stacking
+    hud.showInfoToast('Farm restored!', 'sage', 4500);
+    hud.showInfoToast('Farm restored!', 'sage', 4500);
+    expect(host.querySelectorAll('.bw-toast').length).toBe(1);
+
+    // Opening a drawer clears transient info toasts while preserving persistent banners
+    hud.showStorageFullBanner();
+    expect(host.querySelectorAll('.bw-toast').length).toBe(2);
+    hud.setAlmanacOpen(true);
+    expect(host.querySelectorAll('.bw-toast').length).toBe(1);
+    expect(host.querySelector('[data-testid="banner-storage-full"]')).not.toBeNull();
+
+    hud.showHarbourNotebookToast("Bram's Harbour Notebook", 'A quiet scribble about the teapot crest.');
+    expect(host.querySelector('[data-testid="toast-harbour-notebook"]')).not.toBeNull();
+
+    hud.dispose();
+  });
 });

@@ -14,7 +14,11 @@ export type MusicThemeId =
   | 'shrine_turning_wheel'
   | 'sunmallow_orchard'
   | 'shrine_foam_bridge'
-  | 'shrine_three_kettles';
+  | 'shrine_three_kettles'
+  | 'pebblecove_harbour'
+  | 'shrine_cracked_shell'
+  | 'shrine_harbour_rooftops'
+  | 'shrine_singing_bell';
 
 interface WebkitAudioWindow extends Window {
   webkitAudioContext?: typeof AudioContext;
@@ -36,7 +40,8 @@ interface MusicThemeScore {
   readonly bpm: number;
   readonly bassBars: readonly (readonly (number | null)[])[];
   readonly melodyBars: readonly (readonly (number | null)[])[];
-  readonly melodyStyle: 'celesta' | 'pastoral' | 'kalimba';
+  readonly melodyStyle: 'celesta' | 'pastoral' | 'kalimba' | 'concertina';
+  readonly hasOceanBreeze?: boolean;
 }
 
 // 100% original procedural scores per zone
@@ -170,6 +175,90 @@ const MUSIC_THEMES: Readonly<Record<MusicThemeId, MusicThemeScore>> = {
       [659.25, null, 783.99, null, 659.25, null, null, null],
       [739.99, null, 659.25, null, 587.33, null, 493.88, null],
       [587.33, null, 783.99, null, null, null, null, null],
+    ],
+  },
+
+  // Breezy sunlit Pebblecove Harbour coastal concertina, marimba & gentle surf (~96 BPM)
+  pebblecove_harbour: {
+    bpm: 96,
+    melodyStyle: 'concertina',
+    hasOceanBreeze: true,
+    bassBars: [
+      [130.81, null, 196.0, null, 261.63, null, 196.0, null], // C6 sea lilt
+      [174.61, null, 220.0, null, 261.63, null, 220.0, null], // Fmaj7
+      [196.0, null, 246.94, null, 293.66, null, 246.94, null], // G6
+      [164.81, null, 196.0, null, 246.94, null, 196.0, null], // Em7
+      [220.0, null, 261.63, null, 329.63, null, 261.63, null], // Am7 harbour sway
+      [146.83, null, 220.0, null, 261.63, null, 220.0, null], // Dm7
+      [174.61, null, 220.0, null, 293.66, null, 261.63, null], // F6
+      [196.0, null, 246.94, null, 293.66, null, null, null], // G tide cadence
+    ],
+    melodyBars: [
+      [523.25, null, 659.25, null, 783.99, null, 659.25, 587.33],
+      [698.46, null, 659.25, null, 523.25, null, null, null],
+      [587.33, null, 659.25, null, 783.99, null, 880.0, null],
+      [783.99, null, 659.25, null, 587.33, null, null, null],
+      [880.0, null, 783.99, null, 659.25, null, 523.25, null],
+      [587.33, null, 659.25, null, 698.46, null, null, null],
+      [659.25, null, 587.33, null, 523.25, null, 587.33, null],
+      [783.99, null, 659.25, null, null, null, null, null],
+    ],
+  },
+
+  // Crisp tidal grotto motif for Shrine 4: Cracked Shell (~80 BPM)
+  shrine_cracked_shell: {
+    bpm: 80,
+    melodyStyle: 'kalimba',
+    hasOceanBreeze: true,
+    bassBars: [
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null],
+      [164.81, null, 246.94, null, 329.63, null, 246.94, null],
+      [196.0, null, 246.94, null, 293.66, null, 246.94, null],
+      [146.83, null, 220.0, null, 293.66, null, null, null],
+    ],
+    melodyBars: [
+      [587.33, null, 659.25, null, 880.0, null, 739.99, null],
+      [659.25, null, null, 739.99, 659.25, null, null, null],
+      [783.99, null, 739.99, null, 659.25, null, 587.33, null],
+      [659.25, null, 587.33, null, null, null, null, null],
+    ],
+  },
+
+  // Airy rooftop wind-chime motif for Shrine 5: Harbour Rooftops (~88 BPM)
+  shrine_harbour_rooftops: {
+    bpm: 88,
+    melodyStyle: 'pastoral',
+    hasOceanBreeze: true,
+    bassBars: [
+      [174.61, null, 261.63, null, 329.63, null, 261.63, null],
+      [196.0, null, 246.94, null, 329.63, null, 246.94, null],
+      [220.0, null, 261.63, null, 329.63, null, 261.63, null],
+      [196.0, null, 246.94, null, 293.66, null, null, null],
+    ],
+    melodyBars: [
+      [698.46, null, 783.99, null, 987.77, null, 880.0, null],
+      [783.99, null, 659.25, null, 783.99, null, null, null],
+      [880.0, null, 987.77, null, 1046.5, null, 880.0, null],
+      [783.99, null, 659.25, null, null, null, null, null],
+    ],
+  },
+
+  // Warm bronze bell-tower motif for Shrine 6: Singing Bell (~72 BPM)
+  shrine_singing_bell: {
+    bpm: 72,
+    melodyStyle: 'celesta',
+    hasOceanBreeze: true,
+    bassBars: [
+      [164.81, null, 246.94, null, 329.63, null, 246.94, null], // E5
+      [146.83, null, 220.0, null, 293.66, null, 220.0, null], // D5
+      [130.81, null, 196.0, null, 261.63, null, 196.0, null], // C5
+      [123.47, null, 185.0, null, 246.94, null, null, null], // B4
+    ],
+    melodyBars: [
+      [659.25, null, 830.61, null, 987.77, null, 830.61, null],
+      [739.99, null, 659.25, null, 587.33, null, null, null],
+      [659.25, null, 783.99, null, 987.77, null, 783.99, null],
+      [739.99, null, 659.25, null, null, null, null, null],
     ],
   },
 };
@@ -351,42 +440,61 @@ export class AudioEngine {
     const p = clamp01(pressure);
     const mat = MATERIAL_RESONANCE[material];
     const isSuds = gadgetId === 'suds_cannon';
+    const isLance = gadgetId === 'pressure_lance';
+    const isHopper = gadgetId === 'kettle_hopper';
 
-    // Gentle pitch ascent as surface approaches spotless; Suds Cannon adds lush lower foam warmth
-    const baseHz = isSuds ? mat.baseHz * 0.62 : mat.baseHz;
-    const topHz = isSuds ? mat.topHz * 0.68 : mat.topHz;
+    // Gentle pitch ascent as surface approaches spotless;
+    // Suds Cannon adds lush lower foam warmth, Pressure Lance tightens into a crisp high-velocity jet!
+    const baseHz = isSuds
+      ? mat.baseHz * 0.62
+      : isLance
+        ? mat.baseHz * 1.34
+        : isHopper
+          ? mat.baseHz * 0.86
+          : mat.baseHz;
+    const topHz = isSuds
+      ? mat.topHz * 0.68
+      : isLance
+        ? mat.topHz * 1.28
+        : isHopper
+          ? mat.topHz * 0.92
+          : mat.topHz;
     const centerHz = baseHz + (topHz - baseHz) * (ratio * 0.78 + p * 0.22);
-    const q = (isSuds ? 1.25 : mat.q) + p * 0.75;
-    const targetGain = (isSuds ? 0.145 : 0.16) + p * 0.085;
+    const q = (isSuds ? 1.25 : isLance ? mat.q + 1.45 : mat.q) + p * 0.75;
+    const targetGain = (isSuds ? 0.145 : isLance ? 0.175 : 0.16) + p * 0.085;
 
     this.sprayBandpass.frequency.setTargetAtTime(centerHz, now, 0.055);
     this.sprayBandpass.Q.setTargetAtTime(q, now, 0.06);
     this.sprayLowpass.frequency.setTargetAtTime(
-      (isSuds ? 1650 : 2400) + ratio * (isSuds ? 1400 : 2200),
+      (isSuds ? 1650 : isLance ? 3200 : 2400) + ratio * (isSuds ? 1400 : isLance ? 2500 : 2200),
       now,
       0.06,
     );
     this.sprayMainGain.gain.setTargetAtTime(targetGain, now, 0.04);
 
     if (this.sprayLfo && this.sprayLfoDepth) {
-      this.sprayLfo.frequency.setTargetAtTime(isSuds ? 12.5 : 17, now, 0.08);
-      this.sprayLfoDepth.gain.setTargetAtTime(isSuds ? 150 : 85, now, 0.08);
+      this.sprayLfo.frequency.setTargetAtTime(isSuds ? 12.5 : isLance ? 26 : 17, now, 0.08);
+      this.sprayLfoDepth.gain.setTargetAtTime(isSuds ? 150 : isLance ? 62 : 85, now, 0.08);
     }
 
     // Material shimmer resonance rises subtly as cleaner surface is exposed
     const shimmerHz = mat.shimmerHz * (0.94 + ratio * 0.18);
     this.sprayShimmerFilter.frequency.setTargetAtTime(shimmerHz, now, 0.06);
     this.sprayShimmerGain.gain.setTargetAtTime(
-      mat.shimmerGain * (isSuds ? 0.55 : 1.0) * (0.4 + ratio * 0.85),
+      mat.shimmerGain * (isSuds ? 0.55 : isLance ? 1.28 : 1.0) * (0.4 + ratio * 0.85),
       now,
       0.06,
     );
 
-    // Bubbly scrub pops — extra frothy & bouncy on Suds Cannon!
-    const popInterval = isSuds ? 0.085 + (1 - ratio) * 0.04 : 0.17 + (1 - ratio) * 0.08;
+    // Bubbly scrub pops — extra frothy on Suds Cannon, brisk crisp crackle on Pressure Lance!
+    const popInterval = isSuds
+      ? 0.085 + (1 - ratio) * 0.04
+      : isLance
+        ? 0.11 + (1 - ratio) * 0.05
+        : 0.17 + (1 - ratio) * 0.08;
     if (now - this.lastBubblePopTime > popInterval) {
       this.lastBubblePopTime = now;
-      this.playBubbleMicroPop(ratio, isSuds);
+      this.playBubbleMicroPop(isLance ? Math.min(1, ratio + 0.25) : ratio, isSuds);
     }
   }
 
@@ -531,6 +639,81 @@ export class AudioEngine {
   }
 
   /**
+   * Crisp brass pressure-valve click when switching to Pressure Lance.
+   */
+  public playPressureLanceClick(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    this.scheduleBellPartial(ctx, this.sfxGain, 1680, now, 0.09, 0.08);
+    this.scheduleBellPartial(ctx, this.sfxGain, 2520, now + 0.03, 0.11, 0.065);
+  }
+
+  /**
+   * Cosy steam-kettle puff + buoyant spring whistle when firing Kettle-Jet Hopper!
+   */
+  public playKettleHop(featherBuff = false): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    // Soft filtered steam puff burst
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1100, now);
+      bp.frequency.exponentialRampToValueAtTime(2400, now + 0.24);
+      bp.Q.setValueAtTime(1.4, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.0001, now);
+      nGain.gain.linearRampToValueAtTime(0.11, now + 0.025);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+      src.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.32);
+    }
+
+    // Playful rising steam-kettle pop
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(featherBuff ? 920 : 740, now + 0.22);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.3);
+
+    if (featherBuff) {
+      this.scheduleHarpPluck(ctx, this.sfxGain, 1046.5, now + 0.08, 0.34, 0.075);
+    }
+  }
+
+  /**
+   * Warm resonant bronze harbour fog-bell chime (Shrine 6: Singing Bell & Lighthouse).
+   */
+  public playTidalBell(stepIndex = 0): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxGain || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const fundamentals = [329.63, 415.3, 493.88]; // E4 -> G#4 -> B4 sunlit bronze triad
+    const root = fundamentals[Math.max(0, Math.min(fundamentals.length - 1, stepIndex))];
+
+    // Warm bronze bell strike + shimmer partials
+    this.scheduleBellPartial(ctx, this.sfxGain, root, now, 1.35, 0.14);
+    this.scheduleBellPartial(ctx, this.sfxGain, root * 2.0, now, 0.95, 0.075);
+    this.scheduleBellPartial(ctx, this.sfxGain, root * 2.756, now, 0.65, 0.045);
+    this.scheduleHarpPluck(ctx, this.sfxGain, root * 1.5, now + 0.04, 0.72, 0.06);
+  }
+
+  /**
    * Adorable warm toy-like sheep "baa!" for Barnaby the Woolly Lamb (petting & rescue).
    */
   public playSheepBaa(): void {
@@ -651,6 +834,88 @@ export class AudioEngine {
       gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.24);
+      return;
+    }
+
+    if (creatureId === 'harbour_seal') {
+      // Playful toy harbour seal "arf-arf!" bark
+      for (let i = 0; i < 2; i += 1) {
+        const t = now + i * 0.15;
+        const osc = ctx.createOscillator();
+        const bp = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(280 + i * 32, t);
+        osc.frequency.exponentialRampToValueAtTime(460 + i * 40, t + 0.045);
+        osc.frequency.exponentialRampToValueAtTime(220, t + 0.11);
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(840, t);
+        bp.Q.setValueAtTime(2.6, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.1, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        osc.connect(bp);
+        bp.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.13);
+      }
+      return;
+    }
+
+    if (creatureId === 'puffin_chick') {
+      // Cheerful fluttering puffin double peep-trill
+      const notes = [880, 1174.66, 1046.5];
+      for (let i = 0; i < notes.length; i += 1) {
+        const t = now + i * 0.068;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], t);
+        osc.frequency.exponentialRampToValueAtTime(notes[i] * 1.18, t + 0.05);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.085, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.07);
+      }
+      return;
+    }
+
+    if (creatureId === 'teacup_crab') {
+      // Adorable Crumpet porcelain teacup clink-clack pinch chime
+      this.scheduleBellPartial(ctx, this.sfxGain, 2480, now, 0.16, 0.1);
+      this.scheduleBellPartial(ctx, this.sfxGain, 3320, now + 0.055, 0.14, 0.085);
+      this.scheduleMarimbaNote(ctx, this.sfxGain, 783.99, now + 0.11, 0.1, 0.07);
+      return;
+    }
+
+    if (creatureId === 'coastal_otter') {
+      // Bubbly happy otter trill-squeak
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.28);
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(24, now);
+      lfoGain.gain.setValueAtTime(34, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.31);
+      lfo.stop(now + 0.31);
       return;
     }
 
@@ -1080,6 +1345,70 @@ export class AudioEngine {
     osc.stop(time + duration + 0.03);
   }
 
+  private scheduleConcertinaNote(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    time: number,
+    duration: number,
+    peakGain: number,
+  ): void {
+    const reedA = ctx.createOscillator();
+    const reedB = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    reedA.type = 'triangle';
+    reedA.frequency.setValueAtTime(freq, time);
+    reedB.type = 'sawtooth';
+    reedB.frequency.setValueAtTime(freq * 1.0035, time); // warm folk reed shimmer
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(2600, freq * 2.6), time);
+    filter.Q.setValueAtTime(1.1, time);
+
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(peakGain, time + 0.045);
+    gain.gain.setValueAtTime(peakGain * 0.85, time + duration * 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+    const bGain = ctx.createGain();
+    bGain.gain.setValueAtTime(0.28, time);
+
+    reedA.connect(filter);
+    reedB.connect(bGain);
+    bGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+
+    reedA.start(time);
+    reedB.start(time);
+    reedA.stop(time + duration + 0.04);
+    reedB.stop(time + duration + 0.04);
+  }
+
+  private scheduleGentleWaveBreath(ctx: AudioContext, dest: AudioNode, time: number): void {
+    if (!this.noiseBuffer) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(340, time);
+    lp.frequency.linearRampToValueAtTime(780, time + 0.65);
+    lp.frequency.exponentialRampToValueAtTime(280, time + 1.55);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(0.045, time + 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 1.65);
+
+    src.connect(lp);
+    lp.connect(gain);
+    gain.connect(dest);
+    src.start(time);
+    src.stop(time + 1.7);
+  }
+
   private readonly tickMusicScheduler = (): void => {
     const ctx = this.ctx;
     if (!ctx || !this.musicGain || !this.musicRunning || ctx.state !== 'running') return;
@@ -1100,6 +1429,10 @@ export class AudioEngine {
       const barIdx = Math.floor(this.musicStepIndex / 8) % score.bassBars.length;
       const stepInBar = this.musicStepIndex % 8;
 
+      if (score.hasOceanBreeze && stepInBar === 0 && (barIdx === 0 || barIdx === 4)) {
+        this.scheduleGentleWaveBreath(ctx, this.musicGain, this.nextNoteTime);
+      }
+
       const bassNote = score.bassBars[barIdx][stepInBar];
       if (bassNote !== null) {
         this.scheduleHarpPluck(ctx, this.musicGain, bassNote, this.nextNoteTime, 0.78, 0.14);
@@ -1107,7 +1440,10 @@ export class AudioEngine {
 
       const melodyNote = score.melodyBars[barIdx][stepInBar];
       if (melodyNote !== null) {
-        if (score.melodyStyle === 'pastoral') {
+        if (score.melodyStyle === 'concertina') {
+          this.scheduleConcertinaNote(ctx, this.musicGain, melodyNote, this.nextNoteTime + 0.004, 0.52, 0.072);
+          this.scheduleMarimbaNote(ctx, this.musicGain, melodyNote, this.nextNoteTime + 0.006, 0.42, 0.055);
+        } else if (score.melodyStyle === 'pastoral') {
           this.scheduleHarpPluck(ctx, this.musicGain, melodyNote, this.nextNoteTime + 0.006, 0.68, 0.095);
           this.scheduleBellPartial(ctx, this.musicGain, melodyNote * 1.5, this.nextNoteTime + 0.01, 0.25, 0.018);
         } else if (score.melodyStyle === 'kalimba') {

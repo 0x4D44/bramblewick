@@ -186,20 +186,34 @@ describe('AudioEngine', () => {
     engine.playCreatureVoice('speckled_hen');
     engine.playCreatureVoice('hedge_piglet');
     engine.playCreatureVoice('orchard_bunny');
+    engine.playCreatureVoice('harbour_seal');
+    engine.playCreatureVoice('puffin_chick');
+    engine.playCreatureVoice('teacup_crab');
+    engine.playCreatureVoice('coastal_otter');
     engine.playKettleChime(0);
     engine.playKettleChime(1);
     engine.playKettleChime(2);
+    engine.playTidalBell(0);
+    engine.playTidalBell(1);
+    engine.playTidalBell(2);
+    engine.playPressureLanceClick();
+    engine.playKettleHop(false);
+    engine.playKettleHop(true);
     engine.playCurioFound();
-    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 60);
+    expect(ctx.createdOscillators.length).toBeGreaterThan(oscBefore + 85);
 
-    // Frothy Suds Cannon spray switches resonant curve cleanly
+    // Frothy Suds Cannon & crisp Pressure Lance switch resonant curves cleanly
     engine.updateSpray(true, 0.5, 'wood', 0.6, 'suds_cannon');
     const sudsFreq = bandpass.frequency.lastTarget ?? 0;
     engine.updateSpray(true, 0.5, 'wood', 0.6, 'brass_nozzle');
     const waterFreq = bandpass.frequency.lastTarget ?? 0;
+    engine.updateSpray(true, 0.5, 'wood', 0.6, 'pressure_lance');
+    const lanceFreq = bandpass.frequency.lastTarget ?? 0;
+    engine.updateSpray(true, 0.5, 'wood', 0.6, 'kettle_hopper');
     expect(sudsFreq).toBeLessThan(waterFreq);
+    expect(lanceFreq).toBeGreaterThan(waterFreq);
 
-    // Zone music crossfading tracks active theme cleanly (Stage 2 + Stage 3A)
+    // Zone music crossfading tracks active theme cleanly (Stage 2 + Stage 3A + Stage 3B)
     expect(engine.getMusicTheme()).toBe('kitchen');
     engine.setMusicTheme('farmstead_yard');
     expect(engine.getMusicTheme()).toBe('farmstead_yard');
@@ -211,6 +225,14 @@ describe('AudioEngine', () => {
     expect(engine.getMusicTheme()).toBe('shrine_three_kettles');
     engine.setMusicTheme('shrine_turning_wheel');
     expect(engine.getMusicTheme()).toBe('shrine_turning_wheel');
+    engine.setMusicTheme('pebblecove_harbour');
+    expect(engine.getMusicTheme()).toBe('pebblecove_harbour');
+    engine.setMusicTheme('shrine_cracked_shell');
+    expect(engine.getMusicTheme()).toBe('shrine_cracked_shell');
+    engine.setMusicTheme('shrine_harbour_rooftops');
+    expect(engine.getMusicTheme()).toBe('shrine_harbour_rooftops');
+    engine.setMusicTheme('shrine_singing_bell');
+    expect(engine.getMusicTheme()).toBe('shrine_singing_bell');
 
     // Live-bound settings adjust gains
     engine.applySettings({

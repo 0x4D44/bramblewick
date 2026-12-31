@@ -197,6 +197,7 @@ export class InputManager {
 
   // Previous gamepad button states for edge detection
   private prevGamepadInteract = false;
+  private prevGamepadHop = false;
   private prevGamepadPing = false;
   private prevGamepadLb = false;
   private prevGamepadRb = false;
@@ -364,6 +365,7 @@ export class InputManager {
       gpSpraying = Boolean((rt && (rt.pressed || rt.value > 0.2)) || xBtn?.pressed);
 
       const aPressed = Boolean(pad.buttons[0]?.pressed);
+      const bPressed = Boolean(pad.buttons[1]?.pressed);
       const yPressed = Boolean(pad.buttons[3]?.pressed);
       const lbPressed = Boolean(pad.buttons[4]?.pressed);
       const rbPressed = Boolean(pad.buttons[5]?.pressed);
@@ -371,6 +373,9 @@ export class InputManager {
 
       if (aPressed && !this.prevGamepadInteract) {
         this.pendingInteract = true;
+        this.pendingHop = true;
+      }
+      if (bPressed && !this.prevGamepadHop) {
         this.pendingHop = true;
       }
       if (yPressed && !this.prevGamepadPing) {
@@ -392,6 +397,7 @@ export class InputManager {
         gpLookY !== 0 ||
         gpSpraying ||
         aPressed ||
+        bPressed ||
         yPressed ||
         lbPressed ||
         rbPressed ||
@@ -403,12 +409,14 @@ export class InputManager {
       }
 
       this.prevGamepadInteract = aPressed;
+      this.prevGamepadHop = bPressed;
       this.prevGamepadPing = yPressed;
       this.prevGamepadLb = lbPressed;
       this.prevGamepadRb = rbPressed;
       this.prevGamepadPause = startPressed;
     } else {
       this.prevGamepadInteract = false;
+      this.prevGamepadHop = false;
       this.prevGamepadPing = false;
       this.prevGamepadLb = false;
       this.prevGamepadRb = false;
@@ -925,6 +933,8 @@ export class InputManager {
     if (!ev.repeat) {
       if (ev.code === 'KeyE') {
         this.pendingInteract = true;
+      } else if (ev.code === 'KeyF') {
+        this.pendingHop = true;
       } else if (ev.code === 'KeyQ') {
         this.pendingPingSpeck = true;
       } else if (ev.code === 'BracketLeft') {

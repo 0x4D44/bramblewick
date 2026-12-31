@@ -256,4 +256,31 @@ describe('InputManager', () => {
 
     creatureInput.dispose();
   });
+
+  it('triggers one-frame Kettle-Hop via KeyF, triggerHop(), and gamepad B button', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }));
+    expect(input.poll(0.016).hopPressed).toBe(true);
+    expect(input.poll(0.016).hopPressed).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyF' }));
+
+    input.triggerHop();
+    expect(input.poll(0.016).hopPressed).toBe(true);
+    expect(input.poll(0.016).hopPressed).toBe(false);
+
+    const mockPadB = {
+      connected: true,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 12 }, (_, idx) => ({
+        pressed: idx === 1,
+        touched: idx === 1,
+        value: idx === 1 ? 1 : 0,
+      })),
+    } as unknown as Gamepad;
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: vi.fn(() => [mockPadB]),
+    });
+    expect(input.poll(0.016).hopPressed).toBe(true);
+    expect(input.poll(0.016).hopPressed).toBe(false);
+  });
 });
