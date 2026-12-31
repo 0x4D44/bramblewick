@@ -112,7 +112,7 @@ All cross-module types live in [`src/core/types.ts`](../src/core/types.ts) and e
 ---
 
 ### Stage 5 — Release (`v1.0` Live at `/bramblewick/` + Almanac Entry + Handover)
-**Goal:** Ship `v1.0` cleanly to the permanent live address, preserve rollback, list Bramblewick in the 0x4D44 Almanac, and hand over to Arthur.
+**Goal:** Ship `v1.0` cleanly to the permanent live address, preserve rollback, list Bramblewick in the 0x4D44 Almanac, and prepare `HANDOVER.md` for the maintainer.
 
 **Deliverables:**
 - Publish production `VITE_CHANNEL=release` build (`bramblewick` storage prefix) to `https://0x4d44.github.io/bramblewick/` (preserving rollback snapshot on `gh-pages`), keep `/bramblewick/preview/` cleanly isolated (`bramblewick-preview`).
@@ -123,4 +123,4 @@ All cross-module types live in [`src/core/types.ts`](../src/core/types.ts) and e
 **Exit Gates:**
 - [ ] Live `/bramblewick/`, `/bramblewick/preview/`, rollback snapshot, and `0x4d44.github.io` Almanac entry all verified GREEN by `@verifier`.
 - [ ] Final `@playtester` confirmation on the live release build.
-- [ ] `@coordinator` declares Stage 5 complete and hands `HANDOVER.md` to Arthur.
+- [ ] `@coordinator` declares Stage 5 complete and publishes `HANDOVER.md` for the maintainer.

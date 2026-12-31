@@ -150,7 +150,11 @@ Safari blocks audio until a user gesture and transitions `AudioContext.state` to
 ### Subpath & Offline Service Worker (`src/sw/`)
 - Vite sets `base: './'` so identical built artifacts run seamlessly under `/bramblewick/`, `/bramblewick/preview/`, or localhost without custom HTTP headers.
 - `manifest.webmanifest` uses relative `start_url: "./"`, `scope: "./"`, `display: "standalone"`, warm theme colour `#FBF2DC`, and crisp SVG/PNG app icons (distinct badge on Preview icon/title!).
-- Service Worker (`sw.js` emitted beside `index.html`) registers with `{ scope: './' }`:
+- Service Worker (`src/sw/sw-template.js` emitted as `sw.js` beside `index.html`) registers with `{ scope: './' }`:
+  - **Strict Cross-Channel & Origin Cache Isolation:**
+    - Cache lookups ALWAYS read strictly from this build's own `CACHE_NAME` via `caches.open(CACHE_NAME).then((c) => c.match(...))` — NEVER origin-wide `caches.match(...)` — so Bramblewick can never read or serve cached entries belonging to other pages or channels on `0x4d44.github.io`.
+    - Release SW (`scope: /bramblewick/`, `STORAGE_PREFIX === 'bramblewick'`) explicitly returns without intercepting `${scopePath}preview`, `${scopePath}preview/*`, `${scopePath}rollback`, or `${scopePath}rollback/*`, preventing Release SW from ever hijacking Preview or Rollback navigations under its scope.
+    - `/almanac-back.js` is always bypassed untouched.
   - **First Launch Progress Screen:** Client listens to SW install messages reporting real cached-file counts (`cached / total`) and shows a cosy illustrated progress bar (*"Warming up the kettle..."*). Once installed, the game boots and plays **100% offline**!
   - **Background Updates, Next-Launch Activation:** New SW installs into a fresh `${STORAGE_PREFIX}-cache-<buildId>` cache and enters `waiting` state **without** calling `skipWaiting()` mid-session (never disrupts washing!). On the next cold launch, the waiting SW activates automatically and purges ONLY older `${STORAGE_PREFIX}-cache-*` entries.
   - **Download Budget:** Target `< 15 MB` total precache (hard gate `< 100 MB`).

@@ -1,5 +1,8 @@
 // Bramblewick Service Worker (scoped to './')
-// Channel isolation: only caches starting with CACHE_PREFIX are ever touched.
+// Channel isolation:
+// - Only caches starting with CACHE_PREFIX are ever touched.
+// - Cache lookups read strictly from our own CACHE_NAME (never origin-wide caches.match).
+// - Release SW never intercepts /preview/ or /rollback/ sub-channels under its scope.
 // Updates download in the background and activate cleanly on the next launch.
 
 const STORAGE_PREFIX = '__STORAGE_PREFIX__';
@@ -7,6 +10,10 @@ const BUILD_ID = '__BUILD_ID__';
 const CACHE_PREFIX = `${STORAGE_PREFIX}-cache-`;
 const CACHE_NAME = `${CACHE_PREFIX}${BUILD_ID}`;
 const PRECACHE_URLS = __PRECACHE_URLS__;
+
+function matchOwnCache(request) {
+  return caches.open(CACHE_NAME).then((cache) => cache.match(request));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -51,18 +58,32 @@ self.addEventListener('fetch', (event) => {
   const scopePath = new URL(self.registration.scope).pathname;
   if (!url.pathname.startsWith(scopePath)) return;
 
+  // Release SW (/bramblewick/) must never hijack preview (/bramblewick/preview/)
+  // or rollback (/bramblewick/rollback/) sub-channels located under its scope.
+  if (STORAGE_PREFIX === 'bramblewick') {
+    const relPath = url.pathname.slice(scopePath.length);
+    if (
+      relPath === 'preview' ||
+      relPath.startsWith('preview/') ||
+      relPath === 'rollback' ||
+      relPath.startsWith('rollback/')
+    ) {
+      return;
+    }
+  }
+
   if (req.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html').then((cached) => {
+      matchOwnCache('./index.html').then((cached) => {
         if (cached) return cached;
-        return fetch(req).catch(() => caches.match('./'));
+        return fetch(req).catch(() => matchOwnCache('./'));
       }),
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
+    matchOwnCache(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((response) => {
         if (response && response.ok && response.type === 'basic') {
