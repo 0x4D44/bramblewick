@@ -416,6 +416,11 @@
   pointer-events: none;
 }
 
+.bw-ui-root[data-pause-open='true'] .bw-toast[data-testid='toast-backup-reminder'],
+.bw-ui-root[data-pause-open='true'] .bw-toast[data-testid='banner-update-ready'] {
+  display: none;
+}
+
 .bw-dialogue-slot {
   position: fixed;
   left: 50%;

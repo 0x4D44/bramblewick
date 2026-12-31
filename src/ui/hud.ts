@@ -1278,7 +1278,7 @@ export class BramblewickHud {
 
   public setWorkbenchOpen(open: boolean, model?: WorkbenchViewModel): void {
     if (open) {
-      this.clearTransientToasts();
+      this.dismissNonCriticalToastsForDrawer();
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
       if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
@@ -1298,7 +1298,7 @@ export class BramblewickHud {
 
   public setMealsOpen(open: boolean, meals?: readonly TerribleMealCardModel[]): void {
     if (open) {
-      this.clearTransientToasts();
+      this.dismissNonCriticalToastsForDrawer();
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
       if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
@@ -1318,7 +1318,7 @@ export class BramblewickHud {
 
   public setAlmanacOpen(open: boolean, model?: AlmanacViewModel): void {
     if (open) {
-      this.clearTransientToasts();
+      this.dismissNonCriticalToastsForDrawer();
       if (this.pauseOpen) this.setPauseOpen(false);
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
@@ -1347,7 +1347,7 @@ export class BramblewickHud {
   }
 
   public openEndingOverlay(model: EndingViewModel): void {
-    this.clearTransientToasts();
+    this.dismissNonCriticalToastsForDrawer();
     this.hideEndingReadyBanner();
     if (this.pauseOpen) this.setPauseOpen(false);
     if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
@@ -1524,7 +1524,7 @@ export class BramblewickHud {
   public setPauseOpen(open: boolean): void {
     if (this.pauseOpen === open) return;
     if (open) {
-      this.clearTransientToasts();
+      this.dismissNonCriticalToastsForDrawer();
       if (this.workbenchDrawer.isOpen()) this.workbenchDrawer.setOpen(false);
       if (this.mealsDrawer.isOpen()) this.mealsDrawer.setOpen(false);
       if (this.almanacDrawer.isOpen()) this.almanacDrawer.setOpen(false);
@@ -1708,6 +1708,23 @@ export class BramblewickHud {
   public clearTransientToasts(): void {
     for (const toast of Array.from(this.transientToasts)) {
       this.removeTransientToast(toast);
+    }
+  }
+
+  /**
+   * Dismisses transient info toasts and non-critical reminders (such as the
+   * periodic backup reminder, since Settings already surfaces "Back up my farm")
+   * whenever a drawer opens so no toast can intercept drawer controls (#156).
+   */
+  private dismissNonCriticalToastsForDrawer(): void {
+    this.clearTransientToasts();
+    if (this.backupReminderToastEl) {
+      this.backupReminderToastEl.remove();
+      this.backupReminderToastEl = null;
+    }
+    if (this.updateBannerToastEl) {
+      this.updateBannerToastEl.remove();
+      this.updateBannerToastEl = null;
     }
   }
 

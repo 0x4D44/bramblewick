@@ -449,11 +449,24 @@ describe('BramblewickHud', () => {
     hud.showInfoToast('Farm restored!', 'sage', 4500);
     expect(host.querySelectorAll('.bw-toast').length).toBe(1);
 
-    // Opening a drawer clears transient info toasts while preserving persistent banners
+    // Opening a drawer clears transient info toasts & non-critical reminders while preserving critical storage-full banner (#82, #156)
     hud.showStorageFullBanner();
-    expect(host.querySelectorAll('.bw-toast').length).toBe(2);
-    hud.setAlmanacOpen(true);
+    hud.showBackupReminderToast(7);
+    hud.showUpdateAvailableBanner();
+    expect(host.querySelector('[data-testid="toast-backup-reminder"]')).not.toBeNull();
+    expect(host.querySelectorAll('.bw-toast').length).toBe(4);
+    hud.setPauseOpen(true);
+    expect(host.querySelector('[data-testid="toast-backup-reminder"]')).toBeNull();
+    expect(host.querySelector('[data-testid="banner-update-ready"]')).toBeNull();
     expect(host.querySelectorAll('.bw-toast').length).toBe(1);
+    expect(host.querySelector('[data-testid="banner-storage-full"]')).not.toBeNull();
+
+    // Also clears backup reminder when opening Almanac drawer
+    hud.setPauseOpen(false);
+    hud.showBackupReminderToast(8);
+    expect(host.querySelector('[data-testid="toast-backup-reminder"]')).not.toBeNull();
+    hud.setAlmanacOpen(true);
+    expect(host.querySelector('[data-testid="toast-backup-reminder"]')).toBeNull();
     expect(host.querySelector('[data-testid="banner-storage-full"]')).not.toBeNull();
 
     hud.showHarbourNotebookToast("Bram's Harbour Notebook", 'A quiet scribble about the teapot crest.');
