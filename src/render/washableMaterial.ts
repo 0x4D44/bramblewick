@@ -144,14 +144,15 @@ float bwEdgeNoise = bwFbm(vWashUv * 18.0);
 float bwDripDetail = bwValueNoise(vWashUv * 42.0 + vec2(1.7, 5.3));
 float bwBorderFade = 1.0;
 if (uOrganicBorder > 0.5) {
-  // Organic scalloped gravy-splatter edge on floor tiles so it never looks like a rectangular mat!
+  // Tight organic scalloped puddle edge (< 3% edge margin, safely inside 96% Sparkle Snap!)
   vec2 centered = (vWashUv - 0.5) * 2.0;
-  float lobeNoise = bwFbm(vWashUv * 5.2 + vec2(3.1, 1.4));
-  float splatterDist = max(abs(centered.x), abs(centered.y)) + (lobeNoise - 0.5) * 0.24;
-  bwBorderFade = 1.0 - smoothstep(0.84, 0.99, splatterDist);
+  float lobeNoise = bwFbm(vWashUv * 5.8 + vec2(3.1, 1.4));
+  float splatterDist = max(abs(centered.x), abs(centered.y)) + (lobeNoise - 0.5) * 0.09;
+  bwBorderFade = 1.0 - smoothstep(0.955, 1.02, splatterDist);
 }
-float bwPerturbed = bwRawGrime * bwBorderFade + (bwEdgeNoise - 0.5) * 0.22 * bwBorderFade;
-float bwGrimeCover = smoothstep(0.20, 0.44, bwPerturbed) * step(0.015, bwRawGrime * bwBorderFade);
+// Keep EVERY remaining dirty pixel (> 42/255 = 0.165) clearly visible — zero invisible dirty ghosts!
+float bwPerturbed = bwRawGrime * bwBorderFade + (bwEdgeNoise - 0.5) * 0.14 * bwBorderFade;
+float bwGrimeCover = smoothstep(0.06, 0.28, bwPerturbed) * step(0.02, bwRawGrime * bwBorderFade);
 
 // Rich glossy roasted-chestnut & caramel gravy in linear working color space (sRGB #5C341E -> #9B5B2B)
 vec3 bwGrimeBase = mix(vec3(0.135, 0.052, 0.020), vec3(0.325, 0.132, 0.042), bwEdgeNoise * 0.72 + bwDripDetail * 0.28);
@@ -354,7 +355,9 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
         const oldGrime = rgba[o];
         if (oldGrime > 0) {
           const delta = Math.max(1, Math.round(255 * clampedStrength * falloff));
-          const newGrime = oldGrime > delta ? oldGrime - delta : 0;
+          const rawNext = oldGrime > delta ? oldGrime - delta : 0;
+          // Snap pixels <= DIRTY_PIXEL_THRESHOLD (42) straight to 0 so zero faint dirty ghosts stall progress!
+          const newGrime = rawNext <= DIRTY_PIXEL_THRESHOLD ? 0 : rawNext;
           if (newGrime !== oldGrime) {
             grimeSum -= oldGrime - newGrime;
             rgba[o] = newGrime;

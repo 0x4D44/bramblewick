@@ -476,7 +476,8 @@ export function buildFarmhouseKitchenScene(
     root.add(sinkGroup);
 
     const parts: WashableSubPart[] = [
-      // Front-facing sink cabinet, Belfast ceramic apron & top surround, and splashback (100% reachable!)
+      // 100% unobstructed front-facing cabinet, Belfast ceramic apron & tiled splashback
+      // (flat sink deck under basinInner stays clean gleaming ceramic so zero grime hides under the basin!)
       ...buildVisibleBoxParts({
         width: 1.48,
         height: 0.56,
@@ -490,7 +491,7 @@ export function buildFarmhouseKitchenScene(
         height: 0.34,
         depth: 0.84,
         offsetY: 0.73,
-        faces: { pz: true, px: false, nx: false, py: true, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: false, nz: false, ny: false },
         uvScale: 1.1,
         bottomAo: 0.1,
       }),
@@ -505,10 +506,11 @@ export function buildFarmhouseKitchenScene(
         bottomAo: 0.08,
       }),
     ];
-    // Clean solid side cheeks so no gaps show from oblique angles while keeping unreachable gaps clean
+    // Clean solid ceramic sink deck (recessed 6mm behind front apron to prevent any z-fighting) + side cheeks
     paintedDecorParts.push(
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.9, 0.82), [-0.73, 0.45, -2.96]), color: '#EFE6D5' },
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.9, 0.82), [0.73, 0.45, -2.96]), color: '#EFE6D5' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(1.44, 0.04, 0.825), [0, 0.88, -2.968]), color: '#F6EEDF' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.9, 0.81), [-0.73, 0.45, -2.965]), color: '#EFE6D5' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.9, 0.81), [0.73, 0.45, -2.965]), color: '#EFE6D5' },
     );
 
     registerWashableMesh(
@@ -556,13 +558,14 @@ export function buildFarmhouseKitchenScene(
     root.add(stoveGroup);
 
     const parts: WashableSubPart[] = [
-      // Main enamelled Aga range stove front + hob + hearth backsplash (100% reachable!)
+      // 100% unobstructed front Aga range face + tall stone hearth backsplash
+      // (hob top beneath hotplates & copper kettle stays clean enamel so zero grime hides under hotplates!)
       ...buildVisibleBoxParts({
         width: 1.58,
         height: 0.94,
         depth: 0.94,
         offsetY: 0.47,
-        faces: { pz: true, px: false, nx: false, py: true, nz: false, ny: false },
+        faces: { pz: true, px: false, nx: false, py: false, nz: false, ny: false },
         uvScale: 0.9,
       }),
       ...buildVisibleBoxParts({
@@ -576,12 +579,13 @@ export function buildFarmhouseKitchenScene(
         bottomAo: 0.1,
       }),
     ];
-    // Clean solid enamelled side cheeks
+    // Clean solid enamelled hob top (recessed 6mm behind front panel -> zero z-fighting) + side cheeks
     paintedDecorParts.push(
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.94, 0.94), [-3.14, 0.47, -2.92]), color: '#E2DAC6' },
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.94, 0.94), [-1.56, 0.47, -2.92]), color: '#E2DAC6' },
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 1.24, 0.22), [-3.18, 1.56, -3.28]), color: '#E5DFCE' },
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 1.24, 0.22), [-1.52, 1.56, -3.28]), color: '#E5DFCE' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(1.56, 0.04, 0.925), [-2.35, 0.92, -2.928]), color: '#E8E0CD' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.94, 0.925), [-3.14, 0.47, -2.928]), color: '#E2DAC6' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.94, 0.925), [-1.56, 0.47, -2.928]), color: '#E2DAC6' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 1.24, 0.21), [-3.18, 1.56, -3.285]), color: '#E5DFCE' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 1.24, 0.21), [-1.52, 1.56, -3.285]), color: '#E5DFCE' },
     );
 
     registerWashableMesh(
@@ -676,7 +680,7 @@ export function buildFarmhouseKitchenScene(
     root.add(counterGroup);
 
     const parts: WashableSubPart[] = [
-      // Room-facing sage base + wide honey-oak butcher-block top & front lip (100% reachable!)
+      // Room-facing sage base + wide honey-oak butcher-block top (narrow overhanging rim stays clean oak!)
       ...buildVisibleBoxParts({
         width: 2.02,
         height: 0.82,
@@ -690,12 +694,13 @@ export function buildFarmhouseKitchenScene(
         height: 0.11,
         depth: 0.94,
         offsetY: 0.875,
-        faces: { pz: true, px: false, nx: false, py: true, nz: false, ny: false },
+        faces: { pz: false, px: false, nx: false, py: true, nz: false, ny: false },
         uvScale: 1.15,
         bottomAo: 0.08,
       }),
     ];
     paintedDecorParts.push(
+      { geometry: transformGeometry(new THREE.BoxGeometry(2.1, 0.105, 0.93), [2.2, 0.872, -2.92]), color: '#CE995E' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.93, 0.88), [1.18, 0.465, -2.92]), color: '#C7965D' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.04, 0.93, 0.88), [3.22, 0.465, -2.92]), color: '#C7965D' },
     );
@@ -736,11 +741,12 @@ export function buildFarmhouseKitchenScene(
     root.add(spiceGroup);
 
     const parts: WashableSubPart[] = [
-      // Front-facing backboard & reachable lower shelf top/front (upper top above eye-level stays clean oak!)
+      // Unobstructed left spice backboard (never hidden behind the Meringue Plaque!) + wide lower shelf
       ...buildVisibleBoxParts({
-        width: 1.66,
-        height: 0.72,
+        width: 0.82,
+        height: 0.66,
         depth: 0.08,
+        offsetX: -0.42,
         offsetY: 0.08,
         offsetZ: -0.09,
         faces: { pz: true, py: false, px: false, nx: false, nz: false, ny: false },
@@ -757,18 +763,10 @@ export function buildFarmhouseKitchenScene(
         uvScale: 1.1,
         bottomAo: 0.06,
       }),
-      ...buildVisibleBoxParts({
-        width: 1.7,
-        height: 0.07,
-        depth: 0.24,
-        offsetY: 0.42,
-        offsetZ: 0.01,
-        faces: { pz: true, py: false, px: false, nx: false, nz: false, ny: false },
-        uvScale: 1.1,
-        bottomAo: 0.06,
-      }),
     ];
-    pushTranslated(oakStaticGeos, new THREE.BoxGeometry(1.7, 0.06, 0.24), 2.2, 2.14, -3.35);
+    // Clean oak backing behind the Meringue Plaque + upper cornice shelf
+    pushTranslated(oakStaticGeos, new THREE.BoxGeometry(0.86, 0.72, 0.08), 2.61, 1.8, -3.45);
+    pushTranslated(oakStaticGeos, new THREE.BoxGeometry(1.7, 0.07, 0.24), 2.2, 2.14, -3.35);
 
     registerWashableMesh(
       'kitchen:spice_shelf',
@@ -1107,14 +1105,15 @@ export function buildFarmhouseKitchenScene(
     root.add(tableGroup);
 
     const parts: WashableSubPart[] = [
-      // Wide sunny honey-oak tabletop + easily reachable west & south front rim ONLY!
-      // (Under-table apron skirts & chair/Bram-side thin rims stay clean oak so sweeping the top reaches 96-100% cleanly!)
+      // Wide sunny honey-oak tabletop ONLY (100% unobstructed horizontal surface!
+      // All thin 8.5 cm chair-blocked side rims & underside apron skirts stay clean oak so sweeping
+      // the tabletop effortlessly reaches 85% Pip's Ping -> 96% Sparkle Snap!)
       ...buildVisibleBoxParts({
         width: 1.24,
         height: 0.085,
         depth: 0.96,
         offsetY: 0.74,
-        faces: { py: true, pz: true, nz: false, px: false, nx: true, ny: false },
+        faces: { py: true, pz: false, nz: false, px: false, nx: false, ny: false },
         uvScale: 1.15,
         bottomAo: 0.06,
       }),
@@ -1132,9 +1131,9 @@ export function buildFarmhouseKitchenScene(
       0.85,
     );
 
-    // Clean solid oak apron skirt, far rim trim, turned legs & tucked spindle chairs batched into 1 mesh!
+    // Clean solid oak tabletop edge trim, apron skirt, turned legs & tucked spindle chairs batched into 1 mesh!
     const tableTimberParts: ColoredGeoPart[] = [
-      { geometry: transformGeometry(new THREE.BoxGeometry(1.22, 0.08, 0.94), [0, 0.735, 0]), color: '#BA834B' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(1.24, 0.082, 0.96), [0, 0.738, 0]), color: '#C28A4E' },
       { geometry: transformGeometry(new THREE.BoxGeometry(1.06, 0.12, 0.78), [0, 0.64, 0]), color: '#A77442' },
     ];
     for (const [lx, lz] of [[-0.48, -0.34], [0.48, -0.34], [-0.48, 0.34], [0.48, 0.34]]) {

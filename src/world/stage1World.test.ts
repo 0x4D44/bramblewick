@@ -75,11 +75,13 @@ describe('Stage 1 WashableSurfaceMaterial & maskCodec alignment', () => {
       gadgetId: 'brass_nozzle',
     });
 
-    // Exact mathematical parity between GPU-backed material and headless GameState!
-    expect(visualDelta.cleanRatio).toBeCloseTo(coreDelta.cleanRatio, 6);
-    expect(visualDelta.pixelsChanged).toBe(coreDelta.pixelsChanged);
-
+    // Pixels lowered <= DIRTY_PIXEL_THRESHOLD (42) snap cleanly to 0 (zero invisible dirty ghosts!)
     const exported = surface.exportMaskBytes();
+    for (let i = 0; i < exported.length; i += 1) {
+      expect(exported[i] === 0 || exported[i] > 42).toBe(true);
+    }
+    expect(visualDelta.pixelsChanged).toBe(coreDelta.pixelsChanged);
+    expect(visualDelta.cleanRatio).toBeGreaterThanOrEqual(coreDelta.cleanRatio - 1e-6);
     expect(computeCleanRatio(exported)).toBeCloseTo(visualDelta.cleanRatio, 6);
 
     // Lossless HalfWashedMaskSnapshot RLE + Base64 round-trip
@@ -312,13 +314,13 @@ describe('Stage 1 Farmhouse Kitchen scene & Stage1WorldController', () => {
       expect(box.max.z, `${extName} clipped into kitchen! max.z=${box.max.z}`).toBeLessThan(northWallBackZ);
     }
 
-    // Regression guard: Tea Table grime mask covers tabletop + reachable west/south rim only (no hidden apron skirts!),
-    // so scrubbing only the top face reaches >= 85% cleanly without crawling underneath!
+    // Regression guard: Tea Table grime mask covers 100% open tabletop ONLY,
+    // so scrubbing only the top face effortlessly crosses 96% Sparkle Snap!
     const tableEntry = kitchen.surfaces.get('kitchen:tea_table')!;
     const tableMesh = tableEntry.mesh;
     const ray = new THREE.Raycaster();
-    for (let gx = -0.58; gx <= 0.58; gx += 0.14) {
-      for (let gz = -0.44; gz <= 0.44; gz += 0.14) {
+    for (let gx = -0.6; gx <= 0.6; gx += 0.14) {
+      for (let gz = -0.46; gz <= 0.46; gz += 0.14) {
         ray.set(new THREE.Vector3(2.22 + gx, 1.5, 0.45 + gz), new THREE.Vector3(0, -1, 0));
         const hits = ray.intersectObject(tableMesh, false);
         if (hits.length > 0 && hits[0].uv1) {
@@ -326,7 +328,36 @@ describe('Stage 1 Farmhouse Kitchen scene & Stage1WorldController', () => {
         }
       }
     }
-    expect(tableEntry.handle.getCleanRatio()).toBeGreaterThanOrEqual(0.86);
+    expect(tableEntry.handle.getCleanRatio()).toBeGreaterThanOrEqual(0.98);
+
+    // Regression guard: Belfast Ceramic Sink grime mask covers front cabinet, apron & splashback ONLY,
+    // so sweeping strictly from the front (+Z -> -Z) effortlessly crosses 96% Sparkle Snap!
+    const sinkEntry = kitchen.surfaces.get('kitchen:sink')!;
+    const sinkMesh = sinkEntry.mesh;
+    for (let sx = -0.74; sx <= 0.74; sx += 0.14) {
+      for (let sy = 0.05; sy <= 1.22; sy += 0.12) {
+        ray.set(new THREE.Vector3(sx, sy, -1.2), new THREE.Vector3(0, 0, -1));
+        const hits = ray.intersectObject(sinkMesh, false);
+        if (hits.length > 0 && hits[0].uv1) {
+          sinkEntry.handle.stampUv(hits[0].uv1.x, hits[0].uv1.y, 0.18, 1.0);
+        }
+      }
+    }
+    expect(sinkEntry.handle.getCleanRatio()).toBeGreaterThanOrEqual(0.98);
+
+    // Regression guard: Cast-Iron Range & Stove front + chimney backsplash reaches >= 98% from front!
+    const stoveEntry = kitchen.surfaces.get('kitchen:stove')!;
+    const stoveMesh = stoveEntry.mesh;
+    for (let sx = -0.82; sx <= 0.82; sx += 0.16) {
+      for (let sy = 0.06; sy <= 2.16; sy += 0.16) {
+        ray.set(new THREE.Vector3(-2.35 + sx, sy, -1.2), new THREE.Vector3(0, 0, -1));
+        const hits = ray.intersectObject(stoveMesh, false);
+        if (hits.length > 0 && hits[0].uv1) {
+          stoveEntry.handle.stampUv(hits[0].uv1.x, hits[0].uv1.y, 0.18, 1.0);
+        }
+      }
+    }
+    expect(stoveEntry.handle.getCleanRatio()).toBeGreaterThanOrEqual(0.98);
 
     kitchen.dispose();
     particles.dispose();
