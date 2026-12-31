@@ -4,6 +4,13 @@ All notable changes to Bramblewick are documented in this file.
 
 ## [Unreleased]
 
+### Stage 1 — Filthy Kitchen Washing Toy & Production Save/Offline Core
+- Built complete `src/core/` save & simulation engine: strict channel prefixing, FNV-1a checksums, compact 2-bit RLE + Base64 half-washed grime masks, 3-slot atomic IndexedDB rotation with corruption fallback and `QuotaExceededError` preservation, separate `localStorage` settings, single-file `BRAMBLEWICK_BACKUP_V1` export/restore with iPad Share Sheet support, versioned migrations, and Golden Save fixture `tests/fixtures/golden-saves/stage1-v1.json`.
+- Built `src/data/kitchen.ts` with 12 distinct washable Farmhouse Kitchen surfaces and warm, non-interrupting Bram & Pip banter pools driven from `src/data/personal.ts`.
+- Built `src/render/` and `src/world/` handmade 3D Farmhouse Kitchen diorama: iPad Pro WebGL2 adaptive-DPR renderer, procedural clay/wood/copper/ceramic/cup textures, live `DataTexture` washable gravy-grime shader with scalloped edges, suds frontier, Pip's Ping highlight, and Sparkle Snap shimmer, pooled water-jet/suds/sparkle/steam particles, sculpted Maren, Bram, Pip, and unmistakable Mint-Green Bee Mug vs Tall Striped Tin Tankard animated swap ritual.
+- Built `src/input/`, `src/audio/`, `src/ui/`, and `src/gameplay/stage1Controller.ts`: unified Touch + Apple Pencil + Gamepad + desktop controls, 100% original procedural Web Audio spray/foley/chimes/Kitchen loop, storybook HUD with Almanac top-left safe zone, settings/backup/recovery UI, and `mountStage1Game` wired into `src/main.ts`.
+- Upgraded `scripts/check-playthrough.mjs` to execute the Stage 1 automated kitchen washing, mid-wash persistence, corruption recovery, and golden-save migration suite on every merge to `main`.
+
 ### Stage 0 — Foundation & Infrastructure
 - Created public repository `0x4D44/bramblewick` and enabled GitHub Pages on `gh-pages` with `.nojekyll`.
 - Scaffolded Vite + TypeScript + Three.js + Vitest project with `VITE_CHANNEL=preview|release` and relative `./` subpath support.

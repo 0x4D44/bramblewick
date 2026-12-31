@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Automated playthrough & built-artifact verification gate for merge-to-main checks.
- * Stage 0: verifies dist/ bundle structure, precache asset integrity, subpath compatibility
- * for both /bramblewick/ and /bramblewick/preview/, and zero broken local references.
- * Stage 1+: extended with headless deterministic playthrough checks (wash -> grow -> tinker -> explore).
+ * Stage 1: verifies built dist/ PWA/SW/subpath integrity AND executes the automated
+ * Stage 1 Kitchen washing, half-washed persistence, tea-cup swap, 3-slot corruption
+ * recovery, QuotaExceeded resilience, and golden-save migration playthrough suite.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -70,6 +71,29 @@ if (jsAssets.length === 0) {
   fail('No JS bundles emitted in dist/assets');
 }
 
+// 5. Verify Stage 1 Golden Save fixture exists and run automated Stage 1 playthrough suite
+const goldenStage1 = path.resolve(process.cwd(), 'tests', 'fixtures', 'golden-saves', 'stage1-v1.json');
+if (!fs.existsSync(goldenStage1)) {
+  fail(`Missing Stage 1 golden save fixture at ${goldenStage1}`);
+}
+
+const vitestBin = path.resolve(process.cwd(), 'node_modules', '.bin', 'vitest');
+try {
+  execFileSync(
+    vitestBin,
+    [
+      'run',
+      'src/gameplay/stage1Controller.test.ts',
+      'src/world/stage1World.test.ts',
+      'src/core/migrations.test.ts',
+      'src/core/saveStore.test.ts',
+    ],
+    { stdio: 'inherit' },
+  );
+} catch {
+  fail('Automated Stage 1 playthrough & save-migration suite failed.');
+}
+
 console.log(
-  `Playthrough gate PASS (Stage 0 smoke): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles.`,
+  `Playthrough gate PASS (Stage 1 Kitchen Washing Toy): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles, golden save stage1-v1.json, and Stage 1 automated playthrough suite.`,
 );

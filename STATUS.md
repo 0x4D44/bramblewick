@@ -1,6 +1,6 @@
 # Bramblewick — Project Status
 
-**Current stage:** Stage 1 — Washing Toy (Filthy Kitchen, Husband, Robot, Tea) + Bulletproof Save & Offline Core *(Stage 0 COMPLETE & tagged `stage-0`)*
+**Current stage:** Stage 1 — Washing Toy (Filthy Kitchen, Husband, Robot, Tea) + Bulletproof Save & Offline Core *(Landed on `main` & live at `/preview/`, awaiting `@verifier` + `@playtester` Stage 1 sign-off)*
 **Repository:** `https://github.com/0x4D44/bramblewick`
 **Live release URL:** `https://0x4d44.github.io/bramblewick/` *(populated at Stage 5 v1.0 release; no placeholder page)*
 **Preview URL:** `https://0x4d44.github.io/bramblewick/preview/` *(updated on every green merge to `main`)*
@@ -12,7 +12,7 @@
 | 0 | Repo, Vite/TS/Three.js/Vitest scaffold, Pages preview, worktrees | Complete | Live on `origin/main` & `/preview/` (`stage-0`) |
 | 0 | Design doc (`docs/DESIGN.md`), visual direction (`docs/VISUAL_DIRECTION.md`), tech risks (`docs/TECH_RISKS.md`), stage plan (`docs/STAGE_PLAN.md`), `src/data/personal.ts`, `src/core/types.ts` | Complete | Landed on `origin/main` (`stage-0`) |
 | 0 | Independent Stage 0 audit (`@verifier`) & playtest review (`@playtester`) | Complete | Both PASS (emulated WebKit/Chromium iPad Pro + full design review) |
-| 1 | Washing toy (filthy kitchen, husband, robot, tea) + bulletproof save & offline core | In progress | `architect`, `world-art`, and `gameplay` active in parallel |
+| 1 | Washing toy (filthy kitchen, husband, robot, tea) + bulletproof save & offline core | In review | Landed on `origin/main` & live at `/preview/`; awaiting `@verifier` & `@playtester` Stage 1 PASS |
 | 2 | Vertical slice (one field, 2 crops, 2 gadgets, 1 shrine, 1 creature; 20 mins at final quality) | Queued | |
 | 3 | Full island — one region at a time (3A, 3B, 3C, 3D), each finished & integrated before the next, then full story, ending & post-ending play | Queued | |
 | 4 | Polish (pacing, balance, sound, performance, accessibility, personal touches) | Queued | |

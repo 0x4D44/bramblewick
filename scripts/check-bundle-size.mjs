@@ -98,6 +98,14 @@ if (!swText.includes(`'${expectedPrefix}'`)) {
   console.error(`FAIL: dist/sw.js does not isolate caches with prefix '${expectedPrefix}'.`);
   process.exit(1);
 }
+if (!swText.includes('caches.open(CACHE_NAME)')) {
+  console.error('FAIL: dist/sw.js must read/write strictly through caches.open(CACHE_NAME).');
+  process.exit(1);
+}
+if (/\bcaches\.match\s*\(/.test(swText)) {
+  console.error('FAIL: dist/sw.js contains origin-wide caches.match(); must scope reads to CACHE_NAME.');
+  process.exit(1);
+}
 
 // Ensure dev-only /almanac-back.js shim was NOT emitted into dist/
 if (fs.existsSync(path.join(DIST_DIR, 'almanac-back.js'))) {
