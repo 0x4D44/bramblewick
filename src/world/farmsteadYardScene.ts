@@ -361,8 +361,14 @@ export function buildFarmsteadYardScene(
   // Lamb meadow partial divider corner posts (open so Maren can stroll right in to pet Barnaby!)
   addFenceSegment(-7.2, 0.3, -4.4, 0.3, 2);
 
-  // Chunky painted-clay apple trees around the sunlit perimeter
-  for (const [tx, tz, s] of [[-7.9, -1.8, 1.1], [-6.6, -5.2, 1.25], [5.8, -4.8, 1.15], [8.1, -1.5, 1.0], [-4.8, 6.4, 1.05], [4.5, 6.3, 1.1]]) {
+  // Chunky painted-clay apple trees set well outside the garden & south/east camera orbit ring (100% clear sightlines!)
+  for (const [tx, tz, s] of [
+    [-10.4, -4.8, 1.15],
+    [-6.8, -8.2, 1.2],
+    [5.8, -8.2, 1.15],
+    [10.2, -5.2, 1.05],
+    [-10.6, 2.2, 1.05],
+  ]) {
     staticDecorParts.push(
       { geometry: transformGeometry(new THREE.CylinderGeometry(0.22 * s, 0.3 * s, 1.6 * s, 10), [tx, 0.8 * s, tz]), color: '#8E5E3B' },
       { geometry: transformGeometry(new THREE.DodecahedronGeometry(1.18 * s, 1), [tx, 2.2 * s, tz], [0, 0, 0], [1.1, 0.92, 1.1]), color: '#78AE5B' },

@@ -324,21 +324,23 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   );
   leftArm.add(leftArmMesh);
 
-  // --- Right Arm + Gran's Brass Nozzle (held clearly out to Maren's right so the jet is always readable!) ---
+  // --- Right Arm + Gran's Brass Nozzle (snugly anchored at shoulder pivot with joint ball -> zero detachment!) ---
   const rightArm = new THREE.Group();
-  rightArm.position.set(0.32, 0.5, 0.04);
+  rightArm.position.set(0.21, 0.49, 0.01);
   upperBody.add(rightArm);
 
   const rightArmMesh = new THREE.Mesh(
     trackGeo(
       mergeColoredGeometries([
+        // Rounded cardigan shoulder joint anchored directly inside upper torso so zero gap at any aim angle!
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.086, 12, 10), [0, 0, 0]), color: '#C9524A' },
         {
-          geometry: transformGeometry(new THREE.CapsuleGeometry(0.064, 0.22, 6, 12), [0.02, -0.05, 0.14], [-Math.PI * 0.4, 0.12, 0]),
+          geometry: transformGeometry(new THREE.CapsuleGeometry(0.064, 0.22, 6, 12), [0.03, -0.02, 0.1], [-Math.PI * 0.4, 0.18, 0]),
           color: '#C9524A',
         },
-        { geometry: transformGeometry(new THREE.SphereGeometry(0.058, 10, 10), [0.05, -0.09, 0.29]), color: '#F2CCB0' },
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.058, 10, 10), [0.08, -0.06, 0.24]), color: '#F2CCB0' },
         {
-          geometry: transformGeometry(new THREE.CylinderGeometry(0.026, 0.032, 0.18, 10), [0.06, -0.08, 0.32], [Math.PI / 2, 0, 0]),
+          geometry: transformGeometry(new THREE.CylinderGeometry(0.026, 0.032, 0.18, 10), [0.09, -0.05, 0.28], [Math.PI / 2, 0, 0]),
           color: '#7E4F32',
         },
       ]),
@@ -349,7 +351,7 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   rightArm.add(rightArmMesh);
 
   const nozzleGroup = new THREE.Group();
-  nozzleGroup.position.set(0.06, -0.08, 0.32);
+  nozzleGroup.position.set(0.09, -0.05, 0.28);
   rightArm.add(nozzleGroup);
 
   const nozzleMetal = new THREE.Mesh(
@@ -456,7 +458,7 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
       nozzleMetal.scale.x += (sudsScale - nozzleMetal.scale.x) * Math.min(1, dt * 10);
       nozzleMetal.scale.y = nozzleMetal.scale.x;
 
-      nozzleGroup.position.z = 0.32 + (spraying && !reducedMotion ? Math.sin(animTime * 46) * 0.008 : 0);
+      nozzleGroup.position.z = 0.28 + (spraying && !reducedMotion ? Math.sin(animTime * 46) * 0.008 : 0);
     },
     dispose(): void {
       for (const g of ownedGeos) g.dispose();

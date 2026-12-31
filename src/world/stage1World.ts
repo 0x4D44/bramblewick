@@ -230,11 +230,11 @@ const ZONE_PROFILES: Readonly<Record<'kitchen' | 'farmstead_yard' | 'shrine_turn
     bgHex: '#CFEBF8',
     fogHex: '#E3F3FA',
     fogDensity: 0.008,
-    baseDist: 5.6,
-    defaultPitch: 0.42,
-    clampMinX: -11.5,
-    clampMaxX: 11.5,
-    clampMinZ: -7.5,
+    baseDist: 5.5,
+    defaultPitch: 0.44,
+    clampMinX: -9.5,
+    clampMaxX: 9.5,
+    clampMinZ: -2.1, // Strictly south of cottage facade so camera NEVER clips inside cottage wall or roof!
     clampMaxZ: 10.5,
     clampMaxY: 6.2,
   },
@@ -438,6 +438,10 @@ export function mountStage1World(
     pos.x = Math.max(p.clampMinX, Math.min(p.clampMaxX, pos.x));
     pos.z = Math.max(p.clampMinZ, Math.min(p.clampMaxZ, pos.z));
     pos.y = Math.max(0.85, Math.min(p.clampMaxY, pos.y));
+    // Extra safety: never allow Farmstead Yard camera inside the cottage footprint (x in [-4.5, 4.5], z < -2.1)
+    if (activeZone === 'farmstead_yard' && Math.abs(pos.x) < 4.5 && pos.z < -2.1) {
+      pos.z = -2.1;
+    }
   }
 
   function resolvePlayerCollisions(
@@ -758,8 +762,16 @@ export function mountStage1World(
       const zData = getActiveZoneData();
       resolvePlayerCollisions(maren.root.position, zData.roomBounds, zData.obstacles);
       maren.root.rotation.y = playerYaw;
-      // Place camera cleanly behind Maren looking straight into the new zone!
-      cameraYaw = playerYaw + Math.PI;
+      // Frame each zone from its unobstructed sunlit side!
+      // In Farmstead Yard, open south-garden view (cameraYaw ~ 0.18) showcases cottage, raised beds, Barnaby, duck pond & Orchard Gate
+      // without EVER placing the camera inside the north cottage wall or roof!
+      if (zoneId === 'farmstead_yard') {
+        cameraYaw = prevZone === 'shrine_turning_wheel' ? 0.55 : 0.18;
+      } else if (zoneId === 'shrine_turning_wheel') {
+        cameraYaw = 0.0;
+      } else {
+        cameraYaw = prevZone === 'farmstead_yard' ? Math.PI * 0.5 : 0.0;
+      }
       pip.root.position.set(maren.root.position.x - 0.9, 0, maren.root.position.z + 0.5);
       updateCameraImmediate();
     },
@@ -1120,6 +1132,7 @@ export function mountStage1World(
         activeZone = savedZone;
         applyZoneVisibilityAndAtmosphere(activeZone);
         cameraPitch = getZoneProfile(activeZone).defaultPitch;
+        cameraYaw = activeZone === 'farmstead_yard' ? 0.18 : 0.0;
       }
 
       const p = save.player.position;

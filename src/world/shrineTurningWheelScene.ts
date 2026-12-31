@@ -231,10 +231,10 @@ export function buildShrineTurningWheelScene(
     { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.48, 1), [5.4, 2.25, 1.4]), color: '#83B86A' },
     // Wooden stream curb beams framing the millstream cleanly
     { geometry: transformGeometry(new THREE.BoxGeometry(10.6, 0.14, 0.16), [0, 0.07, -1.72]), color: '#A77442' },
-    // South return stone archway pillars (leading back to Farmstead Yard!)
-    { geometry: transformGeometry(new THREE.BoxGeometry(0.42, 2.35, 0.42), [-1.2, 1.18, 5.1]), color: '#E8DDC7' },
-    { geometry: transformGeometry(new THREE.BoxGeometry(0.42, 2.35, 0.42), [1.2, 1.18, 5.1]), color: '#E8DDC7' },
-    { geometry: transformGeometry(new THREE.BoxGeometry(2.9, 0.28, 0.5), [0, 2.45, 5.1]), color: '#9E6E42' },
+    // Low sunlit south return stone threshold markers (never obstructs the south camera orbit!)
+    { geometry: transformGeometry(new THREE.BoxGeometry(0.42, 0.62, 0.42), [-1.25, 0.31, 5.05]), color: '#E8DDC7' },
+    { geometry: transformGeometry(new THREE.BoxGeometry(0.42, 0.62, 0.42), [1.25, 0.31, 5.05]), color: '#E8DDC7' },
+    { geometry: transformGeometry(new THREE.BoxGeometry(2.4, 0.08, 0.65), [0, 0.04, 5.05]), color: '#D7C3A1' },
     // Central carved stone shrine pedestal for the Golden Kettle Charm
     { geometry: transformGeometry(new THREE.CylinderGeometry(0.55, 0.68, 0.72, 12), [0, 0.36, -0.35]), color: '#EFE5D2' },
     { geometry: transformGeometry(new THREE.CylinderGeometry(0.62, 0.58, 0.1, 12), [0, 0.76, -0.35]), color: '#DFB153' },

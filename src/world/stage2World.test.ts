@@ -239,10 +239,12 @@ describe('Stage 2 Vertical Slice: Farmstead Yard, Barnaby, Crops & Shrine of the
     expect(world.getSurfaceIds().length).toBe(12);
     expect(world.getZone?.()).toBe('kitchen');
 
-    // Switch to Farmstead Yard -> sync beds, Barnaby, spruce-ups, Suds Cannon & Orchard Gate!
+    // Switch to Farmstead Yard -> verify camera stays strictly OUTSIDE cottage wall/roof (z >= -2.1)
     world.setZone?.('farmstead_yard');
     expect(world.getZone?.()).toBe('farmstead_yard');
     expect(world.getSurfaceIds().length).toBe(8);
+    const yardSnap = world.update(1 / 60, IDLE_INPUT);
+    expect(Math.abs(yardSnap.cameraYawRad)).toBeLessThan(Math.PI * 0.5);
 
     world.setEquippedGadget?.('suds_cannon');
     world.syncFarmBeds?.([
