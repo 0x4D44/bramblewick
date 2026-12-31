@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * Automated playthrough & built-artifact verification gate for merge-to-main checks.
- * Stage 3C: verifies built dist/ PWA/SW/subpath integrity, presence of Stage 1–3C
- * golden saves (stage1-v1.json through stage3c-v5.json), and executes the full
- * automated 14-zone Wash -> Grow -> Tinker -> Explore playthrough and multi-hop
- * v1 -> v2 -> v3 -> v4 -> v5 migration suite.
+ * Stage 3D: verifies built dist/ PWA/SW/subpath integrity, presence of ALL SIX
+ * golden saves (stage1-v1.json through stage3d-v6.json), and executes the complete
+ * 18-zone Wash -> Grow -> Tinker -> Explore -> Climax -> Ending -> Post-Game
+ * playthrough and multi-hop v1 -> v2 -> v3 -> v4 -> v5 -> v6 migration suite.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -72,13 +72,14 @@ if (jsAssets.length === 0) {
   fail('No JS bundles emitted in dist/assets');
 }
 
-// 5. Verify Stage 1–3C Golden Save fixtures exist
+// 5. Verify Stage 1–3D Golden Save fixtures exist (all 6 stages)
 const goldenSaves = [
   'stage1-v1.json',
   'stage2-v2.json',
   'stage3a-v3.json',
   'stage3b-v4.json',
   'stage3c-v5.json',
+  'stage3d-v6.json',
 ];
 for (const name of goldenSaves) {
   const fixturePath = path.resolve(process.cwd(), 'tests', 'fixtures', 'golden-saves', name);
@@ -87,7 +88,7 @@ for (const name of goldenSaves) {
   }
 }
 
-// 6. Run automated 14-zone playthrough & multi-hop v1->v5 migration suite
+// 6. Run automated full-island 18-zone playthrough (through Climax -> Ending -> Post-Game) & v1->v6 migration suite
 const vitestBin = path.resolve(process.cwd(), 'node_modules', '.bin', 'vitest');
 try {
   execFileSync(
@@ -100,6 +101,7 @@ try {
       'src/world/stage3aWorld.test.ts',
       'src/world/stage3bWorld.test.ts',
       'src/world/stage3cWorld.test.ts',
+      'src/world/stage3dWorld.test.ts',
       'src/core/gameState.test.ts',
       'src/core/migrations.test.ts',
       'src/core/saveStore.test.ts',
@@ -107,9 +109,9 @@ try {
     { stdio: 'inherit' },
   );
 } catch {
-  fail('Automated Stage 3C playthrough & v1->v5 save-migration suite failed.');
+  fail('Automated Stage 3D full-island playthrough & v1->v6 save-migration suite failed.');
 }
 
 console.log(
-  `Playthrough gate PASS (Stage 3C Mossglass Greenhouse): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles, golden saves (${goldenSaves.join(', ')}), and 14-zone playthrough + v1->v5 migration suite.`,
+  `Playthrough gate PASS (Stage 3D Full Island + Climax + Ending): verified ${attrMatches.length} HTML links, ${precacheUrls.length} SW precache entries, ${jsAssets.length} JS bundles, golden saves (${goldenSaves.join(', ')}), and 18-zone playthrough + v1->v6 migration suite.`,
 );
