@@ -10,6 +10,8 @@ All notable changes to Bramblewick are documented in this file.
 - Built `src/render/` and `src/world/` handmade 3D Farmhouse Kitchen diorama: iPad Pro WebGL2 adaptive-DPR renderer, procedural clay/wood/copper/ceramic/cup textures, live `DataTexture` washable gravy-grime shader with scalloped edges, suds frontier, Pip's Ping highlight, and Sparkle Snap shimmer, pooled water-jet/suds/sparkle/steam particles, sculpted Maren, Bram, Pip, and unmistakable Mint-Green Bee Mug vs Tall Striped Tin Tankard animated swap ritual.
 - Built `src/input/`, `src/audio/`, `src/ui/`, and `src/gameplay/stage1Controller.ts`: unified Touch + Apple Pencil + Gamepad + desktop controls, 100% original procedural Web Audio spray/foley/chimes/Kitchen loop, storybook HUD with Almanac top-left safe zone, settings/backup/recovery UI, and `mountStage1Game` wired into `src/main.ts`.
 - Upgraded `scripts/check-playthrough.mjs` to execute the Stage 1 automated kitchen washing, mid-wash persistence, corruption recovery, and golden-save migration suite on every merge to `main`.
+- Resolved Stage 1 visual, performance, and playtest review polish: unified WebGL shaders (`programs: 8`, `drawCalls: 87`), eliminated invisible ghost grime and hidden-overlay grime traps, added direct 1-finger touch-to-wash, unblocked all-slots-corrupt backup restore, and tuned single-pass wash feel.
+- Stage 1 verified PASS across WebKit & Chromium iPad Pro emulation (`@verifier`) and cosy playtest sign-off (`@playtester`), tagged `stage-1`.
 
 ### Stage 0 — Foundation & Infrastructure
 - Created public repository `0x4D44/bramblewick` and enabled GitHub Pages on `gh-pages` with `.nojekyll`.
