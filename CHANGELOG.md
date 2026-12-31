@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to Bramblewick are documented in this file.
+
+## [Unreleased]
+
+### Stage 0 — Foundation & Infrastructure
+- Created public repository `0x4D44/bramblewick` and enabled GitHub Pages on `gh-pages` with `.nojekyll`.
+- Scaffolded Vite + TypeScript + Three.js + Vitest project with `VITE_CHANNEL=preview|release` and relative `./` subpath support.
+- Added strict channel storage prefix isolation (`bramblewick-preview` vs `bramblewick`) across runtime config, Web App Manifest, and Service Worker cache prefixing.
+- Added browser-only `/almanac-back.js` loading with automatic omission in Home Screen standalone PWA mode.
+- Added original procedurally generated PNG app icons (`180x180`, `192x192`, `512x512`).
+- Added interactive sunlit teacup-isle Three.js WebGL2 smoke scene for initial preview verification.
+- Added atomic `scripts/deploy-pages.mjs` (supporting `--channel preview`, `--channel release` with automatic `rollback/` snapshotting, and `--rollback`), `scripts/check-bundle-size.mjs`, and `scripts/check-playthrough.mjs`.
+- Established root operational docs (`STATUS.md`, `DECISIONS.md`, `CHANGELOG.md`, `KNOWN_PROBLEMS.md`, `ASSETS_LICENSES.md`).
