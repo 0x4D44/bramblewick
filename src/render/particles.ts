@@ -407,31 +407,40 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     const isLance = jet.gadgetId === 'pressure_lance';
     const isSteam = jet.gadgetId === 'steam_wand';
     const isWhisk = jet.gadgetId === 'whisk_spinner';
+    const isGale = jet.gadgetId === 'gale_bellows';
+    const isPrism = jet.gadgetId === 'prism_sprayer';
     const fanScale =
       (jet.fanWidthScale ?? 1.0) *
-      (isSuds ? 1.42 : isLance ? 0.56 : isSteam ? 1.65 : isWhisk ? 1.52 : 1.0);
+      (isSuds ? 1.42 : isLance ? 0.56 : isSteam ? 1.65 : isWhisk ? 1.52 : isGale ? 1.78 : isPrism ? 1.68 : 1.0);
     const cuppa = jet.properCuppa ?? properCuppaActive;
-    jetMat.color.set(
-      isSuds
-        ? '#F3FFF9'
-        : isLance
-          ? '#AEFFF2'
-          : isSteam
-            ? '#FFF2CC'
-            : isWhisk
-              ? '#D6FFF2'
-              : cuppa
-                ? '#E8FCFF'
-                : '#C8F6FF',
-    );
+    if (isPrism) {
+      // Joyful pastel rainbow hue cycle along Rainbow Prism Sprayer ribbon!
+      jetMat.color.setHSL((elapsed * 0.45) % 1.0, 0.72, 0.8);
+    } else {
+      jetMat.color.set(
+        isSuds
+          ? '#F3FFF9'
+          : isLance
+            ? '#AEFFF2'
+            : isSteam
+              ? '#FFF2CC'
+              : isWhisk
+                ? '#D6FFF2'
+                : isGale
+                  ? '#E6F5FF'
+                  : cuppa
+                    ? '#E8FCFF'
+                    : '#C8F6FF',
+      );
+    }
 
-    // Compute smooth bright pressurized arc (Pressure Lance = crisp straight; Steam Wand = billowing warm cone!)
+    // Compute smooth bright pressurized arc (Pressure Lance = crisp straight; Gale Bellows / Prism = sweeping ribbons!)
     const start = jet.nozzlePos;
     const end = jet.targetPos;
     const dist = start.distanceTo(end);
     const arcLift = isLance
       ? Math.min(0.14, 0.03 + dist * 0.025)
-      : isSteam
+      : isSteam || isGale
         ? Math.min(0.55, 0.18 + dist * 0.12)
         : Math.min(isSuds ? 0.62 : 0.46, (isSuds ? 0.22 : 0.12) + dist * (isSuds ? 0.14 : 0.11));
 
@@ -510,18 +519,34 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
         );
       }
 
-      if (isSteam && Math.random() < dtSec * (reducedMotion ? 10 : 26)) {
+      if ((isSteam || isGale) && Math.random() < dtSec * (reducedMotion ? 10 : 26)) {
         spawnSteam(
-          end.x + (Math.random() - 0.5) * 0.28,
+          end.x + (Math.random() - 0.5) * 0.34,
           end.y + 0.05,
-          end.z + (Math.random() - 0.5) * 0.28,
-          (Math.random() - 0.5) * 0.45,
+          end.z + (Math.random() - 0.5) * 0.34,
+          (Math.random() - 0.5) * (isGale ? 1.1 : 0.45),
           0.55 + Math.random() * 0.65,
-          (Math.random() - 0.5) * 0.45,
+          (Math.random() - 0.5) * (isGale ? 1.1 : 0.45),
           0.7 + Math.random() * 0.45,
-          1.0,
-          0.95,
-          0.8,
+          isGale ? 0.92 : 1.0,
+          isGale ? 0.97 : 0.95,
+          isGale ? 1.0 : 0.8,
+        );
+      }
+
+      if (isPrism && Math.random() < dtSec * (reducedMotion ? 14 : 34)) {
+        _color.setHSL((elapsed * 0.9 + Math.random() * 0.4) % 1.0, 0.82, 0.72);
+        spawnSparkle(
+          end.x + (Math.random() - 0.5) * 0.36,
+          end.y + 0.08,
+          end.z + (Math.random() - 0.5) * 0.36,
+          (Math.random() - 0.5) * 0.9,
+          0.7 + Math.random() * 0.9,
+          (Math.random() - 0.5) * 0.9,
+          0.65,
+          _color.r,
+          _color.g,
+          _color.b,
         );
       }
 

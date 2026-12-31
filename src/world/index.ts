@@ -16,4 +16,8 @@ export * from './mossglassGreenhouseScene';
 export * from './shrineSteamedGlassScene';
 export * from './shrineWhirlingBrushScene';
 export * from './shrineLanternGroveScene';
+export * from './teapotPeakScene';
+export * from './shrineFourWindsScene';
+export * from './shrinePrismArchScene';
+export * from './shrineGrandKettleScene';
 export * from './stage1World';

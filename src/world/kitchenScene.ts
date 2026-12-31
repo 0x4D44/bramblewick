@@ -65,6 +65,7 @@ export type KitchenPoiKind =
   | 'harbour_to_yard'
   | 'harbour_cliff_shortcut'
   | 'greenhouse_canopy_shortcut'
+  | 'peak_cablecar_shortcut'
   | 'enter_region'
   | 'enter_shrine'
   | 'sticky_note'
@@ -94,6 +95,7 @@ export interface KitchenSceneBuild {
   readonly marenSpawnYaw: number;
   readonly roastChimneyTop: THREE.Vector3;
   syncCurioTeacups?(foundIds: readonly string[]): void;
+  setEndingCompleted?(completed: boolean): void;
   triggerSurfaceBounce(surfaceId: string): void;
   findDirtyWorldPoint(surfaceId: string, out: THREE.Vector3, uvOverride?: { u: number; v: number }): boolean;
   reuploadAllMasksToGpu(): void;
@@ -1309,19 +1311,46 @@ export function buildFarmhouseKitchenScene(
     readonly trimHex: string;
     readonly saucerHex: string;
   }> = [
-    // Lower Shelf: Region 1 Sunmallow Orchard Curio Teacups
-    { id: 'curio:orchard_blossom', y: 1.47, z: 0.04, cupHex: '#F9C9D4', trimHex: '#F4CE65', saucerHex: '#FFF6E8' },
-    { id: 'curio:orchard_honeycomb', y: 1.47, z: 0.42, cupHex: '#FCE39C', trimHex: '#E09A3E', saucerHex: '#FFF9EC' },
-    { id: 'curio:orchard_lavender', y: 1.47, z: 0.8, cupHex: '#D5C3F0', trimHex: '#8FC8AE', saucerHex: '#F8F4FF' },
-    // Middle Shelf: Region 2 Pebblecove Harbour Curio Teacups
-    { id: 'curio:harbour_seashell', y: 1.85, z: 0.04, cupHex: '#9CE0EC', trimHex: '#FFF3C4', saucerHex: '#F2FCFE' },
-    { id: 'curio:harbour_beacon', y: 1.85, z: 0.42, cupHex: '#F48C78', trimHex: '#F5CA4C', saucerHex: '#FFF6EC' },
-    { id: 'curio:harbour_coral', y: 1.85, z: 0.8, cupHex: '#F8B6A8', trimHex: '#7FD6C8', saucerHex: '#FFF5F2' },
-    // Upper Shelf: Region 3 Mossglass Greenhouse Curio Teacups!
-    { id: 'curio:greenhouse_fern', y: 2.23, z: 0.04, cupHex: '#A6DFB4', trimHex: '#F2C95A', saucerHex: '#F2FBF4' },
-    { id: 'curio:greenhouse_lantern', y: 2.23, z: 0.42, cupHex: '#FBE498', trimHex: '#E8924C', saucerHex: '#FFF9EB' },
-    { id: 'curio:greenhouse_birch', y: 2.23, z: 0.8, cupHex: '#EDE6D4', trimHex: '#7CB87C', saucerHex: '#FAF7F0' },
+    // Shelf 1 (Lower): Region 1 Sunmallow Orchard + Region 4 Curio #10 (4 cups neatly spaced along z in [-0.04 .. 0.86])
+    { id: 'curio:orchard_blossom', y: 1.47, z: -0.02, cupHex: '#F9C9D4', trimHex: '#F4CE65', saucerHex: '#FFF6E8' },
+    { id: 'curio:orchard_honeycomb', y: 1.47, z: 0.27, cupHex: '#FCE39C', trimHex: '#E09A3E', saucerHex: '#FFF9EC' },
+    { id: 'curio:orchard_lavender', y: 1.47, z: 0.56, cupHex: '#D5C3F0', trimHex: '#8FC8AE', saucerHex: '#F8F4FF' },
+    { id: 'curio:peak_heather', y: 1.47, z: 0.85, cupHex: '#DFB6E8', trimHex: '#F4C954', saucerHex: '#FAF4FF' },
+    // Shelf 2 (Middle): Region 2 Pebblecove Harbour + Region 4 Curio #11
+    { id: 'curio:harbour_seashell', y: 1.85, z: -0.02, cupHex: '#9CE0EC', trimHex: '#FFF3C4', saucerHex: '#F2FCFE' },
+    { id: 'curio:harbour_beacon', y: 1.85, z: 0.27, cupHex: '#F48C78', trimHex: '#F5CA4C', saucerHex: '#FFF6EC' },
+    { id: 'curio:harbour_coral', y: 1.85, z: 0.56, cupHex: '#F8B6A8', trimHex: '#7FD6C8', saucerHex: '#FFF5F2' },
+    { id: 'curio:peak_cloud', y: 1.85, z: 0.85, cupHex: '#EAF6FF', trimHex: '#F2C75C', saucerHex: '#FFFFFF' },
+    // Shelf 3 (Upper): Region 3 Mossglass Greenhouse + Region 4 Curio #12 (all 12 Curios!)
+    { id: 'curio:greenhouse_fern', y: 2.23, z: -0.02, cupHex: '#A6DFB4', trimHex: '#F2C95A', saucerHex: '#F2FBF4' },
+    { id: 'curio:greenhouse_lantern', y: 2.23, z: 0.27, cupHex: '#FBE498', trimHex: '#E8924C', saucerHex: '#FFF9EB' },
+    { id: 'curio:greenhouse_birch', y: 2.23, z: 0.56, cupHex: '#EDE6D4', trimHex: '#7CB87C', saucerHex: '#FAF7F0' },
+    { id: 'curio:peak_prism', y: 2.23, z: 0.85, cupHex: '#F5D6FF', trimHex: '#FFE066', saucerHex: '#FFF8FE' },
   ];
+
+  // Heartfelt Ending Kitchen props (attached ONLY when endingCompleted === true -> 0 draws before Ending, 1 batched draw after!)
+  // 1. Blooming terracotta daisy plant pot resting peacefully atop unplugged Sunday Roast 2.0 (-3.32, 2.02, -0.58)
+  // 2. Plain cast-iron pot of Bram's Honest Leek & Potato Soup + crusty bread on the stove (-2.2, 0.94, -2.92)!
+  const endingPropsMesh = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        // Terracotta plant pot + lush leafy fern + cheerful white-and-gold daisy atop Sunday Roast 2.0!
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.18, 0.13, 0.22, 12), [-3.35, 2.08, -0.58]), color: '#CC6B47' },
+        { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.18, 1), [-3.35, 2.28, -0.58], [0, 0, 0], [1.15, 0.85, 1.15]), color: '#6EB25C' },
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 10), [-3.35, 2.46, -0.58]), color: '#FFFDF5' },
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.045, 8, 6), [-3.35, 2.48, -0.58]), color: '#F7C948' },
+        // Plain cast-iron pot of Bram's Honest Leek & Potato Soup (ZERO wires, ZERO antennae!) on stove hob
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.22, 0.2, 0.2, 14), [-2.18, 1.02, -2.86]), color: '#383434' },
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.19, 0.19, 0.03, 14), [-2.18, 1.11, -2.86]), color: '#F2E5B4' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.06, 0.015, 6, 10), [-2.41, 1.06, -2.86], [0, Math.PI / 2, 0]), color: '#383434' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.06, 0.015, 6, 10), [-1.95, 1.06, -2.86], [0, Math.PI / 2, 0]), color: '#383434' },
+        // Warm golden loaf of crusty farmhouse bread on oak board beside the hob!
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.15, 10, 8), [-1.62, 0.99, -2.84], [0, 0, 0], [1.35, 0.72, 0.95]), color: '#D48C48' },
+      ]),
+    ),
+    paintedDecorMat,
+  );
+  let endingCompleted = false;
 
   const rebuildCurioShelfMesh = (foundIds: readonly string[]): void => {
     const key = [...foundIds].sort().join(',');
@@ -1588,6 +1617,14 @@ export function buildFarmhouseKitchenScene(
     syncCurioTeacups(foundIds: readonly string[]): void {
       rebuildCurioShelfMesh(foundIds);
     },
+    setEndingCompleted(completed: boolean): void {
+      endingCompleted = completed;
+      if (completed) {
+        if (!endingPropsMesh.parent) root.add(endingPropsMesh);
+      } else if (endingPropsMesh.parent) {
+        root.remove(endingPropsMesh);
+      }
+    },
     triggerSurfaceBounce(surfaceId: string): void {
       const entry = surfaces.get(surfaceId);
       if (entry && surfaceId !== 'kitchen:floor_tiles') {
@@ -1632,12 +1669,14 @@ export function buildFarmhouseKitchenScene(
         }
       }
 
-      // Sunday Roast 2.0 comical sputter-jiggle & blinking beacon (calms when spotless!)
+      // Sunday Roast 2.0 comical sputter-jiggle & blinking beacon (unplugged & totally peaceful after Ending!)
       const roastEntry = surfaces.get('kitchen:roast_machine');
-      const roastClean = roastEntry ? roastEntry.handle.getCleanRatio() >= 0.96 : false;
-      roastBeaconMat.emissiveIntensity = roastClean
-        ? 0.25
-        : 0.75 + 0.55 * Math.sin(elapsed * 7.5);
+      const roastClean = endingCompleted || (roastEntry ? roastEntry.handle.getCleanRatio() >= 0.96 : false);
+      roastBeaconMat.emissiveIntensity = endingCompleted
+        ? 0.04
+        : roastClean
+          ? 0.25
+          : 0.75 + 0.55 * Math.sin(elapsed * 7.5);
       if (roastEntry && roastEntry.bounceTimer <= 0) {
         const jiggle = roastClean || reducedMotion ? 0 : Math.sin(elapsed * 16) * 0.008;
         roastBodyGroup.rotation.z = jiggle;

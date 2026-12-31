@@ -34,7 +34,11 @@ export type WorldZoneId =
   | 'mossglass_greenhouse'
   | 'shrine_steamed_glass'
   | 'shrine_whirling_brush'
-  | 'shrine_lantern_grove';
+  | 'shrine_lantern_grove'
+  | 'teapot_peak'
+  | 'shrine_four_winds'
+  | 'shrine_prism_arch'
+  | 'shrine_grand_kettle';
 
 export interface CameraNoGoBox {
   readonly minX: number;
@@ -219,6 +223,42 @@ export function buildCropVisualMeshes(
   const velvetPlum = new THREE.Mesh(trackGeo(mergeColoredGeometries(plumParts)), decorMat);
   velvetPlum.visible = false;
 
+  // 10. Frost-Leek — crisp silver-jade highland leeks (hero ingredient for Bram's Honest Ending Soup!)
+  const leekParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    leekParts.push(
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.052, 0.062, 0.22, 8), [cx, 0.11, cz]), color: '#F5FAF2' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.068, 0.22, 6), [cx - 0.03, 0.28, cz], [0, 0, 0.22]), color: '#84C6A8' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.068, 0.22, 6), [cx + 0.03, 0.28, cz], [0, 0, -0.22]), color: '#A0DFC4' },
+    );
+  }
+  const frostLeek = new THREE.Mesh(trackGeo(mergeColoredGeometries(leekParts)), decorMat);
+  frostLeek.visible = false;
+
+  // 11. Cloud-Oat — plump golden-cream oat plumes floating gently in the highland breeze!
+  const oatParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    oatParts.push(
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.015, 0.02, 0.28, 6), [cx, 0.14, cz]), color: '#D8B46C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.075, 8, 8), [cx, 0.29, cz], [0, 0, 0], [0.85, 1.35, 0.85]), color: '#F7E2A6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.058, 8, 6), [cx + 0.06, 0.24, cz + 0.03]), color: '#FFF2CC' },
+    );
+  }
+  const cloudOat = new THREE.Mesh(trackGeo(mergeColoredGeometries(oatParts)), decorMat);
+  cloudOat.visible = false;
+
+  // 12. Star-Rhubarb — rose-gold striped stalks with joyful star-shaped golden crowns!
+  const rhubParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    rhubParts.push(
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.036, 0.044, 0.28, 6), [cx - 0.03, 0.14, cz], [0, 0, 0.1]), color: '#E86878' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.034, 0.042, 0.26, 6), [cx + 0.04, 0.13, cz], [0, 0, -0.12]), color: '#F08A88' },
+      { geometry: transformGeometry(new THREE.OctahedronGeometry(0.078, 0), [cx, 0.3, cz]), color: '#FFE066' },
+    );
+  }
+  const starRhubarb = new THREE.Mesh(trackGeo(mergeColoredGeometries(rhubParts)), decorMat);
+  starRhubarb.visible = false;
+
   const boostGlowMesh = new THREE.Mesh(
     trackGeo(ensureVertexColors(new THREE.RingGeometry(0.58, 0.72, 20), '#7CE8F5')),
     waterMat,
@@ -238,6 +278,9 @@ export function buildCropVisualMeshes(
       sun_ginger: sunGinger,
       glow_chamomile: glowChamomile,
       velvet_plum: velvetPlum,
+      frost_leek: frostLeek,
+      cloud_oat: cloudOat,
+      star_rhubarb: starRhubarb,
     },
     boostGlowMesh,
   };

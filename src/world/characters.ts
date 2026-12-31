@@ -309,6 +309,9 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     [-0.12, 0.02, -0.31],
     [0.0, 0.0, -0.33],
     [0.12, 0.02, -0.31],
+    [-0.16, 0.34, -0.3],
+    [0.0, 0.33, -0.32],
+    [0.16, 0.34, -0.3],
   ];
   const charmRackGroup = new THREE.Group();
   upperBody.add(charmRackGroup);
@@ -447,6 +450,28 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     charmMat,
   );
 
+  // Faceted pastel-crystal Rainbow Prism nozzle head attached smoothly when `prism_sprayer` is equipped!
+  const prismCrystal = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        { geometry: transformGeometry(new THREE.OctahedronGeometry(0.072, 0), [0, 0, 0.44]), color: '#F5C4FF' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.078, 0.011, 6, 12), [0, 0, 0.38]), color: '#FFE480' },
+      ]),
+    ),
+    charmMat,
+  );
+
+  // Brass pleated accordion-bellows collar attached smoothly when `gale_bellows` is equipped!
+  const bellowsHead = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.072, 0.044, 0.12, 10), [0, 0, 0.36], [Math.PI / 2, 0, 0]), color: '#D49A5A' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.068, 0.012, 6, 12), [0, 0, 0.42]), color: '#E8BE5E' },
+      ]),
+    ),
+    copperBrassMat,
+  );
+
   const nozzleTip = new THREE.Object3D();
   nozzleTip.position.set(0, 0, 0.42);
   nozzleGroup.add(nozzleTip);
@@ -504,6 +529,14 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         waterLiquidMat.color.set('#C6FFE6');
         waterLiquidMat.emissive.set('#62E2B6');
         nozzleMetal.scale.set(1.12, 1.12, 1.05);
+      } else if (gadgetId === 'gale_bellows') {
+        waterLiquidMat.color.set('#DCF4FF');
+        waterLiquidMat.emissive.set('#8ED4F5');
+        nozzleMetal.scale.set(1.36, 1.36, 1.02);
+      } else if (gadgetId === 'prism_sprayer') {
+        waterLiquidMat.color.set('#FFD8F8');
+        waterLiquidMat.emissive.set('#E696F2');
+        nozzleMetal.scale.set(1.22, 1.22, 1.18);
       } else {
         waterLiquidMat.color.set('#63CBE0');
         waterLiquidMat.emissive.set('#3CA4BC');
@@ -514,6 +547,16 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
       } else if (whiskCage.parent) {
         nozzleGroup.remove(whiskCage);
       }
+      if (gadgetId === 'prism_sprayer') {
+        if (!prismCrystal.parent) nozzleGroup.add(prismCrystal);
+      } else if (prismCrystal.parent) {
+        nozzleGroup.remove(prismCrystal);
+      }
+      if (gadgetId === 'gale_bellows') {
+        if (!bellowsHead.parent) nozzleGroup.add(bellowsHead);
+      } else if (bellowsHead.parent) {
+        nozzleGroup.remove(bellowsHead);
+      }
       refreshNozzleTierVisuals();
     },
     setGadgetTier(gadgetId: GadgetId, tier: GadgetTier): void {
@@ -523,9 +566,9 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     setGoldenCharmCount(count: number): void {
       goldenCharmCount = Math.max(0, count);
       rebuildCharmRack(goldenCharmCount);
-      // Warm golden shimmer intensifies at 3 (Copper Polish), 6 (Sunny Reservoir), and 9 (Gentle Glow)!
+      // Warm golden shimmer intensifies across 3 / 6 / 9 / 12 (Gran's Master Shine!)
       charmMat.emissiveIntensity =
-        goldenCharmCount >= 9 ? 1.05 : goldenCharmCount >= 6 ? 0.85 : goldenCharmCount >= 3 ? 0.65 : 0.35;
+        goldenCharmCount >= 12 ? 1.25 : goldenCharmCount >= 9 ? 1.05 : goldenCharmCount >= 6 ? 0.85 : goldenCharmCount >= 3 ? 0.65 : 0.35;
     },
     triggerCelebration(): void {
       celebrationTimer = 0.72;
@@ -592,6 +635,9 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
       if (whiskCage.parent && !reducedMotion) {
         whiskCage.rotation.z = animTime * (spraying ? 14.0 : 2.6);
       }
+      if (prismCrystal.parent && !reducedMotion) {
+        prismCrystal.rotation.z = animTime * (spraying ? 6.5 : 1.8);
+      }
       const targetScaleXY =
         equippedGadget === 'suds_cannon'
           ? 1.42
@@ -603,15 +649,21 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
                 ? 1.18
                 : equippedGadget === 'whisk_spinner'
                   ? 1.12
-                  : 1.0;
+                  : equippedGadget === 'gale_bellows'
+                    ? 1.36
+                    : equippedGadget === 'prism_sprayer'
+                      ? 1.22
+                      : 1.0;
       const targetScaleZ =
         equippedGadget === 'pressure_lance'
           ? 1.55
           : equippedGadget === 'steam_wand'
             ? 1.32
-            : equippedGadget === 'suds_cannon' || equippedGadget === 'whisk_spinner'
-              ? 1.05
-              : 1.0;
+            : equippedGadget === 'prism_sprayer'
+              ? 1.18
+              : equippedGadget === 'suds_cannon' || equippedGadget === 'whisk_spinner'
+                ? 1.05
+                : 1.0;
       nozzleMetal.scale.x += (targetScaleXY - nozzleMetal.scale.x) * Math.min(1, dt * 10);
       nozzleMetal.scale.y = nozzleMetal.scale.x;
       nozzleMetal.scale.z += (targetScaleZ - nozzleMetal.scale.z) * Math.min(1, dt * 10);

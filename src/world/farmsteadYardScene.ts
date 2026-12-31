@@ -754,8 +754,35 @@ export function buildFarmsteadYardScene(
     plushBedsGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(cushionParts)), decorMat));
   }
 
+  // Stage 3D Cosy Farm Spruce-Ups (#7 & #8): Highland Heather Arch + Sunlit Garden Tea Pavilion!
+  const heatherArchGroup = new THREE.Group();
+  heatherArchGroup.name = 'spruce:spruce_heather_arch';
+  {
+    const hParts: ColoredGeoPart[] = [
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.08, 0.1, 2.35, 8), [-1.55, 1.18, 4.75]), color: '#9E6E42' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.08, 0.1, 2.35, 8), [1.55, 1.18, 4.75]), color: '#9E6E42' },
+      { geometry: transformGeometry(new THREE.TorusGeometry(1.55, 0.12, 8, 18, Math.PI), [0, 2.35, 4.75]), color: '#B488C8' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.28, 0), [-1.1, 3.35, 4.75]), color: '#C699DB' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.3, 0), [0.0, 3.9, 4.75]), color: '#D8B2EB' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.28, 0), [1.1, 3.35, 4.75]), color: '#C699DB' },
+    ];
+    heatherArchGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(hParts)), decorMat));
+  }
+
+  const teaPavilionGroup = new THREE.Group();
+  teaPavilionGroup.name = 'spruce:spruce_tea_pavilion';
+  {
+    const pParts: ColoredGeoPart[] = [
+      { geometry: transformGeometry(new THREE.CylinderGeometry(1.15, 1.25, 0.16, 8), [-5.65, 0.08, 1.35]), color: '#E8DCC6' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.45, 0.35, 0.65, 10), [-5.65, 0.45, 1.35]), color: '#B58250' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.52, 0.52, 0.08, 12), [-5.65, 0.8, 1.35]), color: '#F5EAD6' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 10, 8), [-5.65, 0.96, 1.35]), color: '#E8C252' },
+    ];
+    teaPavilionGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(pParts)), decorMat));
+  }
+
   // -------------------------------------------------------------------------
-  // 4. Characters Outdoors: Barnaby (wool_lamb), Rescued Animals (#2–12) & Bram!
+  // 4. Characters Outdoors: Barnaby (wool_lamb), ALL 15 Rescued Animals (#2–16) & Bram!
   // -------------------------------------------------------------------------
   const barnaby = createBarnabyCharacter(textures);
   root.add(barnaby.root);
@@ -781,6 +808,10 @@ export function buildFarmsteadYardScene(
     { id: 'red_squirrel', name: 'Russet the Red Squirrel', anchor: new THREE.Vector3(-6.15, 0, -0.35) },
     { id: 'moss_tortoise', name: 'Teacosy the Moss-Tortoise', anchor: new THREE.Vector3(0.0, 0, 4.35) },
     { id: 'woodland_fox', name: 'Marmalade the Fox Kit', anchor: new THREE.Vector3(-3.35, 0, -0.55) },
+    { id: 'highland_calf', name: 'Hamish the Highland Calf', anchor: new THREE.Vector3(-4.2, 0, 1.55) },
+    { id: 'mountain_goat', name: 'Thistle the Mountain Goat Kid', anchor: new THREE.Vector3(2.75, 0, 4.55) },
+    { id: 'pine_marten', name: 'Heather the Pine Marten', anchor: new THREE.Vector3(-5.85, 0, -2.45) },
+    { id: 'meadow_skylark', name: 'Larkin the Meadow Skylark', anchor: new THREE.Vector3(1.55, 0, -1.65) },
   ];
   const rescuedAnimals = new Map<CreatureId, FarmAnimalSlot>();
   for (const spec of rescuedAnimalSpecs) {
@@ -913,6 +944,16 @@ export function buildFarmsteadYardScene(
         if (!plushBedsGroup.parent) root.add(plushBedsGroup);
       } else if (plushBedsGroup.parent) {
         root.remove(plushBedsGroup);
+      }
+      if (set.has('spruce_heather_arch')) {
+        if (!heatherArchGroup.parent) root.add(heatherArchGroup);
+      } else if (heatherArchGroup.parent) {
+        root.remove(heatherArchGroup);
+      }
+      if (set.has('spruce_tea_pavilion')) {
+        if (!teaPavilionGroup.parent) root.add(teaPavilionGroup);
+      } else if (teaPavilionGroup.parent) {
+        root.remove(teaPavilionGroup);
       }
     },
     syncRescuedCreature(creatureId: CreatureId, state: CreatureState): void {

@@ -365,6 +365,106 @@ const CREATURE_SPECS: Readonly<
       { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 8, 8), [0, 0.42, 0.22]), color: '#A1564E' },
     ],
   },
+
+  // Creature #13: Shaggy Gravy-Mop -> Hamish the Highland Calf!
+  highland_calf: {
+    grimeType: 'roast_grime',
+    wanderRadius: 1.5,
+    wanderSpeed: 0.42,
+    hopAmp: 0.04,
+    cleanParts: () => [
+      // Plump shaggy ginger-ochre Highland calf body + wagging tufted tail
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.28, 14, 10), [0, 0.34, 0], [0, 0, 0], [0.95, 0.9, 1.32]), color: '#C87236' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.26, 0), [0, 0.38, -0.02], [0.1, 0.3, 0], [1.0, 0.9, 1.25]), color: '#D67F3E' },
+      // Big head + iconic shaggy ginger fringe + warm pink muzzle + curved baby cream horns!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.19, 12, 10), [0, 0.46, 0.32]), color: '#CE783B' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.16, 0), [0, 0.56, 0.36], [0, 0, 0], [1.25, 0.72, 0.85]), color: '#DF8B49' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.1, 10, 8), [0, 0.38, 0.48], [0, 0, 0], [1.15, 0.78, 0.85]), color: '#F2B8A8' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.042, 0.16, 8), [-0.17, 0.62, 0.3], [0, 0, 0.55]), color: '#F5EAD2' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.042, 0.16, 8), [0.17, 0.62, 0.3], [0, 0, -0.55]), color: '#F5EAD2' },
+      // Sturdy ginger legs
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.052, 0.056, 0.24, 8), [-0.14, 0.12, 0.18]), color: '#B5632B' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.052, 0.056, 0.24, 8), [0.14, 0.12, 0.18]), color: '#B5632B' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.052, 0.056, 0.24, 8), [-0.14, 0.12, -0.18]), color: '#B5632B' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.052, 0.056, 0.24, 8), [0.14, 0.12, -0.18]), color: '#B5632B' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.38, 1), [0, 0.36, 0.05], [0.2, 0.2, 0], [1.02, 0.96, 1.38]), color: '#5E2B4A' },
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.24, 0), [0, 0.5, 0.32]), color: '#A3742C' },
+    ],
+  },
+
+  // Creature #14: Crust-Horned Hopper -> Thistle the Mountain Goat Kid!
+  mountain_goat: {
+    grimeType: 'baked_crust',
+    wanderRadius: 1.7,
+    wanderSpeed: 0.72,
+    hopAmp: 0.11,
+    cleanParts: () => [
+      // Snowy-cream mountain goat body + fluffy tail + grey hooves
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.22, 12, 10), [0, 0.32, 0], [0, 0, 0], [0.88, 0.92, 1.25]), color: '#FAF6EC' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.08, 8, 6), [0, 0.38, -0.28]), color: '#FFFFFF' },
+      // Perky goat head + cute chin beard + honey horns + bright dark eyes!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.15, 10, 8), [0, 0.48, 0.24]), color: '#FFFBF2' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.05, 0.12, 6), [0, 0.34, 0.33]), color: '#EDE4D0' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.036, 0.18, 6), [-0.08, 0.65, 0.2], [-0.35, 0, 0.18]), color: '#D8A85A' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.036, 0.18, 6), [0.08, 0.65, 0.2], [-0.35, 0, -0.18]), color: '#D8A85A' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [-0.075, 0.51, 0.35]), color: '#221B18' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [0.075, 0.51, 0.35]), color: '#221B18' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.036, 0.04, 0.22, 8), [-0.11, 0.11, 0.14]), color: '#706A64' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.036, 0.04, 0.22, 8), [0.11, 0.11, 0.14]), color: '#706A64' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.036, 0.04, 0.22, 8), [-0.11, 0.11, -0.14]), color: '#706A64' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.036, 0.04, 0.22, 8), [0.11, 0.11, -0.14]), color: '#706A64' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.32, 1), [0, 0.36, 0.02], [0.1, 0.4, 0], [0.95, 1.0, 1.28]), color: '#612E4C' },
+    ],
+  },
+
+  // Creature #15: Swirl-Mist Slink -> Heather the Pine Marten!
+  pine_marten: {
+    grimeType: 'sticky_glaze',
+    wanderRadius: 1.8,
+    wanderSpeed: 0.8,
+    hopAmp: 0.065,
+    cleanParts: () => [
+      // Sleek chestnut-chocolate woodland marten + butter-gold throat bib + long plush tail!
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.14, 0.34, 6, 10), [0, 0.2, 0], [Math.PI * 0.45, 0, 0]), color: '#6E4630' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.115, 8, 8), [0, 0.22, 0.18]), color: '#F5CB68' },
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.08, 0.32, 6, 8), [0, 0.2, -0.34], [1.15, 0, 0]), color: '#5A3724' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.135, 10, 8), [0, 0.35, 0.24]), color: '#7A4E36' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.048, 8, 6), [-0.1, 0.44, 0.22]), color: '#8F6046' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.048, 8, 6), [0.1, 0.44, 0.22]), color: '#8F6046' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [-0.065, 0.38, 0.35]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [0.065, 0.38, 0.35]), color: '#1F1815' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.28, 10, 8), [0, 0.25, 0.02], [0, 0, 0], [0.95, 0.9, 1.42]), color: '#6A3A20' },
+    ],
+  },
+
+  // Creature #16: Cloud-Grime Chirper -> Larkin the Meadow Skylark!
+  meadow_skylark: {
+    grimeType: 'royal_crust',
+    wanderRadius: 1.6,
+    wanderSpeed: 0.85,
+    hopAmp: 0.14,
+    cleanParts: () => [
+      // Plump golden-buff skylark songbird with perky crest & joyful spread wings!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.19, 12, 10), [0, 0.3, 0], [0, 0, 0], [0.95, 0.95, 1.2]), color: '#DFB67E' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.15, 10, 8), [0, 0.27, 0.09]), color: '#FAF2E2' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.13, 8, 8), [-0.21, 0.34, -0.02], [0, 0, 0.45], [1.25, 0.32, 0.9]), color: '#C4945B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.13, 8, 8), [0.21, 0.34, -0.02], [0, 0, -0.45], [1.25, 0.32, 0.9]), color: '#C4945B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.135, 10, 8), [0, 0.46, 0.16]), color: '#E5BC84' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.055, 0.12, 6), [0, 0.59, 0.13], [-0.35, 0, 0]), color: '#B8874E' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.036, 0.09, 6), [0, 0.45, 0.31], [Math.PI / 2, 0, 0]), color: '#F0AE37' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [-0.07, 0.49, 0.25]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [0.07, 0.49, 0.25]), color: '#1F1815' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.28, 10, 8), [0, 0.34, 0.04]), color: '#5E2D4C' },
+    ],
+  },
 };
 
 function lerpAngle(a: number, b: number, t: number): number {
