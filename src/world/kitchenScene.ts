@@ -497,9 +497,9 @@ export function buildFarmhouseKitchenScene(
       }),
       ...buildVisibleBoxParts({
         width: 1.52,
-        height: 0.32,
+        height: 0.18,
         depth: 0.08,
-        offsetY: 1.05,
+        offsetY: 0.98,
         offsetZ: -0.38,
         faces: { pz: true, py: false, px: false, nx: false, nz: false, ny: false },
         uvScale: 1.2,
@@ -632,9 +632,9 @@ export function buildFarmhouseKitchenScene(
       new THREE.Vector2(0.04, 0.33),
       new THREE.Vector2(0.0, 0.35),
     ];
-    // Front 230-deg washable copper arc facing into kitchen (+Z) + batched clean copper back, handle & spout!
+    // Front 180-deg washable copper arc facing straight into kitchen (+Z) + clean copper wall-facing back!
     const kettleGeo = applyWarmVertexAo(
-      new THREE.LatheGeometry(kettleProfile, 20, -Math.PI * 0.64, Math.PI * 1.28),
+      new THREE.LatheGeometry(kettleProfile, 18, -Math.PI * 0.5, Math.PI),
       0,
       0.35,
       0.16,
@@ -661,7 +661,7 @@ export function buildFarmhouseKitchenScene(
     const kettleTrimMesh = new THREE.Mesh(
       trackGeo(
         mergeColoredGeometries([
-          { geometry: new THREE.LatheGeometry(kettleProfile, 12, Math.PI * 0.64, Math.PI * 0.72), color: '#FFFFFF' },
+          { geometry: new THREE.LatheGeometry(kettleProfile, 14, Math.PI * 0.5, Math.PI), color: '#FFFFFF' },
           { geometry: transformGeometry(new THREE.TorusGeometry(0.17, 0.018, 8, 18, Math.PI), [0, 0.28, 0]), color: '#FFE4A8' },
           { geometry: new THREE.TubeGeometry(spoutCurve, 10, 0.025, 8, false), color: '#FFFFFF' },
         ]),
@@ -949,16 +949,16 @@ export function buildFarmhouseKitchenScene(
       new THREE.Vector2(0.24, 1.66),
       new THREE.Vector2(0.0, 1.7),
     ];
-    // Phi in [-0.14*PI .. +1.14*PI] covers the entire +X/+Z/-Z kitchen-facing arc; back 130 deg against West wall stays clean copper!
+    // Phi in [0 .. PI] covers the entire +X kitchen-facing front hemisphere; back 180 deg against West wall stays clean copper!
     const cauldronGeo = applyWarmVertexAo(
-      new THREE.LatheGeometry(cauldronProfile, 22, -Math.PI * 0.14, Math.PI * 1.28),
+      new THREE.LatheGeometry(cauldronProfile, 20, 0, Math.PI),
       0.64,
       1.7,
       0.16,
     );
 
     const chimneyGeo = applyWarmVertexAo(
-      new THREE.CylinderGeometry(0.11, 0.15, 0.44, 14, 1, false, -Math.PI * 0.14, Math.PI * 1.28),
+      new THREE.CylinderGeometry(0.11, 0.15, 0.44, 14, 1, false, 0, Math.PI),
       -0.22,
       0.22,
       0.12,
@@ -990,11 +990,11 @@ export function buildFarmhouseKitchenScene(
 
     // Clean back shells, three goofy crooked brass AI antennae, dial & chimney rim merged into ONE trim mesh!
     const roastTrimParts: ColoredGeoPart[] = [
-      { geometry: new THREE.LatheGeometry(cauldronProfile, 12, Math.PI * 1.14, Math.PI * 0.72), color: '#FFFFFF' },
+      { geometry: new THREE.LatheGeometry(cauldronProfile, 14, Math.PI, Math.PI), color: '#FFFFFF' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.94, 0.54, 0.9), [-0.01, 0.37, -0.01]), color: '#E09A6A' },
       {
         geometry: transformGeometry(
-          new THREE.CylinderGeometry(0.11, 0.15, 0.44, 10, 1, false, Math.PI * 1.14, Math.PI * 0.72),
+          new THREE.CylinderGeometry(0.11, 0.15, 0.44, 12, 1, false, Math.PI, Math.PI),
           [0.1, 1.78, 0.0],
           [0, 0, -0.18],
         ),

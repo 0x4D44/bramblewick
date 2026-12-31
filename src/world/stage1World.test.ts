@@ -330,15 +330,14 @@ describe('Stage 1 Farmhouse Kitchen scene & Stage1WorldController', () => {
     }
     expect(tableEntry.handle.getCleanRatio()).toBeGreaterThanOrEqual(0.98);
 
-    // Regression guard: Belfast Ceramic Sink grime mask covers front cabinet, apron & splashback ONLY,
-    // so sweeping strictly from the front (+Z -> -Z) effortlessly crosses 96% Sparkle Snap!
+    // Regression guard: Belfast Ceramic Sink raycast against ALL kitchen.washableMeshes (including window_hearth sill!)
+    // ensures the window sill NEVER occludes the splashback and front-standing scrubbing cleanly reaches >= 98%!
     const sinkEntry = kitchen.surfaces.get('kitchen:sink')!;
-    const sinkMesh = sinkEntry.mesh;
-    for (let sx = -0.74; sx <= 0.74; sx += 0.14) {
-      for (let sy = 0.05; sy <= 1.22; sy += 0.12) {
+    for (let sx = -0.74; sx <= 0.74; sx += 0.12) {
+      for (let sy = 0.05; sy <= 1.07; sy += 0.09) {
         ray.set(new THREE.Vector3(sx, sy, -1.2), new THREE.Vector3(0, 0, -1));
-        const hits = ray.intersectObject(sinkMesh, false);
-        if (hits.length > 0 && hits[0].uv1) {
+        const hits = ray.intersectObjects(kitchen.washableMeshes, false);
+        if (hits.length > 0 && hits[0].object === sinkEntry.mesh && hits[0].uv1) {
           sinkEntry.handle.stampUv(hits[0].uv1.x, hits[0].uv1.y, 0.18, 1.0);
         }
       }
