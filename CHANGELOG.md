@@ -13,3 +13,4 @@ All notable changes to Bramblewick are documented in this file.
 - Added interactive sunlit teacup-isle Three.js WebGL2 smoke scene for initial preview verification.
 - Added atomic `scripts/deploy-pages.mjs` (supporting `--channel preview`, `--channel release` with automatic `rollback/` snapshotting, and `--rollback`), `scripts/check-bundle-size.mjs`, and `scripts/check-playthrough.mjs`.
 - Established root operational docs (`STATUS.md`, `DECISIONS.md`, `CHANGELOG.md`, `KNOWN_PROBLEMS.md`, `ASSETS_LICENSES.md`).
+- Landed Stage 0 game design (`docs/DESIGN.md`), art bible (`docs/VISUAL_DIRECTION.md`), technical architecture (`docs/TECH_RISKS.md`), stage roadmap (`docs/STAGE_PLAN.md`), editable personal defaults (`src/data/personal.ts`), and shared TypeScript contracts (`src/core/types.ts`, `src/core/contracts.test.ts`).
