@@ -3,7 +3,9 @@
 // - Only caches starting with CACHE_PREFIX are ever touched.
 // - Cache lookups read strictly from our own CACHE_NAME (never origin-wide caches.match).
 // - Release SW never intercepts /preview/ or /rollback/ sub-channels under its scope.
-// Updates download in the background and activate cleanly on the next launch.
+// Lifecycle:
+// - Broadcasts real precache progress to clients for the friendly first-load progress screen.
+// - Background updates stay waiting without mid-session disruption and activate on next launch.
 
 const STORAGE_PREFIX = '__STORAGE_PREFIX__';
 const BUILD_ID = '__BUILD_ID__';
@@ -15,10 +17,43 @@ function matchOwnCache(request) {
   return caches.open(CACHE_NAME).then((cache) => cache.match(request));
 }
 
+function broadcastToClients(message) {
+  if (!self.clients || typeof self.clients.matchAll !== 'function') {
+    return Promise.resolve();
+  }
+  return self.clients
+    .matchAll({ includeUncontrolled: true, type: 'window' })
+    .then((clientList) => {
+      for (const client of clientList) {
+        try {
+          client.postMessage(message);
+        } catch {
+          // Ignore disconnected client windows
+        }
+      }
+    })
+    .catch(() => undefined);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_URLS);
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const total = PRECACHE_URLS.length;
+      let cached = 0;
+      for (const url of PRECACHE_URLS) {
+        await cache.add(url);
+        cached += 1;
+        await broadcastToClients({
+          type: 'SW_PRECACHE_PROGRESS',
+          cached,
+          total,
+          buildId: BUILD_ID,
+        });
+      }
+      await broadcastToClients({
+        type: 'SW_OFFLINE_READY',
+        buildId: BUILD_ID,
+      });
     }),
   );
 });

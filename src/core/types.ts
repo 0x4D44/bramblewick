@@ -157,12 +157,22 @@ export type StoryBeatId =
 // 3. Washable Surfaces & Compact Half-Washed Mask Persistence
 // ---------------------------------------------------------------------------
 
+export type SurfaceMaterialSound =
+  | 'ceramic'
+  | 'copper'
+  | 'wood'
+  | 'terracotta'
+  | 'enamel'
+  | 'stone';
+
 export interface WashableSurfaceDefinition {
   readonly surfaceId: string;
   readonly regionId: RegionId;
   readonly displayName: string;
   readonly maskTier: SurfaceMaskTier;
   readonly grimeType: GrimeType;
+  /** Physical material hint for handmade texture look and wash foley shimmer. */
+  readonly material?: SurfaceMaterialSound;
   /** Sparkle Dew awarded on Spotless completion. */
   readonly dewReward: number;
   /** Brass Cogs awarded (0 for ordinary furniture, 1-3 for landmarks/relays). */

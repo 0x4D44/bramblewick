@@ -52,6 +52,9 @@ function loadServiceWorker(opts: {
         cacheStore.set(name, bucket);
       }
       return {
+        add: async (url: string) => {
+          bucket.set(url, makeResponse(`precached:${name}:${url}`));
+        },
         addAll: async (urls: string[]) => {
           for (const u of urls) {
             bucket.set(u, makeResponse(`precached:${name}:${u}`));
@@ -74,10 +77,18 @@ function loadServiceWorker(opts: {
   const listeners = new Map<string, Array<(event: unknown) => void>>();
   const fetchSpy = vi.fn(async (req: { url: string }) => makeResponse(`network:${req.url}`));
 
+  const clientMessages: unknown[] = [];
   const selfMock = {
     location: new URL(`${opts.scopeUrl}sw.js`),
     registration: { scope: opts.scopeUrl },
-    clients: { claim: vi.fn(async () => undefined) },
+    clients: {
+      claim: vi.fn(async () => undefined),
+      matchAll: vi.fn(async () => [
+        {
+          postMessage: (msg: unknown) => clientMessages.push(msg),
+        },
+      ]),
+    },
     skipWaiting: vi.fn(async () => undefined),
     addEventListener: (type: string, fn: (event: unknown) => void) => {
       const list = listeners.get(type) ?? [];
@@ -121,13 +132,27 @@ function loadServiceWorker(opts: {
     await Promise.all(waits);
   }
 
+  async function dispatchInstall() {
+    const waits: Promise<unknown>[] = [];
+    const event = {
+      waitUntil: (p: Promise<unknown>) => waits.push(p),
+    };
+    for (const fn of listeners.get('install') ?? []) {
+      fn(event);
+    }
+    await Promise.all(waits);
+  }
+
   return {
     rendered,
     cacheStore,
     cachesApi,
     originWideMatchSpy,
     fetchSpy,
+    clientMessages,
+    skipWaitingSpy: selfMock.skipWaiting,
     dispatchFetch,
+    dispatchInstall,
     dispatchActivate,
   };
 }
@@ -225,5 +250,23 @@ describe('Service Worker channel & cache isolation (src/sw/sw-template.js)', () 
     expect(sw.cacheStore.has('bramblewick-cache-rel-1')).toBe(true);
     expect(sw.cacheStore.has('bramblewick-preview-cache-prev-2')).toBe(true);
     expect(sw.cacheStore.has('bramblewick-preview-cache-prev-1')).toBe(false);
+  });
+
+  it('broadcasts precache progress during install without calling skipWaiting mid-session', async () => {
+    const sw = loadServiceWorker({
+      storagePrefix: 'bramblewick',
+      buildId: 'rel-2',
+      scopeUrl: 'https://0x4d44.github.io/bramblewick/',
+    });
+
+    await sw.dispatchInstall();
+
+    expect(sw.skipWaitingSpy).not.toHaveBeenCalled();
+    expect(sw.clientMessages).toEqual([
+      { type: 'SW_PRECACHE_PROGRESS', cached: 1, total: 3, buildId: 'rel-2' },
+      { type: 'SW_PRECACHE_PROGRESS', cached: 2, total: 3, buildId: 'rel-2' },
+      { type: 'SW_PRECACHE_PROGRESS', cached: 3, total: 3, buildId: 'rel-2' },
+      { type: 'SW_OFFLINE_READY', buildId: 'rel-2' },
+    ]);
   });
 });

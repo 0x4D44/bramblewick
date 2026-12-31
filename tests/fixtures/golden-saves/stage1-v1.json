@@ -1,0 +1,101 @@
+{
+  "magic": "BRAMBLEWICK_BACKUP_V1",
+  "channel": "release",
+  "exportedAt": "2026-12-31T02:15:00.000Z",
+  "schemaVersion": 1,
+  "checksum": "fnv64v1:64c7ea9ffef452cd:2003",
+  "summary": {
+    "exportedAt": "2026-12-31T02:15:00.000Z",
+    "regionId": "farmstead",
+    "cleanedSurfacesCount": 3,
+    "rescuedCreaturesCount": 0,
+    "completedShrinesCount": 0,
+    "mugSwapsCount": 1,
+    "endingCompleted": false
+  },
+  "data": {
+    "schemaVersion": 1,
+    "createdAt": "2026-12-31T02:00:00.000Z",
+    "updatedAt": "2026-12-31T02:15:00.000Z",
+    "totalPlaySeconds": 45,
+    "player": {
+      "regionId": "farmstead",
+      "position": {
+        "x": -0.6,
+        "y": 0,
+        "z": 0.45
+      },
+      "yawRad": 2.15,
+      "equippedGadget": "brass_nozzle"
+    },
+    "resources": {
+      "sparkleDew": 50,
+      "brassCogs": 0,
+      "goldenKettleCharms": 0
+    },
+    "unlockedRegions": [
+      "farmstead"
+    ],
+    "unlockedShortcuts": [],
+    "cleanedSurfaceIds": [
+      "kitchen:copper_kettle",
+      "kitchen:sink",
+      "kitchen:spice_shelf"
+    ],
+    "halfWashedMasks": [
+      {
+        "surfaceId": "kitchen:stove",
+        "width": 64,
+        "height": 64,
+        "codecVersion": 1,
+        "encodedMask": "/////////////9CK8Y/ukuqGSIbnhE6E5YRQhOODRgZGg+GDRAxFhN2DRA5Hh9eCQxVEh9SDQxhDh9KCQxtEhdCDQh1FhM+CQx5Gg86CQiJEg82CQiRDgsyDQiVDgsuCQyZCg8qCQydCgsqCQydCgsqDQihCgsqCQihCgsqCQihCgsqCQilBgsqCQyhBgsuCQihCgcuCQydBgsuDQyVCgsyDQyRCgs2DQyNCgs2ERCBDgs6ERh1CgtCESBlDgtGFSBZDgtSGRxNDg9WLRA9Dg9iLSAdEg92LUIPnhEyE6YZHheyR7430hv//////////////1A==",
+        "cleanRatio": 0.3239
+      },
+      {
+        "surfaceId": "kitchen:tea_table",
+        "width": 64,
+        "height": 64,
+        "codecVersion": 1,
+        "encodedMask": "///XgveM75LqlueIRonjh02G4YVShd+FVIXdhEgHR4TbhEYMRoTag0UQRYTYg0UTRIPXhEQVRIPWg0QXQ4PVg0QYRIPUg0MaQ4PUg0McQoPSg0MeQ4LRg0MgQoLQg0MhQoLPgkMjQoPNgkMkQoPLg0MlQYTKg0MlQoTJg0MmQ4PJgkMnQ4PIgkMnRIPHg0IoQ4PHg0MoQ4PGg0MpQ4LHgkQoQ4PGg0MpQ4LGg0QoQ4LHg0MpQoPGhEMoQoPHg0QnQ4LHhEUlQ4LIhEUkQ4LJhEYiQ4LKhEYhQ4LLhUQhQoPMhkMgQoPNh0IfQoLQhkIdQ4LShUMbQoPUhEMZQ4LYg0MWQ4PagkQTRIPbg0QQRIPdg0QORIPfg0UKRYPhhFOE4oRQheSFTIbmh0aH6pPtj/KJ/////9A=",
+        "cleanRatio": 0.4528
+      }
+    ],
+    "farmBeds": [],
+    "unlockedSeeds": [],
+    "cropInventory": {},
+    "gadgets": {
+      "brass_nozzle": {
+        "unlocked": true,
+        "tier": 1,
+        "fuelCharge": 1
+      }
+    },
+    "mealsTasted": [],
+    "activeBuffs": [
+      {
+        "kind": "proper_cuppa",
+        "label": "Proper Cuppa (+15% Spray Fan)",
+        "remainingSec": 195,
+        "durationSec": 240
+      }
+    ],
+    "teaRitual": {
+      "trayReady": false,
+      "wrongCupServed": false,
+      "totalSwaps": 1,
+      "surfacesSinceLastTea": 0
+    },
+    "creatures": {},
+    "shrines": {},
+    "curioTeacupsFound": [],
+    "farmSpruceUps": [],
+    "storyBeats": [
+      "intro_cold_open",
+      "kitchen_washer_picked_up",
+      "kitchen_first_spotless",
+      "bram_and_pip_introduced",
+      "first_tea_swap_offered"
+    ],
+    "endingCompleted": false
+  }
+}
