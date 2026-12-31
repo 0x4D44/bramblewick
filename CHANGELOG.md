@@ -2,6 +2,14 @@
 
 All notable changes to Bramblewick are documented in this file.
 
+## [1.0.1] - 2026-12-31
+
+### Live Touch-Only Verification Fixes
+- Fixed buried washable `+Y` top-face geometry on `harbour:cliff_steps` (shrank lower washable step to exposed front tread with static stone plinth under upper step), `orchard:honeybee_pergola` (exposed front tread with static timber base under upper bench), and `kitchen:roast_machine` (removed buried breadmaker top face beneath the copper cauldron) so 100% of washable pixels across all 101 surfaces are cleanly touch-reachable.
+- Added automated 101-surface 5-ray self-occlusion regression test across all 18 zones (`src/world/stage4Polish.test.ts`, asserting `< 2%` buried `+Y` area).
+- Dismissed non-critical backup/update reminder toasts (`toast-backup-reminder`, `banner-update-ready`) whenever any HUD drawer (Settings, Workbench, Meals, Almanac) opens so top-layer toasts never intercept drawer button taps on portrait or landscape iPad Pro viewports (`src/ui/hud.ts`, `src/ui/hud.test.ts`).
+- Published `v1.0.1` live to `https://0x4d44.github.io/bramblewick/`, automatically snapshotting `v1.0.0` into `rollback/` on `gh-pages`.
+
 ## [1.0.0] - 2026-12-31
 
 ### Release Highlights

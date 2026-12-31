@@ -1,4 +1,4 @@
-# Bramblewick — Handover Guide (`v1.0.0`)
+# Bramblewick — Handover Guide (`v1.0.1`)
 
 **Live Game (Release):** `https://0x4d44.github.io/bramblewick/` *(storage prefix `bramblewick`, zero `PREVIEW` badge)*
 **Preview Sandbox:** `https://0x4d44.github.io/bramblewick/preview/` *(isolated storage prefix `bramblewick-preview`; never reads or writes the live save)*
@@ -23,7 +23,7 @@
 
 ## 2. What Still Needs Checking on a Real Physical iPad Pro
 
-> **Honest verification scope:** All automated and visual verification through `v1.0.0` ran in **macOS headless WebKit 27.2 and Chromium 161 iPad Pro emulation** (`1194×834` landscape & `834×1194` portrait, touch & pen pointer dispatch). **Nothing has been run on physical iPad Pro hardware yet.**
+> **Honest verification scope:** All automated and visual verification through `v1.0.1` ran in **macOS headless WebKit 27.2 and Chromium 161 iPad Pro emulation** (`1194×834` landscape & `834×1194` portrait, touch & pen pointer dispatch). **Nothing has been run on physical iPad Pro hardware yet.**
 
 Run this quick 5-minute smoke pass on the real iPad Pro before handing it over:
 - [ ] **Install & Standalone Check:** Add to Home Screen from Safari, launch from icon, confirm full-screen layout and **no** `← Almanac` pill in the top-left; open in a normal Safari tab and confirm `← Almanac` appears cleanly without covering HUD buttons.
