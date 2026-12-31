@@ -1,7 +1,16 @@
 // @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { migrateSaveData, parseAndValidateBackup } from '../core';
 import { SURFACE_MASK_DIMENSIONS, type FrameInputState } from '../core/types';
+import {
+  SHRINE_FOUR_WINDS_SURFACES,
+  SHRINE_GRAND_KETTLE_SURFACES,
+  SHRINE_PRISM_ARCH_SURFACES,
+  TEAPOT_PEAK_SURFACES,
+} from '../data/peak';
 import { createKitchenParticleSystem } from '../render/particles';
 import { createKitchenTextureLibrary } from '../render/textures';
 import { createMarenCharacter, createPipCharacter } from './characters';
@@ -11,7 +20,7 @@ import { buildShrineFourWindsScene, DEFAULT_SHRINE10_SURFACE_SPECS } from './shr
 import { buildShrineGrandKettleScene, DEFAULT_SHRINE12_SURFACE_SPECS } from './shrineGrandKettleScene';
 import { buildShrinePrismArchScene, DEFAULT_SHRINE11_SURFACE_SPECS } from './shrinePrismArchScene';
 import { mountBramblewickWorld } from './stage1World';
-import { buildTeapotPeakScene, DEFAULT_PEAK_SURFACE_SPECS } from './teapotPeakScene';
+import { buildTeapotPeakScene } from './teapotPeakScene';
 
 const IDLE_INPUT: FrameInputState = {
   mode: 'touch',
@@ -38,7 +47,6 @@ afterAll(() => {
   getContextSpy?.mockRestore();
 });
 
-const EXPECTED_PEAK_IDS = Object.keys(DEFAULT_PEAK_SURFACE_SPECS);
 const EXPECTED_SHRINE10_IDS = Object.keys(DEFAULT_SHRINE10_SURFACE_SPECS);
 const EXPECTED_SHRINE11_IDS = Object.keys(DEFAULT_SHRINE11_SURFACE_SPECS);
 const EXPECTED_SHRINE12_IDS = Object.keys(DEFAULT_SHRINE12_SURFACE_SPECS);
@@ -157,10 +165,24 @@ describe('Stage 3D Region 4: Teapot Peak, 3-Phase Climax, Heartfelt Ending Kitch
     const s11 = buildShrinePrismArchScene(textures);
     const s12 = buildShrineGrandKettleScene(textures);
 
-    expect(Array.from(peak.surfaces.keys())).toEqual(EXPECTED_PEAK_IDS);
-    expect(Array.from(s10.surfaces.keys())).toEqual(EXPECTED_SHRINE10_IDS);
-    expect(Array.from(s11.surfaces.keys())).toEqual(EXPECTED_SHRINE11_IDS);
-    expect(Array.from(s12.surfaces.keys())).toEqual(EXPECTED_SHRINE12_IDS);
+    expect(new Set(peak.surfaces.keys())).toEqual(new Set(TEAPOT_PEAK_SURFACES.map((s) => s.surfaceId)));
+    expect(Array.from(s10.surfaces.keys())).toEqual(SHRINE_FOUR_WINDS_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(s11.surfaces.keys())).toEqual(SHRINE_PRISM_ARCH_SURFACES.map((s) => s.surfaceId));
+    expect(Array.from(s12.surfaces.keys())).toEqual(SHRINE_GRAND_KETTLE_SURFACES.map((s) => s.surfaceId));
+
+    for (const [defs, map] of [
+      [TEAPOT_PEAK_SURFACES, peak.surfaces],
+      [SHRINE_FOUR_WINDS_SURFACES, s10.surfaces],
+      [SHRINE_PRISM_ARCH_SURFACES, s11.surfaces],
+      [SHRINE_GRAND_KETTLE_SURFACES, s12.surfaces],
+    ] as const) {
+      for (const def of defs) {
+        const entry = map.get(def.surfaceId)!;
+        expect(entry.displayName).toBe(def.displayName);
+        expect(entry.maskTier).toBe(def.maskTier);
+        expect(entry.grimeType).toBe(def.grimeType);
+      }
+    }
 
     for (const entry of [
       ...peak.surfaces.values(),
@@ -353,6 +375,26 @@ describe('Stage 3D Region 4: Teapot Peak, 3-Phase Climax, Heartfelt Ending Kitch
       for (const id of ids) world.snapSurfaceSpotless(id, true);
       world.triggerShrineCelebration?.();
       world.update(1 / 60, IDLE_INPUT);
+    }
+
+    // Hydrate directly from real Stage 3D Golden Save (`stage3d-v6.json`)!
+    const fixturePath = path.resolve(process.cwd(), 'tests/fixtures/golden-saves/stage3d-v6.json');
+    const parsed = parseAndValidateBackup(fs.readFileSync(fixturePath, 'utf8'));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const migrated = migrateSaveData(parsed.envelope.data);
+      expect(migrated.ok).toBe(true);
+      if (migrated.ok) {
+        world.applySaveData(migrated.data);
+        expect(world.getZone?.()).toBe('teapot_peak');
+        for (const cleanId of migrated.data.cleanedSurfaceIds) {
+          expect(world.getSurfaceCleanRatio(cleanId), cleanId).toBe(1);
+        }
+        for (const half of migrated.data.halfWashedMasks) {
+          const ratio = world.getSurfaceCleanRatio(half.surfaceId);
+          expect(Math.abs(ratio - half.cleanRatio), half.surfaceId).toBeLessThan(0.02);
+        }
+      }
     }
 
     world.dispose();

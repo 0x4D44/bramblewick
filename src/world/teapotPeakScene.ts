@@ -7,6 +7,7 @@ import type {
   SurfaceMaskTier,
   SurfaceMaterialSound,
 } from '../core/types';
+import { TEAPOT_PEAK_SURFACES } from '../data/peak';
 import type { KitchenTextureLibrary } from '../render/textures';
 import { createWashableSurface } from '../render/washableMaterial';
 import {
@@ -62,21 +63,17 @@ export const PEAK_CAMERA_PROFILE: ZoneCameraProfile = {
 
 export const DEFAULT_PEAK_SURFACE_SPECS: Readonly<
   Record<string, { displayName: string; maskTier: SurfaceMaskTier; grimeType: GrimeType; material: SurfaceMaterialSound }>
-> = {
-  'peak:alpine_terrace': { displayName: 'Alpine Tea-Terrace', maskTier: 'medium', grimeType: 'roast_grime', material: 'stone' },
-  'peak:wool_windmills': { displayName: 'Highland Wool Windmills', maskTier: 'hero', grimeType: 'roast_grime', material: 'wood' },
-  'peak:bell_arch': { displayName: 'Highland Bell-Arch', maskTier: 'medium', grimeType: 'royal_crust', material: 'stone' },
-  'peak:cable_car': { displayName: 'Mountain Cable-Car Station', maskTier: 'medium', grimeType: 'royal_crust', material: 'wood' },
-  'peak:bed_west': { displayName: 'West Alpine Raised Bed', maskTier: 'small', grimeType: 'roast_grime', material: 'terracotta' },
-  'peak:bed_east': { displayName: 'East Alpine Raised Bed', maskTier: 'small', grimeType: 'roast_grime', material: 'terracotta' },
-  'peak:curio_cairn': { displayName: 'Heather Cairn Curio Cup', maskTier: 'small', grimeType: 'roast_grime', material: 'ceramic' },
-  'peak:curio_windmill': { displayName: 'Cloud-Crest Curio Cup', maskTier: 'small', grimeType: 'sticky_glaze', material: 'ceramic' },
-  'peak:curio_summit': { displayName: 'Summit Prism Curio Cup', maskTier: 'small', grimeType: 'royal_crust', material: 'ceramic' },
-  'peak:bakery_hearth': { displayName: 'Cloud Bakery Hearth', maskTier: 'medium', grimeType: 'baked_crust', material: 'stone' },
-  'peak:roast_mist_vents': { displayName: 'Sunday Roast 2.0 Mist Vents', maskTier: 'medium', grimeType: 'sticky_glaze', material: 'copper' },
-  'peak:roast_royal_shell': { displayName: 'Sunday Roast 2.0 Royal Shell', maskTier: 'hero', grimeType: 'royal_crust', material: 'copper' },
-  'peak:roast_gravy_core': { displayName: 'Sunday Roast 2.0 Gravy Core', maskTier: 'hero', grimeType: 'royal_crust', material: 'copper' },
-};
+> = Object.fromEntries(
+  TEAPOT_PEAK_SURFACES.map((def) => [
+    def.surfaceId,
+    {
+      displayName: def.displayName,
+      maskTier: def.maskTier,
+      grimeType: def.grimeType,
+      material: def.material ?? 'stone',
+    },
+  ]),
+);
 
 const PEAK_BED_LAYOUT: ReadonlyArray<{
   readonly bedId: string;

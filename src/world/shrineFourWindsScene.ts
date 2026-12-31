@@ -5,6 +5,7 @@ import type {
   SurfaceMaskTier,
   SurfaceMaterialSound,
 } from '../core/types';
+import { SHRINE_FOUR_WINDS_SURFACES } from '../data/peak';
 import type { KitchenTextureLibrary } from '../render/textures';
 import { createWashableSurface } from '../render/washableMaterial';
 import type {
@@ -40,11 +41,17 @@ export const SHRINE_FOUR_WINDS_CAMERA_PROFILE: ZoneCameraProfile = {
 
 export const DEFAULT_SHRINE10_SURFACE_SPECS: Readonly<
   Record<string, { displayName: string; maskTier: SurfaceMaskTier; grimeType: GrimeType; material: SurfaceMaterialSound }>
-> = {
-  'shrine10:vane_north': { displayName: 'North Alpine Windmill Vane', maskTier: 'medium', grimeType: 'sticky_glaze', material: 'wood' },
-  'shrine10:vane_south': { displayName: 'South Alpine Windmill Vane', maskTier: 'medium', grimeType: 'roast_grime', material: 'wood' },
-  'shrine10:wind_bell': { displayName: 'Highland Copper Wind-Bell', maskTier: 'medium', grimeType: 'sticky_glaze', material: 'copper' },
-};
+> = Object.fromEntries(
+  SHRINE_FOUR_WINDS_SURFACES.map((def) => [
+    def.surfaceId,
+    {
+      displayName: def.displayName,
+      maskTier: def.maskTier,
+      grimeType: def.grimeType,
+      material: def.material ?? 'wood',
+    },
+  ]),
+);
 
 export interface ShrineFourWindsBuild {
   readonly root: THREE.Group;

@@ -5,6 +5,7 @@ import type {
   SurfaceMaskTier,
   SurfaceMaterialSound,
 } from '../core/types';
+import { SHRINE_PRISM_ARCH_SURFACES } from '../data/peak';
 import type { KitchenTextureLibrary } from '../render/textures';
 import { createWashableSurface } from '../render/washableMaterial';
 import type {
@@ -39,11 +40,17 @@ export const SHRINE_PRISM_ARCH_CAMERA_PROFILE: ZoneCameraProfile = {
 
 export const DEFAULT_SHRINE11_SURFACE_SPECS: Readonly<
   Record<string, { displayName: string; maskTier: SurfaceMaskTier; grimeType: GrimeType; material: SurfaceMaterialSound }>
-> = {
-  'shrine11:arch_left': { displayName: 'Rose-Quartz Stained-Glass Arch', maskTier: 'medium', grimeType: 'royal_crust', material: 'ceramic' },
-  'shrine11:arch_right': { displayName: 'Sea-Mint Stained-Glass Arch', maskTier: 'medium', grimeType: 'royal_crust', material: 'ceramic' },
-  'shrine11:prism_keystone': { displayName: 'Summit Rainbow Prism Keystone', maskTier: 'medium', grimeType: 'royal_crust', material: 'ceramic' },
-};
+> = Object.fromEntries(
+  SHRINE_PRISM_ARCH_SURFACES.map((def) => [
+    def.surfaceId,
+    {
+      displayName: def.displayName,
+      maskTier: def.maskTier,
+      grimeType: def.grimeType,
+      material: def.material ?? 'ceramic',
+    },
+  ]),
+);
 
 export interface ShrinePrismArchBuild {
   readonly root: THREE.Group;

@@ -5,6 +5,7 @@ import type {
   SurfaceMaskTier,
   SurfaceMaterialSound,
 } from '../core/types';
+import { SHRINE_GRAND_KETTLE_SURFACES } from '../data/peak';
 import type { KitchenTextureLibrary } from '../render/textures';
 import { createWashableSurface } from '../render/washableMaterial';
 import type {
@@ -40,11 +41,17 @@ export const SHRINE_GRAND_KETTLE_CAMERA_PROFILE: ZoneCameraProfile = {
 
 export const DEFAULT_SHRINE12_SURFACE_SPECS: Readonly<
   Record<string, { displayName: string; maskTier: SurfaceMaskTier; grimeType: GrimeType; material: SurfaceMaterialSound }>
-> = {
-  'shrine12:kettle_spout': { displayName: 'Grand Kettle Copper Spout', maskTier: 'medium', grimeType: 'baked_crust', material: 'copper' },
-  'shrine12:kettle_handle': { displayName: 'Grand Kettle Brass Handle', maskTier: 'medium', grimeType: 'taffy_vine', material: 'copper' },
-  'shrine12:kettle_crown': { displayName: 'Grand Kettle Royal Crown', maskTier: 'hero', grimeType: 'royal_crust', material: 'copper' },
-};
+> = Object.fromEntries(
+  SHRINE_GRAND_KETTLE_SURFACES.map((def) => [
+    def.surfaceId,
+    {
+      displayName: def.displayName,
+      maskTier: def.maskTier,
+      grimeType: def.grimeType,
+      material: def.material ?? 'copper',
+    },
+  ]),
+);
 
 export interface ShrineGrandKettleBuild {
   readonly root: THREE.Group;

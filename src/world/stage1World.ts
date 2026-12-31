@@ -1637,14 +1637,14 @@ export function mountStage1World(
       maren.setEquippedGadget(equippedGadget);
       maren.setGoldenCharmCount(save.resources.goldenKettleCharms);
       kitchen.syncCurioTeacups?.(save.curioTeacupsFound);
-      const endingFlag = Boolean(
-        (save as { endingCompleted?: boolean; story?: { endingCompleted?: boolean } }).endingCompleted ||
-          (save as { story?: { endingCompleted?: boolean } }).story?.endingCompleted ||
-          (save.cleanedSurfaceIds.includes('peak:roast_mist_vents') &&
-            save.cleanedSurfaceIds.includes('peak:roast_royal_shell') &&
-            save.cleanedSurfaceIds.includes('peak:roast_gravy_core')),
+      kitchen.setEndingCompleted?.(
+        Boolean(
+          save.endingCompleted ||
+            (save.cleanedSurfaceIds.includes('peak:roast_mist_vents') &&
+              save.cleanedSurfaceIds.includes('peak:roast_royal_shell') &&
+              save.cleanedSurfaceIds.includes('peak:roast_gravy_core')),
+        ),
       );
-      kitchen.setEndingCompleted?.(endingFlag);
       yard.syncFarmBeds(save.farmBeds);
       orchard.syncFarmBeds(save.farmBeds);
       harbour.syncFarmBeds(save.farmBeds);
