@@ -646,10 +646,7 @@ export function buildSunmallowOrchardScene(
     bedGroup.add(cropRoot);
 
     const { cropMeshes, boostGlowMesh } = buildCropVisualMeshes(decorMat, waterMat, trackGeo);
-    for (const mesh of Object.values(cropMeshes)) {
-      if (mesh) cropRoot.add(mesh);
-    }
-    cropRoot.add(boostGlowMesh);
+    // Attach only the planted crop mesh dynamically inside syncFarmBedVisuals -> 0 draw cost for unplanted crops!
 
     farmBeds.set(bedDef.bedId, {
       bedId: bedDef.bedId,

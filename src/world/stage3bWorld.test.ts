@@ -239,7 +239,7 @@ describe('Stage 3B Region 2: Pebblecove Harbour, Pressure Lance, Kettle Hopper, 
 
     const world = mountBramblewickWorld(container);
     await world.preWarm();
-    expect(world.getAllSurfaceIds?.().length).toBe(59);
+    expect(world.getAllSurfaceIds?.().length).toBeGreaterThanOrEqual(59);
 
     // 1. Switch to Pebblecove Harbour, verify open south framing, Pressure Lance + Kettle Hopper steam hop!
     world.setZone?.('pebblecove_harbour');

@@ -253,6 +253,118 @@ const CREATURE_SPECS: Readonly<
       { geometry: transformGeometry(new THREE.SphereGeometry(0.2, 10, 8), [0, 0.38, 0.22]), color: '#9B5668' },
     ],
   },
+
+  // Creature #9: Taffy Feather-Ball -> Biscuit the Barn Owlet!
+  barn_owlet: {
+    grimeType: 'taffy_vine',
+    wanderRadius: 1.4,
+    wanderSpeed: 0.52,
+    hopAmp: 0.08,
+    cleanParts: () => [
+      // Plump biscuit-and-cream rounded owlet body + speckled warm-honey wings
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.22, 12, 10), [0, 0.28, 0], [0, 0, 0], [0.95, 1.12, 0.95]), color: '#F6EAD2' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 8, 8), [-0.18, 0.28, -0.02], [0, 0, 0.18], [0.45, 0.92, 1.05]), color: '#D4A56A' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.14, 8, 8), [0.18, 0.28, -0.02], [0, 0, -0.18], [0.45, 0.92, 1.05]), color: '#D4A56A' },
+      // Heart-shaped snowy barn-owl facial disc + huge warm golden-amber eyes + little beak + fluffy ear tufts!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.175, 12, 10), [0, 0.5, 0.04]), color: '#D8AB70' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.145, 10, 8), [0, 0.49, 0.11], [0, 0, 0], [1.08, 0.92, 0.55]), color: '#FFF8EB' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.044, 8, 6), [-0.068, 0.52, 0.18]), color: '#F5B83B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.044, 8, 6), [0.068, 0.52, 0.18]), color: '#F5B83B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 8, 6), [-0.068, 0.52, 0.215]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 8, 6), [0.068, 0.52, 0.215]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.036, 0.08, 6), [0, 0.46, 0.22], [Math.PI / 2, 0, 0]), color: '#E09A3E' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.055, 0.11, 6), [-0.12, 0.65, 0.04], [0, 0, 0.35]), color: '#C99658' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.055, 0.11, 6), [0.12, 0.65, 0.04], [0, 0, -0.35]), color: '#C99658' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.32, 12, 10), [0, 0.36, 0.02], [0, 0, 0], [1.0, 1.15, 1.0]), color: '#7D2F4C' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.2, 10, 8), [0, 0.54, 0.08]), color: '#A8523A' },
+    ],
+  },
+
+  // Creature #10: Sticky Bush-Tail -> Russet the Red Squirrel!
+  red_squirrel: {
+    grimeType: 'sticky_glaze',
+    wanderRadius: 1.75,
+    wanderSpeed: 0.82,
+    hopAmp: 0.09,
+    cleanParts: () => [
+      // Bright cinnamon-russet body + cream belly + HUGE curved bottle-brush tail!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 12, 10), [0, 0.22, 0.02], [0, 0, 0], [0.9, 1.05, 1.15]), color: '#C85E32' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.13, 10, 8), [0, 0.21, 0.12], [0, 0, 0], [0.85, 0.95, 0.8]), color: '#FAF0DC' },
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.115, 0.28, 6, 10), [0, 0.36, -0.22], [-0.45, 0, 0]), color: '#D46A3B' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.13, 10, 8), [0, 0.52, -0.25]), color: '#E07846' },
+      // Perky head + tufted ears + shiny black eyes + tiny blue Fizzberry clutched in paws!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.135, 10, 8), [0, 0.38, 0.16]), color: '#D46A3B' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.04, 0.1, 6), [-0.09, 0.51, 0.14], [0, 0, 0.2]), color: '#B54E24' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.04, 0.1, 6), [0.09, 0.51, 0.14], [0, 0, -0.2]), color: '#B54E24' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [-0.07, 0.41, 0.26]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [0.07, 0.41, 0.26]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.06, 8, 8), [0, 0.22, 0.24]), color: '#6BC9EA' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.28, 10, 8), [0, 0.28, -0.04], [0, 0, 0], [1.0, 1.05, 1.3]), color: '#82344E' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 8, 8), [0, 0.46, -0.2]), color: '#AD5838' },
+    ],
+  },
+
+  // Creature #11: Domed Gravy-Pie -> Teacosy the Moss-Tortoise!
+  moss_tortoise: {
+    grimeType: 'roast_grime',
+    wanderRadius: 1.15,
+    wanderSpeed: 0.3,
+    hopAmp: 0.02,
+    cleanParts: () => [
+      // Plump sage-moss domed tortoiseshell + warm golden chamomile bloom right on top!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.28, 14, 10), [0, 0.2, -0.02], [0, 0, 0], [1.08, 0.78, 1.2]), color: '#6F9F63' },
+      { geometry: transformGeometry(new THREE.TorusGeometry(0.28, 0.042, 6, 14), [0, 0.14, -0.02], [Math.PI / 2, 0, 0]), color: '#8F6A44' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.095, 0.095, 0.025, 10), [0, 0.43, -0.02]), color: '#FFFDF5' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.048, 8, 6), [0, 0.455, -0.02]), color: '#F8C940' },
+      // Gentle olive tortoise head + warm button eyes + stubby legs!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.11, 10, 8), [0, 0.2, 0.32]), color: '#8BB870' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.02, 6, 6), [-0.055, 0.23, 0.4]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.02, 6, 6), [0.055, 0.23, 0.4]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.055, 0.06, 0.12, 8), [-0.18, 0.06, 0.16]), color: '#7FA864' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.055, 0.06, 0.12, 8), [0.18, 0.06, 0.16]), color: '#7FA864' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.055, 0.06, 0.12, 8), [-0.18, 0.06, -0.18]), color: '#7FA864' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.055, 0.06, 0.12, 8), [0.18, 0.06, -0.18]), color: '#7FA864' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.34, 12, 10), [0, 0.23, 0], [0, 0, 0], [1.1, 0.85, 1.24]), color: '#783249' },
+    ],
+  },
+
+  // Creature #12: Geyser-Tailed Trickster -> Marmalade the Fox Kit!
+  woodland_fox: {
+    grimeType: 'taffy_vine',
+    wanderRadius: 1.85,
+    wanderSpeed: 0.76,
+    hopAmp: 0.075,
+    cleanParts: () => [
+      // Bright marmalade-orange fox body + snowy cream bib + huge white-tipped brush tail!
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.16, 0.3, 6, 10), [0, 0.24, 0], [Math.PI * 0.45, 0, 0]), color: '#E67A35' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.13, 10, 8), [0, 0.25, 0.16]), color: '#FFF7EA' },
+      { geometry: transformGeometry(new THREE.CapsuleGeometry(0.1, 0.28, 6, 10), [0, 0.24, -0.32], [1.05, 0, 0]), color: '#E67A35' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.095, 8, 8), [0, 0.3, -0.48]), color: '#FFFFFF' },
+      // Pointed fox kit head + snowy cheeks + big dark-tipped pointy ears + dark button nose!
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.155, 12, 10), [0, 0.4, 0.22]), color: '#EE843E' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.085, 0.18, 8), [0, 0.37, 0.38], [Math.PI / 2, 0, 0]), color: '#FFF6E8' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.03, 6, 6), [0, 0.38, 0.47]), color: '#221B18' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.068, 0.18, 6), [-0.11, 0.56, 0.2], [0, 0, 0.22]), color: '#382B24' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.068, 0.18, 6), [0.11, 0.56, 0.2], [0, 0, -0.22]), color: '#382B24' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [-0.07, 0.43, 0.34]), color: '#1F1815' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 6, 6), [0.07, 0.43, 0.34]), color: '#1F1815' },
+      // Dainty dark socks
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 8), [-0.1, 0.08, 0.14]), color: '#3D2E27' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 8), [0.1, 0.08, 0.14]), color: '#3D2E27' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 8), [-0.1, 0.08, -0.14]), color: '#3D2E27' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 8), [0.1, 0.08, -0.14]), color: '#3D2E27' },
+    ],
+    grimeParts: () => [
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.3, 12, 10), [0, 0.28, 0.04], [0, 0, 0], [1.0, 0.96, 1.35]), color: '#783B54' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 8, 8), [0, 0.42, 0.22]), color: '#A1564E' },
+    ],
+  },
 };
 
 function lerpAngle(a: number, b: number, t: number): number {
@@ -269,8 +381,10 @@ function lerpAngle(a: number, b: number, t: number): number {
 export function createWashableCreature(
   creatureId: CreatureId,
   textures: KitchenTextureLibrary,
+  options?: { readonly castShadow?: boolean },
 ): WashableCreatureRig {
   const spec = CREATURE_SPECS[creatureId] ?? CREATURE_SPECS.speckled_hen!;
+  const allowShadow = options?.castShadow ?? true;
   const root = new THREE.Group();
   root.name = `Creature_${creatureId}`;
 
@@ -296,8 +410,8 @@ export function createWashableCreature(
     new THREE.MeshStandardMaterial({
       map: textures.whitePixel,
       vertexColors: true,
-      roughness: spec.grimeType === 'sticky_glaze' ? 0.16 : 0.28,
-      metalness: spec.grimeType === 'sticky_glaze' ? 0.12 : 0.05,
+      roughness: spec.grimeType === 'sticky_glaze' || spec.grimeType === 'taffy_vine' ? 0.16 : 0.28,
+      metalness: spec.grimeType === 'sticky_glaze' || spec.grimeType === 'taffy_vine' ? 0.12 : 0.05,
     }),
   );
 
@@ -308,7 +422,7 @@ export function createWashableCreature(
     trackGeo(mergeColoredGeometries(spec.cleanParts())),
     toyMat,
   );
-  cleanMesh.castShadow = true;
+  cleanMesh.castShadow = allowShadow;
   cleanMesh.userData.creatureId = creatureId;
   bodyPivot.add(cleanMesh);
 
@@ -316,7 +430,7 @@ export function createWashableCreature(
     trackGeo(mergeColoredGeometries(spec.grimeParts())),
     grimeMat,
   );
-  grimeCoat.castShadow = true;
+  grimeCoat.castShadow = allowShadow;
   grimeCoat.userData.creatureId = creatureId;
   bodyPivot.add(grimeCoat);
 
@@ -339,8 +453,11 @@ export function createWashableCreature(
       if (justRescued) {
         rescueSpinTimer = 1.05;
       }
-      grimeCoat.visible = !rescued;
-      if (!rescued) {
+      // Detach grimeCoat completely once rescued -> 1 draw call per living Farmstead animal!
+      if (rescued) {
+        if (grimeCoat.parent) bodyPivot.remove(grimeCoat);
+      } else {
+        if (!grimeCoat.parent) bodyPivot.add(grimeCoat);
         const shrink = 1.0 - washProgress * 0.44;
         grimeCoat.scale.set(shrink, shrink, shrink);
       }

@@ -306,6 +306,9 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     [-0.14, 0.13, -0.32],
     [0.0, 0.11, -0.34],
     [0.14, 0.13, -0.32],
+    [-0.12, 0.02, -0.31],
+    [0.0, 0.0, -0.33],
+    [0.12, 0.02, -0.31],
   ];
   const charmRackGroup = new THREE.Group();
   upperBody.add(charmRackGroup);
@@ -432,6 +435,18 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     charmMat,
   );
 
+  // Rotary brass pastry-whisk cage attached smoothly at nozzle tip when `whisk_spinner` is equipped!
+  const whiskCage = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.068, 0.008, 6, 12), [0, 0, 0.44]), color: '#FFE066' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.068, 0.008, 6, 12), [0, 0, 0.44], [0, Math.PI / 2, 0]), color: '#F5C44C' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.068, 0.008, 6, 12), [0, 0, 0.44], [Math.PI / 2, 0, 0]), color: '#FFE888' },
+      ]),
+    ),
+    charmMat,
+  );
+
   const nozzleTip = new THREE.Object3D();
   nozzleTip.position.set(0, 0, 0.42);
   nozzleGroup.add(nozzleTip);
@@ -481,10 +496,23 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         waterLiquidMat.color.set('#FFE9A8');
         waterLiquidMat.emissive.set('#F5BE4C');
         nozzleMetal.scale.set(1.18, 1.18, 0.92);
+      } else if (gadgetId === 'steam_wand') {
+        waterLiquidMat.color.set('#FFD88A');
+        waterLiquidMat.emissive.set('#F0A638');
+        nozzleMetal.scale.set(1.26, 1.26, 1.32);
+      } else if (gadgetId === 'whisk_spinner') {
+        waterLiquidMat.color.set('#C6FFE6');
+        waterLiquidMat.emissive.set('#62E2B6');
+        nozzleMetal.scale.set(1.12, 1.12, 1.05);
       } else {
         waterLiquidMat.color.set('#63CBE0');
         waterLiquidMat.emissive.set('#3CA4BC');
         nozzleMetal.scale.set(1, 1, 1);
+      }
+      if (gadgetId === 'whisk_spinner') {
+        if (!whiskCage.parent) nozzleGroup.add(whiskCage);
+      } else if (whiskCage.parent) {
+        nozzleGroup.remove(whiskCage);
       }
       refreshNozzleTierVisuals();
     },
@@ -495,8 +523,9 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     setGoldenCharmCount(count: number): void {
       goldenCharmCount = Math.max(0, count);
       rebuildCharmRack(goldenCharmCount);
-      // Warm golden shimmer intensifies at 3-Charm Copper Polish and 6-Charm Sunny Reservoir!
-      charmMat.emissiveIntensity = goldenCharmCount >= 6 ? 0.85 : goldenCharmCount >= 3 ? 0.65 : 0.35;
+      // Warm golden shimmer intensifies at 3 (Copper Polish), 6 (Sunny Reservoir), and 9 (Gentle Glow)!
+      charmMat.emissiveIntensity =
+        goldenCharmCount >= 9 ? 1.05 : goldenCharmCount >= 6 ? 0.85 : goldenCharmCount >= 3 ? 0.65 : 0.35;
     },
     triggerCelebration(): void {
       celebrationTimer = 0.72;
@@ -560,20 +589,29 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
       if (mk3Trim.parent && !reducedMotion) {
         mk3Trim.rotation.z = animTime * (spraying ? 4.5 : 0.9);
       }
+      if (whiskCage.parent && !reducedMotion) {
+        whiskCage.rotation.z = animTime * (spraying ? 14.0 : 2.6);
+      }
       const targetScaleXY =
         equippedGadget === 'suds_cannon'
           ? 1.42
           : equippedGadget === 'pressure_lance'
             ? 0.76
-            : equippedGadget === 'kettle_hopper'
-              ? 1.18
-              : 1.0;
+            : equippedGadget === 'steam_wand'
+              ? 1.26
+              : equippedGadget === 'kettle_hopper'
+                ? 1.18
+                : equippedGadget === 'whisk_spinner'
+                  ? 1.12
+                  : 1.0;
       const targetScaleZ =
         equippedGadget === 'pressure_lance'
           ? 1.55
-          : equippedGadget === 'suds_cannon'
-            ? 1.05
-            : 1.0;
+          : equippedGadget === 'steam_wand'
+            ? 1.32
+            : equippedGadget === 'suds_cannon' || equippedGadget === 'whisk_spinner'
+              ? 1.05
+              : 1.0;
       nozzleMetal.scale.x += (targetScaleXY - nozzleMetal.scale.x) * Math.min(1, dt * 10);
       nozzleMetal.scale.y = nozzleMetal.scale.x;
       nozzleMetal.scale.z += (targetScaleZ - nozzleMetal.scale.z) * Math.min(1, dt * 10);

@@ -12,4 +12,8 @@ export * from './pebblecoveHarbourScene';
 export * from './shrineCrackedShellScene';
 export * from './shrineHarbourRooftopsScene';
 export * from './shrineSingingBellScene';
+export * from './mossglassGreenhouseScene';
+export * from './shrineSteamedGlassScene';
+export * from './shrineWhirlingBrushScene';
+export * from './shrineLanternGroveScene';
 export * from './stage1World';

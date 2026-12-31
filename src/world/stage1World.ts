@@ -42,6 +42,10 @@ import {
   type KitchenSurfaceEntry,
 } from './kitchenScene';
 import {
+  buildMossglassGreenhouseScene,
+  GREENHOUSE_CAMERA_PROFILE,
+} from './mossglassGreenhouseScene';
+import {
   buildPebblecoveHarbourScene,
   HARBOUR_CAMERA_PROFILE,
 } from './pebblecoveHarbourScene';
@@ -58,14 +62,26 @@ import {
   SHRINE_HARBOUR_ROOFTOPS_CAMERA_PROFILE,
 } from './shrineHarbourRooftopsScene';
 import {
+  buildShrineLanternGroveScene,
+  SHRINE_LANTERN_GROVE_CAMERA_PROFILE,
+} from './shrineLanternGroveScene';
+import {
   buildShrineSingingBellScene,
   SHRINE_SINGING_BELL_CAMERA_PROFILE,
 } from './shrineSingingBellScene';
+import {
+  buildShrineSteamedGlassScene,
+  SHRINE_STEAMED_GLASS_CAMERA_PROFILE,
+} from './shrineSteamedGlassScene';
 import {
   buildShrineThreeKettlesScene,
   SHRINE_THREE_KETTLES_CAMERA_PROFILE,
 } from './shrineThreeKettlesScene';
 import { buildShrineTurningWheelScene } from './shrineTurningWheelScene';
+import {
+  buildShrineWhirlingBrushScene,
+  SHRINE_WHIRLING_BRUSH_CAMERA_PROFILE,
+} from './shrineWhirlingBrushScene';
 import {
   buildSunmallowOrchardScene,
   ORCHARD_CAMERA_PROFILE,
@@ -231,6 +247,7 @@ export interface Stage1WorldController {
 export type Stage2WorldController = Stage1WorldController;
 export type Stage3AWorldController = Stage1WorldController;
 export type Stage3BWorldController = Stage1WorldController;
+export type Stage3CWorldController = Stage1WorldController;
 
 const MAREN_MOVE_SPEED = 2.65;
 const MAREN_COLLISION_RADIUS = 0.36;
@@ -250,7 +267,11 @@ const ZONE_PROFILES: Readonly<
     | 'pebblecove_harbour'
     | 'shrine_cracked_shell'
     | 'shrine_harbour_rooftops'
-    | 'shrine_singing_bell',
+    | 'shrine_singing_bell'
+    | 'mossglass_greenhouse'
+    | 'shrine_steamed_glass'
+    | 'shrine_whirling_brush'
+    | 'shrine_lantern_grove',
     ZoneCameraProfile
   >
 > = {
@@ -303,6 +324,10 @@ const ZONE_PROFILES: Readonly<
   shrine_cracked_shell: SHRINE_CRACKED_SHELL_CAMERA_PROFILE,
   shrine_harbour_rooftops: SHRINE_HARBOUR_ROOFTOPS_CAMERA_PROFILE,
   shrine_singing_bell: SHRINE_SINGING_BELL_CAMERA_PROFILE,
+  mossglass_greenhouse: GREENHOUSE_CAMERA_PROFILE,
+  shrine_steamed_glass: SHRINE_STEAMED_GLASS_CAMERA_PROFILE,
+  shrine_whirling_brush: SHRINE_WHIRLING_BRUSH_CAMERA_PROFILE,
+  shrine_lantern_grove: SHRINE_LANTERN_GROVE_CAMERA_PROFILE,
 };
 
 function getZoneProfile(zone: WorldZoneId): ZoneCameraProfile {
@@ -315,6 +340,10 @@ function getZoneProfile(zone: WorldZoneId): ZoneCameraProfile {
   if (zone === 'shrine_cracked_shell') return ZONE_PROFILES.shrine_cracked_shell;
   if (zone === 'shrine_harbour_rooftops') return ZONE_PROFILES.shrine_harbour_rooftops;
   if (zone === 'shrine_singing_bell') return ZONE_PROFILES.shrine_singing_bell;
+  if (zone === 'mossglass_greenhouse' || zone === 'greenhouse_main') return ZONE_PROFILES.mossglass_greenhouse;
+  if (zone === 'shrine_steamed_glass') return ZONE_PROFILES.shrine_steamed_glass;
+  if (zone === 'shrine_whirling_brush') return ZONE_PROFILES.shrine_whirling_brush;
+  if (zone === 'shrine_lantern_grove') return ZONE_PROFILES.shrine_lantern_grove;
   return ZONE_PROFILES.farmstead_yard;
 }
 
@@ -335,7 +364,7 @@ export function mountStage1World(
   let kettleHopHeight = 0;
   let kettleHopVel = 0;
 
-  // Local mirrored creature wash states for raycast hit reporting across Yard + Orchard + Harbour!
+  // Local mirrored creature wash states for raycast hit reporting across Yard + Orchard + Harbour + Greenhouse!
   const creatureMirror = new Map<CreatureId, { rescued: boolean; washProgress: number }>([
     ['wool_lamb', { rescued: false, washProgress: 0 }],
     ['speckled_hen', { rescued: false, washProgress: 0 }],
@@ -345,6 +374,10 @@ export function mountStage1World(
     ['puffin_chick', { rescued: false, washProgress: 0 }],
     ['teacup_crab', { rescued: false, washProgress: 0 }],
     ['coastal_otter', { rescued: false, washProgress: 0 }],
+    ['barn_owlet', { rescued: false, washProgress: 0 }],
+    ['red_squirrel', { rescued: false, washProgress: 0 }],
+    ['moss_tortoise', { rescued: false, washProgress: 0 }],
+    ['woodland_fox', { rescued: false, washProgress: 0 }],
   ]);
 
   const scene = new THREE.Scene();
@@ -367,6 +400,10 @@ export function mountStage1World(
   const shrineShell = buildShrineCrackedShellScene(textures, options.surfaceOverrides);
   const shrineRooftops = buildShrineHarbourRooftopsScene(textures, options.surfaceOverrides);
   const shrineBell = buildShrineSingingBellScene(textures, options.surfaceOverrides);
+  const greenhouse = buildMossglassGreenhouseScene(textures, options.surfaceOverrides);
+  const shrineGlass = buildShrineSteamedGlassScene(textures, options.surfaceOverrides);
+  const shrineBrush = buildShrineWhirlingBrushScene(textures, options.surfaceOverrides);
+  const shrineLantern = buildShrineLanternGroveScene(textures, options.surfaceOverrides);
 
   scene.add(
     kitchen.root,
@@ -379,6 +416,10 @@ export function mountStage1World(
     shrineShell.root,
     shrineRooftops.root,
     shrineBell.root,
+    greenhouse.root,
+    shrineGlass.root,
+    shrineBrush.root,
+    shrineLantern.root,
   );
 
   const lighting = createKitchenLightingRig();
@@ -402,7 +443,7 @@ export function mountStage1World(
   pip.root.position.set(kitchen.marenSpawn.x - 1.05, 0, kitchen.marenSpawn.z + 0.55);
   scene.add(pip.root);
 
-  // Unified lookup map across ALL 59 Stage 1–3B surfaces!
+  // Unified lookup map across ALL 79 Stage 1–3C surfaces!
   const allSurfaces = new Map<string, KitchenSurfaceEntry>();
   const surfaceZoneOwner = new Map<string, WorldZoneId>();
   const registerZoneSurfaces = (zoneId: WorldZoneId, map: ReadonlyMap<string, KitchenSurfaceEntry>): void => {
@@ -421,6 +462,10 @@ export function mountStage1World(
   registerZoneSurfaces('shrine_cracked_shell', shrineShell.surfaces);
   registerZoneSurfaces('shrine_harbour_rooftops', shrineRooftops.surfaces);
   registerZoneSurfaces('shrine_singing_bell', shrineBell.surfaces);
+  registerZoneSurfaces('mossglass_greenhouse', greenhouse.surfaces);
+  registerZoneSurfaces('shrine_steamed_glass', shrineGlass.surfaces);
+  registerZoneSurfaces('shrine_whirling_brush', shrineBrush.surfaces);
+  registerZoneSurfaces('shrine_lantern_grove', shrineLantern.surfaces);
 
   const renderer = new BramblewickRenderer(container, {
     frameRatePreference: options.initialSettings?.frameRatePreference ?? 'auto_120',
@@ -435,6 +480,10 @@ export function mountStage1World(
       shrineShell.reuploadAllMasksToGpu();
       shrineRooftops.reuploadAllMasksToGpu();
       shrineBell.reuploadAllMasksToGpu();
+      greenhouse.reuploadAllMasksToGpu();
+      shrineGlass.reuploadAllMasksToGpu();
+      shrineBrush.reuploadAllMasksToGpu();
+      shrineLantern.reuploadAllMasksToGpu();
     },
   });
 
@@ -476,6 +525,7 @@ export function mountStage1World(
   function applyZoneVisibilityAndAtmosphere(zone: WorldZoneId): void {
     const isOrchard = zone === 'sunmallow_orchard' || zone === 'orchard_main';
     const isHarbour = zone === 'pebblecove_harbour' || zone === 'harbour_main';
+    const isGreenhouse = zone === 'mossglass_greenhouse' || zone === 'greenhouse_main';
     kitchen.root.visible = zone === 'kitchen';
     yard.root.visible = zone === 'farmstead_yard';
     shrine.root.visible = zone === 'shrine_turning_wheel';
@@ -486,6 +536,10 @@ export function mountStage1World(
     shrineShell.root.visible = zone === 'shrine_cracked_shell';
     shrineRooftops.root.visible = zone === 'shrine_harbour_rooftops';
     shrineBell.root.visible = zone === 'shrine_singing_bell';
+    greenhouse.root.visible = isGreenhouse;
+    shrineGlass.root.visible = zone === 'shrine_steamed_glass';
+    shrineBrush.root.visible = zone === 'shrine_whirling_brush';
+    shrineLantern.root.visible = zone === 'shrine_lantern_grove';
     particles.setAmbientKitchenEnabled(zone === 'kitchen');
     const profile = getZoneProfile(zone);
     bgColor.set(profile.bgHex);
@@ -496,93 +550,45 @@ export function mountStage1World(
 
   function getActiveZoneData() {
     if (activeZone === 'farmstead_yard') {
-      return {
-        surfaces: yard.surfaces,
-        washableMeshes: yard.washableMeshes,
-        obstacles: yard.obstacles,
-        roomBounds: yard.roomBounds,
-        pois: yard.getActivePois(),
-      };
+      return { surfaces: yard.surfaces, washableMeshes: yard.washableMeshes, obstacles: yard.obstacles, roomBounds: yard.roomBounds, pois: yard.getActivePois() };
     }
     if (activeZone === 'shrine_turning_wheel') {
-      return {
-        surfaces: shrine.surfaces,
-        washableMeshes: shrine.washableMeshes,
-        obstacles: shrine.obstacles,
-        roomBounds: shrine.roomBounds,
-        pois: shrine.pois,
-      };
+      return { surfaces: shrine.surfaces, washableMeshes: shrine.washableMeshes, obstacles: shrine.obstacles, roomBounds: shrine.roomBounds, pois: shrine.pois };
     }
     if (activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main') {
-      return {
-        surfaces: orchard.surfaces,
-        washableMeshes: orchard.washableMeshes,
-        obstacles: orchard.obstacles,
-        roomBounds: orchard.roomBounds,
-        pois: orchard.pois,
-      };
+      return { surfaces: orchard.surfaces, washableMeshes: orchard.washableMeshes, obstacles: orchard.obstacles, roomBounds: orchard.roomBounds, pois: orchard.pois };
     }
     if (activeZone === 'shrine_foam_bridge') {
-      return {
-        surfaces: shrineFoam.surfaces,
-        washableMeshes: shrineFoam.washableMeshes,
-        obstacles: shrineFoam.obstacles,
-        roomBounds: shrineFoam.roomBounds,
-        pois: shrineFoam.pois,
-      };
+      return { surfaces: shrineFoam.surfaces, washableMeshes: shrineFoam.washableMeshes, obstacles: shrineFoam.obstacles, roomBounds: shrineFoam.roomBounds, pois: shrineFoam.pois };
     }
     if (activeZone === 'shrine_three_kettles') {
-      return {
-        surfaces: shrineKettles.surfaces,
-        washableMeshes: shrineKettles.washableMeshes,
-        obstacles: shrineKettles.obstacles,
-        roomBounds: shrineKettles.roomBounds,
-        pois: shrineKettles.pois,
-      };
+      return { surfaces: shrineKettles.surfaces, washableMeshes: shrineKettles.washableMeshes, obstacles: shrineKettles.obstacles, roomBounds: shrineKettles.roomBounds, pois: shrineKettles.pois };
     }
     if (activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main') {
-      return {
-        surfaces: harbour.surfaces,
-        washableMeshes: harbour.washableMeshes,
-        obstacles: harbour.obstacles,
-        roomBounds: harbour.roomBounds,
-        pois: harbour.pois,
-      };
+      return { surfaces: harbour.surfaces, washableMeshes: harbour.washableMeshes, obstacles: harbour.obstacles, roomBounds: harbour.roomBounds, pois: harbour.pois };
     }
     if (activeZone === 'shrine_cracked_shell') {
-      return {
-        surfaces: shrineShell.surfaces,
-        washableMeshes: shrineShell.washableMeshes,
-        obstacles: shrineShell.obstacles,
-        roomBounds: shrineShell.roomBounds,
-        pois: shrineShell.pois,
-      };
+      return { surfaces: shrineShell.surfaces, washableMeshes: shrineShell.washableMeshes, obstacles: shrineShell.obstacles, roomBounds: shrineShell.roomBounds, pois: shrineShell.pois };
     }
     if (activeZone === 'shrine_harbour_rooftops') {
-      return {
-        surfaces: shrineRooftops.surfaces,
-        washableMeshes: shrineRooftops.washableMeshes,
-        obstacles: shrineRooftops.obstacles,
-        roomBounds: shrineRooftops.roomBounds,
-        pois: shrineRooftops.pois,
-      };
+      return { surfaces: shrineRooftops.surfaces, washableMeshes: shrineRooftops.washableMeshes, obstacles: shrineRooftops.obstacles, roomBounds: shrineRooftops.roomBounds, pois: shrineRooftops.pois };
     }
     if (activeZone === 'shrine_singing_bell') {
-      return {
-        surfaces: shrineBell.surfaces,
-        washableMeshes: shrineBell.washableMeshes,
-        obstacles: shrineBell.obstacles,
-        roomBounds: shrineBell.roomBounds,
-        pois: shrineBell.pois,
-      };
+      return { surfaces: shrineBell.surfaces, washableMeshes: shrineBell.washableMeshes, obstacles: shrineBell.obstacles, roomBounds: shrineBell.roomBounds, pois: shrineBell.pois };
     }
-    return {
-      surfaces: kitchen.surfaces,
-      washableMeshes: kitchen.washableMeshes,
-      obstacles: kitchen.obstacles,
-      roomBounds: kitchen.roomBounds,
-      pois: kitchen.pois,
-    };
+    if (activeZone === 'mossglass_greenhouse' || activeZone === 'greenhouse_main') {
+      return { surfaces: greenhouse.surfaces, washableMeshes: greenhouse.washableMeshes, obstacles: greenhouse.obstacles, roomBounds: greenhouse.roomBounds, pois: greenhouse.pois };
+    }
+    if (activeZone === 'shrine_steamed_glass') {
+      return { surfaces: shrineGlass.surfaces, washableMeshes: shrineGlass.washableMeshes, obstacles: shrineGlass.obstacles, roomBounds: shrineGlass.roomBounds, pois: shrineGlass.pois };
+    }
+    if (activeZone === 'shrine_whirling_brush') {
+      return { surfaces: shrineBrush.surfaces, washableMeshes: shrineBrush.washableMeshes, obstacles: shrineBrush.obstacles, roomBounds: shrineBrush.roomBounds, pois: shrineBrush.pois };
+    }
+    if (activeZone === 'shrine_lantern_grove') {
+      return { surfaces: shrineLantern.surfaces, washableMeshes: shrineLantern.washableMeshes, obstacles: shrineLantern.obstacles, roomBounds: shrineLantern.roomBounds, pois: shrineLantern.pois };
+    }
+    return { surfaces: kitchen.surfaces, washableMeshes: kitchen.washableMeshes, obstacles: kitchen.obstacles, roomBounds: kitchen.roomBounds, pois: kitchen.pois };
   }
 
   applyZoneVisibilityAndAtmosphere(activeZone);
@@ -713,13 +719,16 @@ export function mountStage1World(
   function raycastCreatureAtNdc(ndcX: number, ndcY: number): CreatureAimHit | null {
     const isOrchard = activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main';
     const isHarbour = activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main';
-    if (activeZone !== 'farmstead_yard' && !isOrchard && !isHarbour) return null;
+    const isGreenhouse = activeZone === 'mossglass_greenhouse' || activeZone === 'greenhouse_main';
+    if (activeZone !== 'farmstead_yard' && !isOrchard && !isHarbour && !isGreenhouse) return null;
     const targets =
       activeZone === 'farmstead_yard'
         ? _creatureRayTargets
         : isOrchard
           ? orchard.getCreatureWashMeshes()
-          : harbour.getCreatureWashMeshes();
+          : isHarbour
+            ? harbour.getCreatureWashMeshes()
+            : greenhouse.getCreatureWashMeshes();
     if (targets.length === 0) return null;
 
     _rayHits.length = 0;
@@ -744,7 +753,8 @@ export function mountStage1World(
   function pickCreatureTarget(input: FrameInputState): CreatureAimHit | null {
     const isOrchard = activeZone === 'sunmallow_orchard' || activeZone === 'orchard_main';
     const isHarbour = activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main';
-    if (activeZone !== 'farmstead_yard' && !isOrchard && !isHarbour) return null;
+    const isGreenhouse = activeZone === 'mossglass_greenhouse' || activeZone === 'greenhouse_main';
+    if (activeZone !== 'farmstead_yard' && !isOrchard && !isHarbour && !isGreenhouse) return null;
 
     if (input.directAimActive) {
       const hit = raycastCreatureAtNdc(input.aimNdcX, input.aimNdcY);
@@ -760,7 +770,9 @@ export function mountStage1World(
           ? ['wool_lamb']
           : isOrchard
             ? ['speckled_hen', 'hedge_piglet', 'orchard_bunny']
-            : ['harbour_seal', 'puffin_chick', 'teacup_crab', 'coastal_otter'];
+            : isHarbour
+              ? ['harbour_seal', 'puffin_chick', 'teacup_crab', 'coastal_otter']
+              : ['barn_owlet', 'red_squirrel', 'moss_tortoise', 'woodland_fox'];
       _forward.set(Math.sin(playerYaw), 0, Math.cos(playerYaw));
       let bestHit: CreatureAimHit | null = null;
       let bestDist = Infinity;
@@ -773,7 +785,9 @@ export function mountStage1World(
             ? yard.barnaby.getWorldPosition(_tmpVec)
             : isOrchard
               ? orchard.getCreatureWorldPosition(cid, _tmpVec)
-              : harbour.getCreatureWorldPosition(cid, _tmpVec);
+              : isHarbour
+                ? harbour.getCreatureWorldPosition(cid, _tmpVec)
+                : greenhouse.getCreatureWorldPosition(cid, _tmpVec);
         if (!pos) continue;
         const dist = pos.distanceTo(maren.root.position);
         if (dist > getEffectiveWashRange() * 0.72 || dist >= bestDist) continue;
@@ -886,6 +900,10 @@ export function mountStage1World(
     if (owner === 'shrine_cracked_shell') return shrineShell.findDirtyWorldPoint(surfaceId, out, uvOverride);
     if (owner === 'shrine_harbour_rooftops') return shrineRooftops.findDirtyWorldPoint(surfaceId, out, uvOverride);
     if (owner === 'shrine_singing_bell') return shrineBell.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'mossglass_greenhouse') return greenhouse.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_steamed_glass') return shrineGlass.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_whirling_brush') return shrineBrush.findDirtyWorldPoint(surfaceId, out, uvOverride);
+    if (owner === 'shrine_lantern_grove') return shrineLantern.findDirtyWorldPoint(surfaceId, out, uvOverride);
     return false;
   }
 
@@ -955,6 +973,10 @@ export function mountStage1World(
       shrineShell.root.visible = true;
       shrineRooftops.root.visible = true;
       shrineBell.root.visible = true;
+      greenhouse.root.visible = true;
+      shrineGlass.root.visible = true;
+      shrineBrush.root.visible = true;
+      shrineLantern.root.visible = true;
       renderer.preWarmShaders(scene, camera);
       applyZoneVisibilityAndAtmosphere(activeZone);
       renderer.renderFrame(scene, camera, 1 / 60, 0);
@@ -1024,6 +1046,29 @@ export function mountStage1World(
       } else if (zoneId === 'shrine_singing_bell') {
         maren.root.position.copy(shrineBell.spawnPoint);
         playerYaw = shrineBell.spawnYaw;
+      } else if (zoneId === 'mossglass_greenhouse' || zoneId === 'greenhouse_main') {
+        if (prevZone === 'shrine_steamed_glass') {
+          maren.root.position.copy(greenhouse.spawnFromShrine7);
+          playerYaw = Math.PI * 0.5;
+        } else if (prevZone === 'shrine_whirling_brush') {
+          maren.root.position.copy(greenhouse.spawnFromShrine8);
+          playerYaw = -Math.PI * 0.5;
+        } else if (prevZone === 'shrine_lantern_grove') {
+          maren.root.position.copy(greenhouse.spawnFromShrine9);
+          playerYaw = 0;
+        } else {
+          maren.root.position.copy(greenhouse.spawnDefault);
+          playerYaw = greenhouse.spawnDefaultYaw;
+        }
+      } else if (zoneId === 'shrine_steamed_glass') {
+        maren.root.position.copy(shrineGlass.spawnPoint);
+        playerYaw = shrineGlass.spawnYaw;
+      } else if (zoneId === 'shrine_whirling_brush') {
+        maren.root.position.copy(shrineBrush.spawnPoint);
+        playerYaw = shrineBrush.spawnYaw;
+      } else if (zoneId === 'shrine_lantern_grove') {
+        maren.root.position.copy(shrineLantern.spawnPoint);
+        playerYaw = shrineLantern.spawnYaw;
       } else {
         // #83 polish: always welcome Maren cleanly in open Kitchen center-south (0.4, 1.5) facing North
         // so Kitchen fast-travel & Dutch Door returns frame the full Kitchen, Tea Table & Trophy Tea-Shelf!
@@ -1044,7 +1089,9 @@ export function mountStage1World(
         zoneId === 'sunmallow_orchard' ||
         zoneId === 'orchard_main' ||
         zoneId === 'pebblecove_harbour' ||
-        zoneId === 'harbour_main'
+        zoneId === 'harbour_main' ||
+        zoneId === 'mossglass_greenhouse' ||
+        zoneId === 'greenhouse_main'
       ) {
         cameraYaw = profile.defaultYaw;
       } else {
@@ -1068,6 +1115,10 @@ export function mountStage1World(
       if (zoneId === 'shrine_cracked_shell') return Array.from(shrineShell.surfaces.keys());
       if (zoneId === 'shrine_harbour_rooftops') return Array.from(shrineRooftops.surfaces.keys());
       if (zoneId === 'shrine_singing_bell') return Array.from(shrineBell.surfaces.keys());
+      if (zoneId === 'mossglass_greenhouse' || zoneId === 'greenhouse_main') return Array.from(greenhouse.surfaces.keys());
+      if (zoneId === 'shrine_steamed_glass') return Array.from(shrineGlass.surfaces.keys());
+      if (zoneId === 'shrine_whirling_brush') return Array.from(shrineBrush.surfaces.keys());
+      if (zoneId === 'shrine_lantern_grove') return Array.from(shrineLantern.surfaces.keys());
       return Array.from(kitchen.surfaces.keys());
     },
 
@@ -1197,6 +1248,17 @@ export function mountStage1World(
         shrineRooftops.update(dt, reducedMotion);
       } else if (activeZone === 'shrine_singing_bell') {
         shrineBell.update(dt, reducedMotion);
+      } else if (activeZone === 'mossglass_greenhouse' || activeZone === 'greenhouse_main') {
+        greenhouse.update(dt, maren.root.position, reducedMotion, (pos) => {
+          particles.emitSpotlessBurst(pos, 0.75);
+          particles.emitHeartBurst(pos);
+        });
+      } else if (activeZone === 'shrine_steamed_glass') {
+        shrineGlass.update(dt, reducedMotion);
+      } else if (activeZone === 'shrine_whirling_brush') {
+        shrineBrush.update(dt, reducedMotion);
+      } else if (activeZone === 'shrine_lantern_grove') {
+        shrineLantern.update(dt, reducedMotion);
       } else {
         shrine.update(dt, reducedMotion);
       }
@@ -1341,10 +1403,15 @@ export function mountStage1World(
         else if (owner === 'shrine_cracked_shell') shrineShell.triggerSurfaceBounce(surfaceId);
         else if (owner === 'shrine_harbour_rooftops') shrineRooftops.triggerSurfaceBounce(surfaceId);
         else if (owner === 'shrine_singing_bell') shrineBell.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'mossglass_greenhouse') greenhouse.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_steamed_glass') shrineGlass.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_whirling_brush') shrineBrush.triggerSurfaceBounce(surfaceId);
+        else if (owner === 'shrine_lantern_grove') shrineLantern.triggerSurfaceBounce(surfaceId);
         const matchesActive =
           owner === activeZone ||
           (owner === 'sunmallow_orchard' && activeZone === 'orchard_main') ||
-          (owner === 'pebblecove_harbour' && activeZone === 'harbour_main');
+          (owner === 'pebblecove_harbour' && activeZone === 'harbour_main') ||
+          (owner === 'mossglass_greenhouse' && activeZone === 'greenhouse_main');
         if (matchesActive) {
           particles.emitSpotlessBurst(entry.worldCenter, entry.celebrationRadius);
           maren.triggerCelebration();
@@ -1451,6 +1518,7 @@ export function mountStage1World(
       yard.syncFarmBeds(save.farmBeds);
       orchard.syncFarmBeds(save.farmBeds);
       harbour.syncFarmBeds(save.farmBeds);
+      greenhouse.syncFarmBeds(save.farmBeds);
       yard.syncFarmSpruceUps(save.farmSpruceUps);
       yard.setOrchardGateOpen(
         save.unlockedShortcuts.includes('orchard_gate') ||
@@ -1470,8 +1538,11 @@ export function mountStage1World(
       shrineShell.syncShrineState(save.shrines.shrine_cracked_shell, save.cleanedSurfaceIds);
       shrineRooftops.syncShrineState(save.shrines.shrine_harbour_rooftops, save.cleanedSurfaceIds);
       shrineBell.syncShrineState(save.shrines.shrine_singing_bell, save.cleanedSurfaceIds);
+      shrineGlass.syncShrineState(save.shrines.shrine_steamed_glass, save.cleanedSurfaceIds);
+      shrineBrush.syncShrineState(save.shrines.shrine_whirling_brush, save.cleanedSurfaceIds);
+      shrineLantern.syncShrineState(save.shrines.shrine_lantern_grove, save.cleanedSurfaceIds);
 
-      // Restore active zone from schema v2/v3/v4 SaveData
+      // Restore active zone from schema v2/v3/v4/v5 SaveData
       const savedZone = save.player.zoneId as WorldZoneId | undefined;
       if (
         savedZone === 'kitchen' ||
@@ -1485,7 +1556,12 @@ export function mountStage1World(
         savedZone === 'harbour_main' ||
         savedZone === 'shrine_cracked_shell' ||
         savedZone === 'shrine_harbour_rooftops' ||
-        savedZone === 'shrine_singing_bell'
+        savedZone === 'shrine_singing_bell' ||
+        savedZone === 'mossglass_greenhouse' ||
+        savedZone === 'greenhouse_main' ||
+        savedZone === 'shrine_steamed_glass' ||
+        savedZone === 'shrine_whirling_brush' ||
+        savedZone === 'shrine_lantern_grove'
       ) {
         activeZone = savedZone;
         applyZoneVisibilityAndAtmosphere(activeZone);
@@ -1538,6 +1614,7 @@ export function mountStage1World(
       yard.syncFarmBeds(beds);
       orchard.syncFarmBeds(beds);
       harbour.syncFarmBeds(beds);
+      greenhouse.syncFarmBeds(beds);
     },
 
     emitCropSplash(bedId: string): void {
@@ -1554,6 +1631,11 @@ export function mountStage1World(
       const harbourVis = harbour.farmBeds.get(bedId);
       if (harbourVis && (activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main')) {
         particles.emitCropSplashBurst(harbourVis.center);
+        return;
+      }
+      const ghVis = greenhouse.farmBeds.get(bedId);
+      if (ghVis && (activeZone === 'mossglass_greenhouse' || activeZone === 'greenhouse_main')) {
+        particles.emitCropSplashBurst(ghVis.center);
       }
     },
 
@@ -1564,6 +1646,7 @@ export function mountStage1World(
       } else {
         orchard.syncCreature(creatureId, state);
         harbour.syncCreature(creatureId, state);
+        greenhouse.syncCreature(creatureId, state);
         yard.syncRescuedCreature(creatureId, state);
       }
     },
@@ -1593,7 +1676,9 @@ export function mountStage1World(
           ? yard.getCreatureWorldPosition(creatureId, _tmpVec)
           : activeZone === 'pebblecove_harbour' || activeZone === 'harbour_main'
             ? harbour.getCreatureWorldPosition(creatureId, _tmpVec)
-            : orchard.getCreatureWorldPosition(creatureId, _tmpVec);
+            : activeZone === 'mossglass_greenhouse' || activeZone === 'greenhouse_main'
+              ? greenhouse.getCreatureWorldPosition(creatureId, _tmpVec)
+              : orchard.getCreatureWorldPosition(creatureId, _tmpVec);
       return pos ? { x: pos.x, y: pos.y, z: pos.z } : null;
     },
 
@@ -1624,6 +1709,15 @@ export function mountStage1World(
       if (!state || state.shrineId === 'shrine_singing_bell') {
         shrineBell.syncShrineState(state, cleanedSurfaceIds);
       }
+      if (!state || state.shrineId === 'shrine_steamed_glass') {
+        shrineGlass.syncShrineState(state, cleanedSurfaceIds);
+      }
+      if (!state || state.shrineId === 'shrine_whirling_brush') {
+        shrineBrush.syncShrineState(state, cleanedSurfaceIds);
+      }
+      if (!state || state.shrineId === 'shrine_lantern_grove') {
+        shrineLantern.syncShrineState(state, cleanedSurfaceIds);
+      }
     },
 
     triggerShrineCelebration(): void {
@@ -1649,6 +1743,18 @@ export function mountStage1World(
       } else if (activeZone === 'shrine_singing_bell') {
         shrineBell.triggerCharmCelebration();
         particles.emitSpotlessBurst(shrineBell.charmPosition, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_steamed_glass') {
+        shrineGlass.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineGlass.charmPosition, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_whirling_brush') {
+        shrineBrush.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineBrush.charmPosition, 1.4);
+        maren.triggerCelebration();
+      } else if (activeZone === 'shrine_lantern_grove') {
+        shrineLantern.triggerCharmCelebration();
+        particles.emitSpotlessBurst(shrineLantern.charmPosition, 1.4);
         maren.triggerCelebration();
       }
     },
@@ -1777,6 +1883,10 @@ export function mountStage1World(
       shrineShell.dispose();
       shrineRooftops.dispose();
       shrineBell.dispose();
+      greenhouse.dispose();
+      shrineGlass.dispose();
+      shrineBrush.dispose();
+      shrineLantern.dispose();
       maren.dispose();
       bram.dispose();
       pip.dispose();

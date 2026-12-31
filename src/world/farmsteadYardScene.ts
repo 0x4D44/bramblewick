@@ -465,10 +465,7 @@ export function buildFarmsteadYardScene(
     bedGroup.add(cropRoot);
 
     const { cropMeshes, boostGlowMesh } = buildCropVisualMeshes(decorMat, waterMat, trackGeo);
-    for (const mesh of Object.values(cropMeshes)) {
-      if (mesh) cropRoot.add(mesh);
-    }
-    cropRoot.add(boostGlowMesh);
+    // Attach only the planted crop mesh dynamically inside syncFarmBedVisuals -> 0 draw cost for unplanted crops!
 
     farmBeds.set(bedDef.bedId, {
       bedId: bedDef.bedId,
@@ -726,13 +723,45 @@ export function buildFarmsteadYardScene(
     seaGlassChimesGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(chimeParts)), decorMat));
   }
 
+  // Stage 3C Cosy Farm Spruce-Ups (#5 & #6): Sunlit Greenhouse Awning + Plush Knitted Animal Beds!
+  const greenhouseAwningGroup = new THREE.Group();
+  greenhouseAwningGroup.name = 'spruce:spruce_greenhouse_awning';
+  {
+    const awParts: ColoredGeoPart[] = [
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.06, 0.07, 2.2, 8), [-5.0, 1.1, -1.35]), color: '#8A9E84' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.06, 0.07, 2.2, 8), [-3.1, 1.1, -1.35]), color: '#8A9E84' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(2.35, 0.12, 1.35), [-4.05, 2.26, -1.9], [0.22, 0, 0]), color: '#86C9A6' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(2.38, 0.08, 0.25), [-4.05, 2.1, -1.24]), color: '#FFF6E4' },
+    ];
+    greenhouseAwningGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(awParts)), decorMat));
+  }
+
+  const plushBedsGroup = new THREE.Group();
+  plushBedsGroup.name = 'spruce:spruce_plush_animal_beds';
+  {
+    const cushionParts: ColoredGeoPart[] = [];
+    for (const [bx, bz, col] of [
+      [-4.2, 2.4, '#E89B96'],
+      [2.25, -2.55, '#96C9A8'],
+      [3.35, 3.6, '#F4CE7C'],
+      [-2.55, 4.35, '#A6C8E8'],
+    ] as const) {
+      cushionParts.push(
+        { geometry: transformGeometry(new THREE.CylinderGeometry(0.44, 0.48, 0.12, 12), [bx, 0.06, bz]), color: col },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.38, 0.08, 8, 14), [bx, 0.12, bz], [Math.PI / 2, 0, 0]), color: '#FFF6E6' },
+      );
+    }
+    plushBedsGroup.add(new THREE.Mesh(trackGeo(mergeColoredGeometries(cushionParts)), decorMat));
+  }
+
   // -------------------------------------------------------------------------
-  // 4. Characters Outdoors: Barnaby (wool_lamb), Rescued Orchard & Harbour Animals (#2–8) & Bram!
+  // 4. Characters Outdoors: Barnaby (wool_lamb), Rescued Animals (#2–12) & Bram!
   // -------------------------------------------------------------------------
   const barnaby = createBarnabyCharacter(textures);
   root.add(barnaby.root);
 
-  // Rescued Orchard & Harbour animals happily move into dedicated cosy Farmstead nooks once befriended!
+  // Rescued animals move into dedicated cosy Farmstead nooks once befriended!
+  // castShadow: false on small rescued critters + detached grimeCoat = ONLY 1 draw call per living Farmstead animal!
   interface FarmAnimalSlot {
     readonly id: CreatureId;
     readonly name: string;
@@ -748,10 +777,14 @@ export function buildFarmsteadYardScene(
     { id: 'puffin_chick', name: 'Pebble the Puffin Chick', anchor: new THREE.Vector3(-2.65, 0, 4.45) },
     { id: 'teacup_crab', name: 'Crumpet the Teacup Hermit Crab', anchor: new THREE.Vector3(5.45, 0, 0.15) },
     { id: 'coastal_otter', name: 'Salty the Coastal Otter', anchor: new THREE.Vector3(5.65, 0, -2.15) },
+    { id: 'barn_owlet', name: 'Biscuit the Barn Owlet', anchor: new THREE.Vector3(-2.25, 0, -2.45) },
+    { id: 'red_squirrel', name: 'Russet the Red Squirrel', anchor: new THREE.Vector3(-6.15, 0, -0.35) },
+    { id: 'moss_tortoise', name: 'Teacosy the Moss-Tortoise', anchor: new THREE.Vector3(0.0, 0, 4.35) },
+    { id: 'woodland_fox', name: 'Marmalade the Fox Kit', anchor: new THREE.Vector3(-3.35, 0, -0.55) },
   ];
   const rescuedAnimals = new Map<CreatureId, FarmAnimalSlot>();
   for (const spec of rescuedAnimalSpecs) {
-    const rig = createWashableCreature(spec.id, textures);
+    const rig = createWashableCreature(spec.id, textures, { castShadow: false });
     rig.root.position.copy(spec.anchor);
     rig.setState(true, 1);
     // Attach into scene graph ONLY when rescued -> zero draw-call cost until befriended!
@@ -870,6 +903,16 @@ export function buildFarmsteadYardScene(
         if (!seaGlassChimesGroup.parent) root.add(seaGlassChimesGroup);
       } else if (seaGlassChimesGroup.parent) {
         root.remove(seaGlassChimesGroup);
+      }
+      if (set.has('spruce_greenhouse_awning')) {
+        if (!greenhouseAwningGroup.parent) root.add(greenhouseAwningGroup);
+      } else if (greenhouseAwningGroup.parent) {
+        root.remove(greenhouseAwningGroup);
+      }
+      if (set.has('spruce_plush_animal_beds')) {
+        if (!plushBedsGroup.parent) root.add(plushBedsGroup);
+      } else if (plushBedsGroup.parent) {
+        root.remove(plushBedsGroup);
       }
     },
     syncRescuedCreature(creatureId: CreatureId, state: CreatureState): void {

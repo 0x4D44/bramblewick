@@ -30,7 +30,11 @@ export type WorldZoneId =
   | 'pebblecove_harbour'
   | 'shrine_cracked_shell'
   | 'shrine_harbour_rooftops'
-  | 'shrine_singing_bell';
+  | 'shrine_singing_bell'
+  | 'mossglass_greenhouse'
+  | 'shrine_steamed_glass'
+  | 'shrine_whirling_brush'
+  | 'shrine_lantern_grove';
 
 export interface CameraNoGoBox {
   readonly minX: number;
@@ -175,6 +179,46 @@ export function buildCropVisualMeshes(
   const saltFig = new THREE.Mesh(trackGeo(mergeColoredGeometries(figParts)), decorMat);
   saltFig.visible = false;
 
+  // 7. Sun-Ginger — warm marmalade-orange knotted roots with golden-emerald shoots!
+  const gingerParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    gingerParts.push(
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.092, 10, 8), [cx, 0.08, cz], [0, 0, 0], [1.2, 0.78, 0.95]), color: '#E8853A' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.068, 8, 8), [cx + 0.075, 0.11, cz + 0.03]), color: '#F49D4A' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.055, 0.24, 6), [cx, 0.24, cz], [0, 0, 0.14]), color: '#70B85A' },
+      { geometry: transformGeometry(new THREE.ConeGeometry(0.045, 0.2, 6), [cx + 0.06, 0.22, cz], [0, 0, -0.2]), color: '#F5C954' },
+    );
+  }
+  const sunGinger = new THREE.Mesh(trackGeo(mergeColoredGeometries(gingerParts)), decorMat);
+  sunGinger.visible = false;
+
+  // 8. Glow-Chamomile — creamy white daisies with glowing lantern-gold centres!
+  const chamoParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    chamoParts.push(
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.018, 0.022, 0.22, 6), [cx, 0.11, cz]), color: '#6AA85C' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.115, 0.115, 0.032, 10), [cx, 0.23, cz]), color: '#FFFDF5' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.058, 10, 8), [cx, 0.26, cz]), color: '#F8C940' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.082, 0.082, 0.028, 8), [cx + 0.08, 0.19, cz + 0.04]), color: '#FFF9EC' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.042, 8, 6), [cx + 0.08, 0.215, cz + 0.04]), color: '#FFD44D' },
+    );
+  }
+  const glowChamomile = new THREE.Mesh(trackGeo(mergeColoredGeometries(chamoParts)), decorMat);
+  glowChamomile.visible = false;
+
+  // 9. Velvet-Plum — deep indigo velvety globes with tiny gleaming brass stems!
+  const plumParts: ColoredGeoPart[] = [];
+  for (const [cx, cz] of spots) {
+    plumParts.push(
+      { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.12, 0), [cx, 0.09, cz], [0, 0, 0], [1.2, 0.55, 1.2]), color: '#588E68' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.096, 10, 8), [cx, 0.21, cz]), color: '#4B3A7A' },
+      { geometry: transformGeometry(new THREE.SphereGeometry(0.075, 8, 8), [cx + 0.07, 0.18, cz + 0.03]), color: '#614B96' },
+      { geometry: transformGeometry(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 6), [cx, 0.32, cz]), color: '#E2B44F' },
+    );
+  }
+  const velvetPlum = new THREE.Mesh(trackGeo(mergeColoredGeometries(plumParts)), decorMat);
+  velvetPlum.visible = false;
+
   const boostGlowMesh = new THREE.Mesh(
     trackGeo(ensureVertexColors(new THREE.RingGeometry(0.58, 0.72, 20), '#7CE8F5')),
     waterMat,
@@ -191,6 +235,9 @@ export function buildCropVisualMeshes(
       snap_pea: snapPea,
       puff_kelp: puffKelp,
       salt_fig: saltFig,
+      sun_ginger: sunGinger,
+      glow_chamomile: glowChamomile,
+      velvet_plum: velvetPlum,
     },
     boostGlowMesh,
   };
@@ -212,16 +259,30 @@ export function syncFarmBedVisuals(
     vis.wateredBoostSec = bed.wateredBoostSec;
 
     const hasCrop = bed.unlocked && bed.cropId !== null;
+    const chosenCropId: CropId | null = !hasCrop
+      ? null
+      : bed.cropId && vis.cropMeshes[bed.cropId]
+        ? bed.cropId
+        : 'cloud_mint';
+
     for (const [cid, mesh] of Object.entries(vis.cropMeshes) as Array<[CropId, THREE.Mesh | undefined]>) {
       if (!mesh) continue;
-      mesh.visible = hasCrop && bed.cropId === cid;
-    }
-    // Fallback to cloud_mint or fizzberry silhouette if a future stage crop is planted before its bespoke mesh lands
-    if (hasCrop && bed.cropId && !vis.cropMeshes[bed.cropId] && vis.cropMeshes.cloud_mint) {
-      vis.cropMeshes.cloud_mint.visible = true;
+      const shouldShow = chosenCropId === cid;
+      mesh.visible = shouldShow;
+      if (shouldShow) {
+        if (!mesh.parent) vis.cropRoot.add(mesh);
+      } else if (mesh.parent) {
+        vis.cropRoot.remove(mesh);
+      }
     }
 
-    vis.boostGlowMesh.visible = hasCrop && bed.wateredBoostSec > 0.1;
+    const showBoost = hasCrop && bed.wateredBoostSec > 0.1;
+    vis.boostGlowMesh.visible = showBoost;
+    if (showBoost) {
+      if (!vis.boostGlowMesh.parent) vis.cropRoot.add(vis.boostGlowMesh);
+    } else if (vis.boostGlowMesh.parent) {
+      vis.cropRoot.remove(vis.boostGlowMesh);
+    }
     const s = hasCrop ? 0.25 + Math.max(0, Math.min(1, bed.growth)) * 0.85 : 0.01;
     vis.cropRoot.scale.set(s, s, s);
   }

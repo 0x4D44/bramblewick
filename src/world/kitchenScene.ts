@@ -64,6 +64,7 @@ export type KitchenPoiKind =
   | 'orchard_bridge_shortcut'
   | 'harbour_to_yard'
   | 'harbour_cliff_shortcut'
+  | 'greenhouse_canopy_shortcut'
   | 'enter_region'
   | 'enter_shrine'
   | 'sticky_note'
@@ -1289,11 +1290,12 @@ export function buildFarmhouseKitchenScene(
   let curioShelfMesh: THREE.Mesh | null = null;
   let lastCurioKey = '';
   {
-    // Two charming sage-and-oak display ledges batched into static kitchen decor!
+    // Three charming sage-and-oak display ledges batched into static kitchen decor (holds up to 12 Curio Teacups!)
     pushTranslated(oakStaticGeos, new THREE.BoxGeometry(0.22, 0.055, 1.18), 4.22, 1.44, 0.42);
     pushTranslated(oakStaticGeos, new THREE.BoxGeometry(0.22, 0.055, 1.18), 4.22, 1.82, 0.42);
+    pushTranslated(oakStaticGeos, new THREE.BoxGeometry(0.22, 0.055, 1.18), 4.22, 2.2, 0.42);
     paintedDecorParts.push(
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.05, 0.68, 1.24), [4.31, 1.68, 0.42]), color: '#8CB59A' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.05, 1.04, 1.24), [4.31, 1.86, 0.42]), color: '#8CB59A' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.18, 0.12, 0.05), [4.23, 1.37, -0.06]), color: '#A77442' },
       { geometry: transformGeometry(new THREE.BoxGeometry(0.18, 0.12, 0.05), [4.23, 1.37, 0.9]), color: '#A77442' },
     );
@@ -1311,10 +1313,14 @@ export function buildFarmhouseKitchenScene(
     { id: 'curio:orchard_blossom', y: 1.47, z: 0.04, cupHex: '#F9C9D4', trimHex: '#F4CE65', saucerHex: '#FFF6E8' },
     { id: 'curio:orchard_honeycomb', y: 1.47, z: 0.42, cupHex: '#FCE39C', trimHex: '#E09A3E', saucerHex: '#FFF9EC' },
     { id: 'curio:orchard_lavender', y: 1.47, z: 0.8, cupHex: '#D5C3F0', trimHex: '#8FC8AE', saucerHex: '#F8F4FF' },
-    // Upper Shelf: Region 2 Pebblecove Harbour Curio Teacups!
+    // Middle Shelf: Region 2 Pebblecove Harbour Curio Teacups
     { id: 'curio:harbour_seashell', y: 1.85, z: 0.04, cupHex: '#9CE0EC', trimHex: '#FFF3C4', saucerHex: '#F2FCFE' },
     { id: 'curio:harbour_beacon', y: 1.85, z: 0.42, cupHex: '#F48C78', trimHex: '#F5CA4C', saucerHex: '#FFF6EC' },
     { id: 'curio:harbour_coral', y: 1.85, z: 0.8, cupHex: '#F8B6A8', trimHex: '#7FD6C8', saucerHex: '#FFF5F2' },
+    // Upper Shelf: Region 3 Mossglass Greenhouse Curio Teacups!
+    { id: 'curio:greenhouse_fern', y: 2.23, z: 0.04, cupHex: '#A6DFB4', trimHex: '#F2C95A', saucerHex: '#F2FBF4' },
+    { id: 'curio:greenhouse_lantern', y: 2.23, z: 0.42, cupHex: '#FBE498', trimHex: '#E8924C', saucerHex: '#FFF9EB' },
+    { id: 'curio:greenhouse_birch', y: 2.23, z: 0.8, cupHex: '#EDE6D4', trimHex: '#7CB87C', saucerHex: '#FAF7F0' },
   ];
 
   const rebuildCurioShelfMesh = (foundIds: readonly string[]): void => {

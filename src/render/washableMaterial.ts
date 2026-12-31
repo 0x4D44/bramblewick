@@ -178,9 +178,15 @@ if (uGrimeType > 0.5 && uGrimeType < 1.5) {
   bwGrimeBase = mix(shellPlate, fractureVein, crackLine * 0.85);
   bwGrimeRough = 0.88;
 } else if (uGrimeType >= 2.5 && uGrimeType < 3.5) {
-  // Taffy-Vine: glossy berry-caramel swirl (sRGB #73392D)
-  bwGrimeBase = mix(vec3(0.18, 0.048, 0.036), vec3(0.38, 0.10, 0.068), bwEdgeNoise);
-  bwGrimeRough = 0.26;
+  // Taffy-Vine: unmistakable glossy spun-amber & berry-plum twisted botanical taffy tendrils!
+  float vineWave = sin(vWashUv.x * 26.0 + vWashUv.y * 18.0 + bwEdgeNoise * 6.5);
+  float strand = smoothstep(-0.15, 0.55, vineWave);
+  vec3 berryTaffy = vec3(0.36, 0.062, 0.145);
+  vec3 spunAmber = vec3(0.62, 0.24, 0.065);
+  vec3 vineHighlight = vec3(0.45, 0.18, 0.34);
+  bwGrimeBase = mix(berryTaffy, spunAmber, strand);
+  bwGrimeBase += vineHighlight * smoothstep(0.65, 0.94, bwDripDetail) * 0.55;
+  bwGrimeRough = 0.18;
 } else if (uGrimeType >= 3.5) {
   // Royal Crust: deep plum-chestnut with warm golden flecks (sRGB #4D2736)
   bwGrimeBase = mix(vec3(0.095, 0.028, 0.048), vec3(0.32, 0.14, 0.052), bwDripDetail);
@@ -233,11 +239,13 @@ if (uSnapShimmer > 0.005) {
   totalEmissiveRadiance += shimmerCol * uSnapShimmer * (0.20 + 0.85 * band + 0.55 * twinkle);
 }
 
-// Resistant grime tactile bounce shimmer (magenta-berry for Sticky Glaze, warm amber-gold crack glint for Baked Crust)
+// Resistant grime tactile bounce shimmer (magenta-berry for Sticky Glaze, warm amber for Baked Crust, rose-gold for Taffy-Vine)
 if (uResistFlash > 0.005 && bwRawGrime > 0.14) {
   vec3 resistTint = (uGrimeType >= 1.5 && uGrimeType < 2.5)
     ? vec3(1.0, 0.68, 0.26)
-    : vec3(0.95, 0.42, 0.65);
+    : (uGrimeType >= 2.5 && uGrimeType < 3.5)
+      ? vec3(1.0, 0.45, 0.72)
+      : vec3(0.95, 0.42, 0.65);
   totalEmissiveRadiance += resistTint * uResistFlash * bwGrimeCover * 0.68;
 }
 

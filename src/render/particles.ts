@@ -405,19 +405,35 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     jetMesh.visible = true;
     const isSuds = jet.gadgetId === 'suds_cannon';
     const isLance = jet.gadgetId === 'pressure_lance';
-    const fanScale = (jet.fanWidthScale ?? 1.0) * (isSuds ? 1.42 : isLance ? 0.56 : 1.0);
+    const isSteam = jet.gadgetId === 'steam_wand';
+    const isWhisk = jet.gadgetId === 'whisk_spinner';
+    const fanScale =
+      (jet.fanWidthScale ?? 1.0) *
+      (isSuds ? 1.42 : isLance ? 0.56 : isSteam ? 1.65 : isWhisk ? 1.52 : 1.0);
     const cuppa = jet.properCuppa ?? properCuppaActive;
     jetMat.color.set(
-      isSuds ? '#F3FFF9' : isLance ? '#AEFFF2' : cuppa ? '#E8FCFF' : '#C8F6FF',
+      isSuds
+        ? '#F3FFF9'
+        : isLance
+          ? '#AEFFF2'
+          : isSteam
+            ? '#FFF2CC'
+            : isWhisk
+              ? '#D6FFF2'
+              : cuppa
+                ? '#E8FCFF'
+                : '#C8F6FF',
     );
 
-    // Compute smooth bright pressurized arc (Pressure Lance fires a crisp high-velocity straighter jet!)
+    // Compute smooth bright pressurized arc (Pressure Lance = crisp straight; Steam Wand = billowing warm cone!)
     const start = jet.nozzlePos;
     const end = jet.targetPos;
     const dist = start.distanceTo(end);
     const arcLift = isLance
       ? Math.min(0.14, 0.03 + dist * 0.025)
-      : Math.min(isSuds ? 0.62 : 0.46, (isSuds ? 0.22 : 0.12) + dist * (isSuds ? 0.14 : 0.11));
+      : isSteam
+        ? Math.min(0.55, 0.18 + dist * 0.12)
+        : Math.min(isSuds ? 0.62 : 0.46, (isSuds ? 0.22 : 0.12) + dist * (isSuds ? 0.14 : 0.11));
 
     _vecC.subVectors(end, start).normalize();
     _side.crossVectors(_vecC, _up);
@@ -481,16 +497,31 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
         );
       }
 
-      if (isSuds && Math.random() < dtSec * (reducedMotion ? 8 : 22)) {
+      if ((isSuds || isWhisk) && Math.random() < dtSec * (reducedMotion ? 8 : 22)) {
         spawnBubble(
-          end.x + jet.hitNormal.x * 0.06 + (Math.random() - 0.5) * 0.22,
+          end.x + jet.hitNormal.x * 0.06 + (Math.random() - 0.5) * (isWhisk ? 0.42 : 0.22),
           end.y + jet.hitNormal.y * 0.06 + (Math.random() - 0.5) * 0.18,
-          end.z + jet.hitNormal.z * 0.06 + (Math.random() - 0.5) * 0.22,
-          jet.hitNormal.x * 0.4 + (Math.random() - 0.5) * 0.65,
+          end.z + jet.hitNormal.z * 0.06 + (Math.random() - 0.5) * (isWhisk ? 0.42 : 0.22),
+          jet.hitNormal.x * 0.4 + (Math.random() - 0.5) * (isWhisk ? 1.0 : 0.65),
           0.45 + Math.random() * 0.7,
-          jet.hitNormal.z * 0.4 + (Math.random() - 0.5) * 0.65,
+          jet.hitNormal.z * 0.4 + (Math.random() - 0.5) * (isWhisk ? 1.0 : 0.65),
           0.045 + Math.random() * 0.055,
           0.75 + Math.random() * 0.65,
+        );
+      }
+
+      if (isSteam && Math.random() < dtSec * (reducedMotion ? 10 : 26)) {
+        spawnSteam(
+          end.x + (Math.random() - 0.5) * 0.28,
+          end.y + 0.05,
+          end.z + (Math.random() - 0.5) * 0.28,
+          (Math.random() - 0.5) * 0.45,
+          0.55 + Math.random() * 0.65,
+          (Math.random() - 0.5) * 0.45,
+          0.7 + Math.random() * 0.45,
+          1.0,
+          0.95,
+          0.8,
         );
       }
 
