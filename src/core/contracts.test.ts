@@ -34,7 +34,7 @@ describe('Stage 0 core contracts & personal defaults', () => {
 
   it('defines valid mask tiers, save schema version, and separate settings defaults', () => {
     expect(SURFACE_MASK_DIMENSIONS).toEqual({ small: 32, medium: 64, hero: 128 });
-    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(5);
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(6);
     expect(DEFAULT_PLAYER_SETTINGS.version).toBe(1);
     expect(DEFAULT_PLAYER_SETTINGS.cameraSensitivity).toBeGreaterThan(0);
     expect(DEFAULT_PLAYER_SETTINGS.masterVolume).toBeGreaterThan(0);

@@ -6,6 +6,7 @@ import {
   CURIO_TEACUPS_CATALOG,
   FARM_SPRUCE_UPS_CATALOG,
   GADGETS_CATALOG,
+  HONEST_ENDING_SOUP_MEAL,
   MEALS_CATALOG,
   SHRINES_CATALOG,
   STICKY_NOTES_CATALOG,
@@ -20,9 +21,17 @@ import {
   SHRINE_LANTERN_GROVE_SURFACES,
   SHRINE_STEAMED_GLASS_SURFACES,
   SHRINE_WHIRLING_BRUSH_SURFACES,
-  STAGE3C_ALL_SURFACES,
   STAGE3C_BANTER_POOLS,
 } from '../data/greenhouse';
+import {
+  ENDING_STORY_PAGES,
+  SHRINE_FOUR_WINDS_SURFACES,
+  SHRINE_GRAND_KETTLE_SURFACES,
+  SHRINE_PRISM_ARCH_SURFACES,
+  STAGE3D_ALL_SURFACES,
+  STAGE3D_BANTER_POOLS,
+  TEAPOT_PEAK_SURFACES,
+} from '../data/peak';
 import {
   PEBBLECOVE_HARBOUR_SURFACES,
   SHRINE_CRACKED_SHELL_SURFACES,
@@ -83,7 +92,18 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     expect(state.getZoneProgress('shrine_lantern_grove').totalCount).toBe(
       SHRINE_LANTERN_GROVE_SURFACES.length,
     );
-    expect(state.getRegionProgress().totalCount).toBe(STAGE3C_ALL_SURFACES.length);
+    expect(state.getZoneProgress('teapot_peak').totalCount).toBe(TEAPOT_PEAK_SURFACES.length);
+    expect(state.getZoneProgress('shrine_four_winds').totalCount).toBe(
+      SHRINE_FOUR_WINDS_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_prism_arch').totalCount).toBe(
+      SHRINE_PRISM_ARCH_SURFACES.length,
+    );
+    expect(state.getZoneProgress('shrine_grand_kettle').totalCount).toBe(
+      SHRINE_GRAND_KETTLE_SURFACES.length,
+    );
+    expect(state.getRegionProgress().totalCount).toBe(STAGE3D_ALL_SURFACES.length);
+    expect(STAGE3D_ALL_SURFACES).toHaveLength(101);
 
     // Paint a clear circle onto the stove (half-washed)
     const hit = state.stampSurface(
@@ -272,7 +292,7 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     const events: GameEvent[] = [];
     state.subscribe((ev) => events.push(ev));
 
-    // Verify Stage 3C expanded catalogs (Regions 1-3)
+    // Verify complete full-island catalogs (Regions 1-4: 12 crops, 8 gadgets, 12 meals, 16 creatures, 12 shrines, 12 curios, 12 notes, 8 spruce-ups)
     expect(CROPS_CATALOG.map((c) => c.cropId)).toEqual([
       'fizzberry',
       'honey_turnip',
@@ -283,6 +303,9 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
       'sun_ginger',
       'glow_chamomile',
       'velvet_plum',
+      'frost_leek',
+      'cloud_oat',
+      'star_rhubarb',
     ]);
     expect(GADGETS_CATALOG.map((g) => g.gadgetId)).toEqual([
       'brass_nozzle',
@@ -291,6 +314,8 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
       'kettle_hopper',
       'steam_wand',
       'whisk_spinner',
+      'gale_bellows',
+      'prism_sprayer',
     ]);
     expect(MEALS_CATALOG.map((m) => m.mealId)).toEqual([
       'meal_fizzberry',
@@ -302,13 +327,17 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
       'meal_ginger',
       'meal_chamomile',
       'meal_plum',
+      'meal_leek',
+      'meal_oat',
+      'meal_rhubarb',
     ]);
-    expect(CREATURES_CATALOG).toHaveLength(12);
-    expect(SHRINES_CATALOG).toHaveLength(9);
-    expect(CURIO_TEACUPS_CATALOG).toHaveLength(9);
-    expect(STICKY_NOTES_CATALOG).toHaveLength(9);
+    expect(HONEST_ENDING_SOUP_MEAL.mealId).toBe('meal_honest_soup');
+    expect(CREATURES_CATALOG).toHaveLength(16);
+    expect(SHRINES_CATALOG).toHaveLength(12);
+    expect(CURIO_TEACUPS_CATALOG).toHaveLength(12);
+    expect(STICKY_NOTES_CATALOG).toHaveLength(12);
     expect(CHARM_PERKS_CATALOG).toHaveLength(4);
-    expect(FARM_SPRUCE_UPS_CATALOG).toHaveLength(6);
+    expect(FARM_SPRUCE_UPS_CATALOG).toHaveLength(8);
 
     // 1. Kitchen tea swap -> Proper Cuppa
     state.swapTeaCups();
@@ -820,5 +849,212 @@ describe('GameState deterministic Stage 1 Kitchen washing engine', () => {
     for (const line of Object.values(STAGE3C_BANTER_POOLS).flat()) {
       expect(line.text.length).toBeLessThanOrEqual(118);
     }
+  });
+
+  it('plays through Stage 3D Teapot Peak: royal_crust, Gale Bellows, Prism Sprayer, Creatures 13-16, Shrines 10-12, 3-Phase Climax & Heartfelt Ending', () => {
+    const state = new GameState();
+    const events: GameEvent[] = [];
+    state.subscribe((ev) => events.push(ev));
+
+    // Unlock Teapot Peak via Greenhouse Canopy shortcut
+    state.snapSurfaceSpotless('greenhouse:canopy_ropeway');
+    expect(state.isZoneFastTravelUnlocked('teapot_peak')).toBe(true);
+    state.setZone('teapot_peak', { x: 0, y: 0, z: 4 }, 0);
+    expect(state.getCurrentZone()).toBe('teapot_peak');
+
+    // Royal Crust resists Brass Nozzle, Pressure Lance & Steam Wand -> suggests prism_sprayer!
+    for (const gid of ['brass_nozzle', 'pressure_lance', 'steam_wand'] as const) {
+      const resist = state.stampSurface(
+        {
+          surfaceId: 'peak:bell_arch',
+          u: 0.5,
+          v: 0.5,
+          radiusUv: 0.25,
+          strength: 1,
+          gadgetId: gid,
+        },
+        DEFAULT_PLAYER_SETTINGS,
+        5000,
+      );
+      expect(resist.resistedByGrimeType).toBe('royal_crust');
+    }
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'grime_resisted' &&
+          e.grimeType === 'royal_crust' &&
+          e.suggestedGadget === 'prism_sprayer',
+      ),
+    ).toBe(true);
+
+    // Reclaim Alpine Terrace, Wool Windmills & beds -> clears peak mist & unlocks frost_leek, cloud_oat, star_rhubarb
+    state.snapSurfaceSpotless('peak:alpine_terrace');
+    state.snapSurfaceSpotless('peak:wool_windmills');
+    state.snapSurfaceSpotless('peak:bed_west');
+    state.snapSurfaceSpotless('peak:bed_east');
+    state.snapSurfaceSpotless('harbour:lighthouse'); // extra cogs & dew
+    state.snapSurfaceSpotless('greenhouse:grand_dome');
+    expect(state.hasStoryBeat('peak_mist_cleared')).toBe(true);
+    expect(state.getUnlockedSeeds()).toContain('frost_leek');
+    expect(state.getUnlockedSeeds()).toContain('cloud_oat');
+    expect(state.getUnlockedSeeds()).toContain('star_rhubarb');
+
+    // Grow & harvest Cloud-Oats + Star-Rhubarb -> craft Gale-Bellows Dryer & Rainbow Prism Sprayer!
+    expect(state.plantCrop('bed:peak_west', 'cloud_oat')).toBe(true);
+    expect(state.plantCrop('bed:peak_east', 'star_rhubarb')).toBe(true);
+    state.tick(115, 120_000);
+    expect(state.harvestCrop('bed:peak_west')).toEqual({ ok: true, cropId: 'cloud_oat', count: 4 });
+    expect(state.harvestCrop('bed:peak_east')).toEqual({ ok: true, cropId: 'star_rhubarb', count: 4 });
+
+    expect(state.craftOrUpgradeGadget('gale_bellows')).toMatchObject({
+      ok: true,
+      gadgetId: 'gale_bellows',
+      newTier: 1,
+      newlyUnlocked: true,
+    });
+    expect(state.craftOrUpgradeGadget('prism_sprayer')).toMatchObject({
+      ok: true,
+      gadgetId: 'prism_sprayer',
+      newTier: 1,
+      newlyUnlocked: true,
+    });
+
+    // Rainbow Prism Sprayer melts EVERY grime type including Royal Crust, Baked Crust & Taffy-Vine!
+    for (const sid of ['peak:bell_arch', 'peak:bakery_hearth', 'greenhouse:clockwork_apiary']) {
+      const hit = state.stampSurface(
+        {
+          surfaceId: sid,
+          u: 0.5,
+          v: 0.5,
+          radiusUv: 0.25,
+          strength: 1,
+          gadgetId: 'prism_sprayer',
+        },
+        DEFAULT_PLAYER_SETTINGS,
+        110_000,
+      );
+      expect(hit.resistedByGrimeType).toBeUndefined();
+      expect(hit.pixelsChanged).toBeGreaterThan(0);
+    }
+
+    // Spotless Snap meal (meal_leek) lowers snap threshold by 5% (96% -> 91%, Wash Assist 90% -> 85%)!
+    expect(state.plantCrop('bed:peak_west', 'frost_leek')).toBe(true);
+    state.tick(90, 200_000);
+    state.harvestCrop('bed:peak_west');
+    expect(state.cookAndEatMeal('meal_leek').ok).toBe(true);
+    expect(state.getSpotlessThreshold(DEFAULT_PLAYER_SETTINGS)).toBeCloseTo(0.91, 4);
+    expect(
+      state.getSpotlessThreshold({ ...DEFAULT_PLAYER_SETTINGS, washAssist: true }),
+    ).toBeCloseTo(0.85, 4);
+
+    // Wash Creatures #13-16 (Hamish, Thistle, Heather, Larkin) -> royal_crust resists brass_nozzle & yields to prism_sprayer
+    expect(state.washCreature('meadow_skylark', 0.5, 'brass_nozzle', 201_000).resistedByGrimeType).toBe(
+      'royal_crust',
+    );
+    expect(state.washCreature('highland_calf', 1.0, 'gale_bellows', 202_000).becameRescued).toBe(true);
+    expect(state.washCreature('mountain_goat', 1.0, 'pressure_lance', 203_000).becameRescued).toBe(true);
+    expect(state.washCreature('pine_marten', 1.0, 'gale_bellows', 204_000).becameRescued).toBe(true);
+    expect(state.washCreature('meadow_skylark', 1.0, 'prism_sprayer', 205_000).becameRescued).toBe(true);
+
+    // Unlock Mountain Cable-Car shortcut + Curios #10-12 + Peak Spruce-Ups
+    state.snapSurfaceSpotless('peak:cable_car');
+    expect(state.isShortcutUnlocked('peak_cablecar_shortcut')).toBe(true);
+    state.snapSurfaceSpotless('peak:curio_cairn');
+    state.snapSurfaceSpotless('peak:curio_windmill');
+    state.snapSurfaceSpotless('peak:curio_summit');
+    expect(state.getCurioTeacupsFound()).toContain('curio:peak_prism');
+    expect(state.unlockFarmSpruceUp('spruce_tea_pavilion')).toBe(true);
+
+    // Complete all 12 Shrines -> 12 Golden Kettle Charms -> Gran's Master Shine!
+    for (const sid of [
+      'shrine1:wheel_west', 'shrine1:wheel_center', 'shrine1:wheel_east', 'shrine1:sluice_arch',
+      'shrine2:buoy_west', 'shrine2:buoy_east', 'shrine2:foam_chimes',
+      'shrine3:kettle_low', 'shrine3:kettle_mid', 'shrine3:kettle_high',
+      'shrine4:weight_west', 'shrine4:weight_east', 'shrine4:drawbridge_latch',
+      'shrine5:chime_low', 'shrine5:chime_mid', 'shrine5:chime_high',
+      'shrine6:tower_base', 'shrine6:tower_balcony', 'shrine6:brass_fogbell',
+      'shrine7:shutter_west', 'shrine7:shutter_east', 'shrine7:prism_pedestal',
+      'shrine8:mosaic_outer', 'shrine8:mosaic_middle', 'shrine8:mosaic_center',
+      'shrine9:geyser_north', 'shrine9:geyser_south', 'shrine9:lantern_arch',
+      'shrine10:vane_north', 'shrine10:vane_south', 'shrine10:wind_bell',
+      'shrine11:arch_left', 'shrine11:arch_right', 'shrine11:prism_keystone',
+      'shrine12:kettle_spout', 'shrine12:kettle_handle', 'shrine12:kettle_crown',
+    ]) {
+      state.snapSurfaceSpotless(sid);
+    }
+    expect(state.getResources().goldenKettleCharms).toBe(12);
+    expect(state.getActiveCharmPerks().find((p) => p.id === 'grans_master_shine')?.unlocked).toBe(true);
+    expect(
+      events.some((e) => e.type === 'charm_perk_unlocked' && e.perkId === 'grans_master_shine'),
+    ).toBe(true);
+
+    // 3-Phase Climax on Sunday Roast 2.0 (zero stress, zero failure!)
+    expect(state.getClimaxState().completedCount).toBe(0);
+    state.snapSurfaceSpotless('peak:roast_mist_vents');
+    expect(state.getClimaxState()).toMatchObject({
+      started: true,
+      phase1Clean: true,
+      completedCount: 1,
+      cleaned: false,
+      readyForEnding: false,
+    });
+    state.snapSurfaceSpotless('peak:roast_royal_shell');
+    state.snapSurfaceSpotless('peak:roast_gravy_core');
+    expect(state.getClimaxState()).toMatchObject({
+      phase1Clean: true,
+      phase2Clean: true,
+      phase3Clean: true,
+      completedCount: 3,
+      cleaned: true,
+      readyForEnding: true,
+      endingCompleted: false,
+    });
+    expect(state.hasStoryBeat('roast_climax_cleaned')).toBe(true);
+
+    // Return to Farmhouse Kitchen & trigger Heartfelt Ending!
+    state.setZone('kitchen', { x: 0, y: 0, z: 2 }, 0);
+    const ending = state.completeEnding();
+    expect(ending.ok).toBe(true);
+    expect(ending.alreadyCompleted).toBe(false);
+    expect(state.isEndingCompleted()).toBe(true);
+    expect(state.getClimaxState().readyForEnding).toBe(false);
+    expect(state.getTeaRitual().wrongCupServed).toBe(false);
+    expect(state.hasTastedMeal('meal_honest_soup')).toBe(true);
+    expect(state.hasStoryBeat('ending_honest_soup')).toBe(true);
+    expect(state.hasStoryBeat('post_game_unlocked')).toBe(true);
+    expect(state.hasBuff('proper_cuppa')).toBe(true);
+
+    // Post-ending Tea Ritual is a warm "Cheers!" clink with Her Cup served right first try!
+    const cheers = state.swapTeaCups();
+    expect(cheers.ok).toBe(true);
+    expect(STAGE3D_BANTER_POOLS.postGameTeaCheers.some((l) => l.id === cheers.line.id)).toBe(true);
+    // Refreshing tea tray after 3 more surfaces keeps wrongCupServed === false forever!
+    state.snapSurfaceSpotless('kitchen:sink');
+    state.snapSurfaceSpotless('kitchen:stove');
+    state.snapSurfaceSpotless('kitchen:tea_table');
+    expect(state.getTeaRitual().trayReady).toBe(true);
+    expect(state.getTeaRitual().wrongCupServed).toBe(false);
+
+    // Ending story pages pull directly from PERSONAL_DETAILS and Stage 3D banter stays concise
+    expect(ENDING_STORY_PAGES).toHaveLength(4);
+    expect(
+      ENDING_STORY_PAGES.some(
+        (p) =>
+          p.body.includes(PERSONAL_DETAILS.herCup.name) &&
+          p.body.includes(PERSONAL_DETAILS.hisCup.name),
+      ),
+    ).toBe(true);
+    for (const line of Object.values(STAGE3D_BANTER_POOLS).flat()) {
+      expect(line.text.length).toBeLessThanOrEqual(118);
+    }
+
+    // Save/load preserves endingCompleted & post-ending state cleanly
+    const saved = state.toSaveData('2026-12-31T09:00:00Z');
+    const reloaded = new GameState(saved);
+    expect(reloaded.isEndingCompleted()).toBe(true);
+    expect(reloaded.getTeaRitual().wrongCupServed).toBe(false);
+    expect(reloaded.hasTastedMeal('meal_honest_soup')).toBe(true);
+    expect(reloaded.getResources().goldenKettleCharms).toBe(12);
+    expect(reloaded.getAlmanacSummary().mealsTastedCount).toBe(1); // counts Terrible Meals (meal_leek), not 2
   });
 });

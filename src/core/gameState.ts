@@ -18,8 +18,6 @@ import {
 import { STAGE2_BANTER_POOLS, type Stage2BanterPoolKey } from '../data/farmstead';
 import {
   GREENHOUSE_HERO_LANDMARK_IDS,
-  INITIAL_STAGE3C_FARM_BEDS,
-  STAGE3C_ALL_SURFACES,
   STAGE3C_BANTER_POOLS,
   type Stage3CBanterPoolKey,
 } from '../data/greenhouse';
@@ -40,6 +38,14 @@ import {
   STAGE3A_BANTER_POOLS,
   type Stage3ABanterPoolKey,
 } from '../data/orchard';
+import {
+  CLIMAX_ALL_SURFACE_IDS,
+  CLIMAX_SURFACE_IDS,
+  INITIAL_STAGE3D_FARM_BEDS,
+  STAGE3D_ALL_SURFACES,
+  STAGE3D_BANTER_POOLS,
+  type Stage3DBanterPoolKey,
+} from '../data/peak';
 import {
   DIRTY_PIXEL_THRESHOLD,
   computeCleanRatio,
@@ -213,13 +219,31 @@ export interface AlmanacSummary {
   readonly mugSwaps: number;
 }
 
+export interface ClimaxStateSummary {
+  readonly started: boolean;
+  readonly phase1Clean: boolean;
+  readonly phase2Clean: boolean;
+  readonly phase3Clean: boolean;
+  readonly completedCount: number;
+  readonly cleaned: boolean;
+  readonly readyForEnding: boolean;
+  readonly endingCompleted: boolean;
+}
+
+export interface CompleteEndingResult {
+  readonly ok: boolean;
+  readonly alreadyCompleted: boolean;
+  readonly buff: ActiveBuff;
+}
+
 export type GameEventListener = (event: GameEvent) => void;
 type AnyBanterPoolKey =
   | KitchenBanterPoolKey
   | Stage2BanterPoolKey
   | Stage3ABanterPoolKey
   | Stage3BBanterPoolKey
-  | Stage3CBanterPoolKey;
+  | Stage3CBanterPoolKey
+  | Stage3DBanterPoolKey;
 
 interface SurfaceRuntime {
   readonly def: WashableSurfaceDefinition;
@@ -261,12 +285,13 @@ function isGadgetEffectiveAgainstGrime(gadgetId: GadgetId, grimeType: GrimeType)
       gadgetId === 'suds_cannon' ||
       gadgetId === 'kettle_hopper' ||
       gadgetId === 'steam_wand' ||
-      gadgetId === 'whisk_spinner'
+      gadgetId === 'whisk_spinner' ||
+      gadgetId === 'gale_bellows'
     );
   }
   if (grimeType === 'baked_crust') return gadgetId === 'pressure_lance';
   if (grimeType === 'taffy_vine') return gadgetId === 'steam_wand';
-  if (grimeType === 'royal_crust') return gadgetId === 'gale_bellows' || gadgetId === 'pressure_lance';
+  if (grimeType === 'royal_crust') return false;
   return false;
 }
 
@@ -309,6 +334,9 @@ const SHRINE_BY_ZONE: Readonly<Partial<Record<ZoneId, ShrineId>>> = {
   shrine_steamed_glass: 'shrine_steamed_glass',
   shrine_whirling_brush: 'shrine_whirling_brush',
   shrine_lantern_grove: 'shrine_lantern_grove',
+  shrine_four_winds: 'shrine_four_winds',
+  shrine_prism_arch: 'shrine_prism_arch',
+  shrine_grand_kettle: 'shrine_grand_kettle',
 };
 
 const ACTIVE_ZONES: readonly KnownZoneId[] = [
@@ -317,6 +345,7 @@ const ACTIVE_ZONES: readonly KnownZoneId[] = [
   'sunmallow_orchard',
   'pebblecove_harbour',
   'mossglass_greenhouse',
+  'teapot_peak',
   'shrine_turning_wheel',
   'shrine_foam_bridge',
   'shrine_three_kettles',
@@ -326,6 +355,9 @@ const ACTIVE_ZONES: readonly KnownZoneId[] = [
   'shrine_steamed_glass',
   'shrine_whirling_brush',
   'shrine_lantern_grove',
+  'shrine_four_winds',
+  'shrine_prism_arch',
+  'shrine_grand_kettle',
 ] as const;
 
 /**
@@ -376,6 +408,7 @@ export class GameState {
     surfacesSinceLastTea: number;
   };
   private readonly storyBeats: Set<StoryBeatId>;
+  private endingCompleted: boolean;
 
   private isSpraying = false;
   private lastSprayMs = -Infinity;
@@ -384,7 +417,7 @@ export class GameState {
 
   constructor(
     initialSave: SaveData = createFreshSaveData(),
-    surfaces: readonly WashableSurfaceDefinition[] = STAGE3C_ALL_SURFACES,
+    surfaces: readonly WashableSurfaceDefinition[] = STAGE3D_ALL_SURFACES,
     nowMs = 0,
   ) {
     this.baseSave = initialSave;
@@ -415,8 +448,8 @@ export class GameState {
       }
     }
 
-    // Hydrate farm beds (always ensure Stage 3C beds exist)
-    for (const defBed of INITIAL_STAGE3C_FARM_BEDS) {
+    // Hydrate farm beds (always ensure all 12 island beds exist)
+    for (const defBed of INITIAL_STAGE3D_FARM_BEDS) {
       this.farmBeds.set(defBed.bedId, { ...defBed });
     }
     for (const savedBed of initialSave.farmBeds) {
@@ -467,6 +500,10 @@ export class GameState {
     this.activeBuffs = initialSave.activeBuffs.map((b) => ({ ...b }));
     this.teaRitual = { ...initialSave.teaRitual };
     this.storyBeats = new Set(initialSave.storyBeats);
+    this.endingCompleted = Boolean(initialSave.endingCompleted);
+    if (this.endingCompleted) {
+      this.teaRitual.wrongCupServed = false;
+    }
 
     const cleanedSet = new Set(initialSave.cleanedSurfaceIds);
     const halfMap = new Map<string, HalfWashedMaskSnapshot>(
@@ -587,6 +624,13 @@ export class GameState {
       const ghProg = this.getZoneProgress('mossglass_greenhouse');
       if (ghProg.spotlessCount === 0) {
         this.enqueueAmbientLine(this.nextFromPool('greenhouseEntered'));
+      }
+    }
+
+    if (zoneId === 'teapot_peak' && fromZoneId !== 'teapot_peak') {
+      const peakProg = this.getZoneProgress('teapot_peak');
+      if (peakProg.spotlessCount === 0) {
+        this.enqueueAmbientLine(this.nextFromPool('peakEntered'));
       }
     }
 
@@ -741,6 +785,10 @@ export class GameState {
       this.enqueueAmbientLine(this.nextFromPool('steamWandFixed'));
     } else if (gadgetId === 'whisk_spinner' && newlyUnlocked) {
       this.enqueueAmbientLine(this.nextFromPool('whiskSpinnerFixed'));
+    } else if (gadgetId === 'gale_bellows' && newlyUnlocked) {
+      this.enqueueAmbientLine(this.nextFromPool('galeBellowsFixed'));
+    } else if (gadgetId === 'prism_sprayer' && newlyUnlocked) {
+      this.enqueueAmbientLine(this.nextFromPool('prismSprayerFixed'));
     }
 
     return {
@@ -853,6 +901,25 @@ export class GameState {
         Boolean(sid && this.shrines.get(sid)?.discovered)
       );
     }
+    if (zoneId === 'teapot_peak') {
+      return (
+        this.unlockedRegions.has('teapot_peak') ||
+        this.storyBeats.has('greenhouse_restored') ||
+        this.unlockedShortcuts.has('greenhouse_canopy_shortcut') ||
+        this.unlockedShortcuts.has('peak_cablecar_shortcut')
+      );
+    }
+    if (
+      zoneId === 'shrine_four_winds' ||
+      zoneId === 'shrine_prism_arch' ||
+      zoneId === 'shrine_grand_kettle'
+    ) {
+      const sid = SHRINE_BY_ZONE[zoneId];
+      return (
+        this.isZoneFastTravelUnlocked('teapot_peak') ||
+        Boolean(sid && this.shrines.get(sid)?.discovered)
+      );
+    }
     return false;
   }
 
@@ -891,7 +958,7 @@ export class GameState {
       totalShrinesCount: SHRINES_CATALOG.length,
       curiosFoundCount: this.curioTeacupsFound.size,
       totalCuriosCount: CURIO_TEACUPS_CATALOG.length,
-      mealsTastedCount: this.mealsTasted.size,
+      mealsTastedCount: MEALS_CATALOG.filter((m) => this.mealsTasted.has(m.mealId)).length,
       totalMealsCount: MEALS_CATALOG.length,
       stickyNotesReadCount: this.stickyNotesRead.size,
       totalStickyNotesCount: STICKY_NOTES_CATALOG.length,
@@ -1046,6 +1113,10 @@ export class GameState {
     return Array.from(this.mealsTasted);
   }
 
+  hasTastedMeal(mealId: MealId): boolean {
+    return this.mealsTasted.has(mealId);
+  }
+
   // -------------------------------------------------------------------------
   // Cosy Farm Spruce-Ups (Joyful Sparkle Dew Sink!)
   // -------------------------------------------------------------------------
@@ -1147,7 +1218,9 @@ export class GameState {
             ? 'harbourCreatureRescued'
             : def.regionId === 'mossglass_greenhouse'
               ? 'greenhouseCreatureRescued'
-              : 'orchardCreatureRescued';
+              : def.regionId === 'teapot_peak'
+                ? 'peakCreatureRescued'
+                : 'orchardCreatureRescued';
       this.enqueueAmbientLine(this.nextFromPool(rescuePool));
       return {
         creatureId,
@@ -1290,6 +1363,12 @@ export class GameState {
           this.enqueueAmbientLine(this.nextFromPool('shrineWhiskDone'));
         } else if (def.shrineId === 'shrine_lantern_grove') {
           this.enqueueAmbientLine(this.nextFromPool('shrineLanternDone'));
+        } else if (def.shrineId === 'shrine_four_winds') {
+          this.enqueueAmbientLine(this.nextFromPool('shrineWindsDone'));
+        } else if (def.shrineId === 'shrine_prism_arch') {
+          this.enqueueAmbientLine(this.nextFromPool('shrinePrismDone'));
+        } else if (def.shrineId === 'shrine_grand_kettle') {
+          this.enqueueAmbientLine(this.nextFromPool('shrineGrandKettleDone'));
         }
       }
     }
@@ -1336,6 +1415,85 @@ export class GameState {
   }
 
   // -------------------------------------------------------------------------
+  // Climax, Heartfelt Ending & Seamless Post-Ending Play
+  // -------------------------------------------------------------------------
+
+  isEndingCompleted(): boolean {
+    return this.endingCompleted;
+  }
+
+  getClimaxState(): ClimaxStateSummary {
+    const phase1Clean = Boolean(this.surfaceMap.get(CLIMAX_SURFACE_IDS.phase1)?.spotless);
+    const phase2Clean = Boolean(this.surfaceMap.get(CLIMAX_SURFACE_IDS.phase2)?.spotless);
+    const phase3Clean = Boolean(this.surfaceMap.get(CLIMAX_SURFACE_IDS.phase3)?.spotless);
+    const completedCount = (phase1Clean ? 1 : 0) + (phase2Clean ? 1 : 0) + (phase3Clean ? 1 : 0);
+    const cleaned =
+      this.storyBeats.has('roast_climax_cleaned') ||
+      (phase1Clean && phase2Clean && phase3Clean);
+    const started = this.storyBeats.has('roast_climax_started') || completedCount > 0;
+    return {
+      started,
+      phase1Clean,
+      phase2Clean,
+      phase3Clean,
+      completedCount,
+      cleaned,
+      readyForEnding: cleaned && !this.endingCompleted,
+      endingCompleted: this.endingCompleted,
+    };
+  }
+
+  /**
+   * Completes the heartfelt Ending in the Farmhouse Kitchen:
+   * Bram serves Honest Buttered Leek & Potato Soup (zero AI!) and hands Maren
+   * Her Mint-Green Bee Mug on the very first try, unlocking seamless post-ending play!
+   */
+  completeEnding(): CompleteEndingResult {
+    const alreadyCompleted = this.endingCompleted;
+    this.endingCompleted = true;
+    this.teaRitual.wrongCupServed = false;
+    this.teaRitual.trayReady = true;
+    this.mealsTasted.add('meal_honest_soup');
+
+    this.unlockStoryBeat('roast_climax_cleaned');
+    this.unlockStoryBeat('ending_honest_soup');
+    this.unlockStoryBeat('post_game_unlocked');
+
+    const durationMultiplier = this.goldenKettleCharms >= 6 ? 1.5 : 1.0;
+    const durationSec = Math.round(300 * durationMultiplier);
+    const buff: ActiveBuff = {
+      kind: 'proper_cuppa',
+      label: 'Proper Cuppa (+15% Spray Fan)',
+      sourceMealId: 'meal_honest_soup',
+      remainingSec: durationSec,
+      durationSec,
+    };
+    this.activeBuffs = [
+      ...this.activeBuffs.filter((b) => b.kind !== 'proper_cuppa'),
+      buff,
+    ];
+
+    return { ok: true, alreadyCompleted, buff };
+  }
+
+  private checkClimaxCompletion(justCleanedSurfaceId: string): boolean {
+    if (!CLIMAX_ALL_SURFACE_IDS.includes(justCleanedSurfaceId)) return false;
+    this.unlockStoryBeat('roast_climax_started');
+
+    const allClean = CLIMAX_ALL_SURFACE_IDS.every((id) => this.surfaceMap.get(id)?.spotless);
+    if (allClean) {
+      if (this.unlockStoryBeat('roast_climax_cleaned')) {
+        this.enqueueAmbientLine(this.nextFromPool('climaxCleaned'));
+        return true;
+      }
+      return false;
+    }
+
+    this.enqueueAmbientLine(this.nextFromPool('climaxPhaseDone'));
+    return true;
+  }
+
+  // -------------------------------------------------------------------------
   // Story Beats, Washing & Surface Progress
   // -------------------------------------------------------------------------
 
@@ -1377,6 +1535,12 @@ export class GameState {
     let threshold: number = settings.washAssist
       ? WASH_THRESHOLDS.assistSpotlessRatio
       : WASH_THRESHOLDS.normalSpotlessRatio;
+    if (
+      this.equippedGadget === 'gale_bellows' &&
+      (this.gadgets.get('gale_bellows')?.tier ?? 1) >= 3
+    ) {
+      threshold = Math.min(threshold, 0.92);
+    }
     if (this.hasBuff('spotless_snap')) {
       threshold = Math.max(0.8, threshold - 0.05);
     }
@@ -1508,6 +1672,9 @@ export class GameState {
       } else if (rt.def.grimeType === 'taffy_vine' && this.clockMs - this.lastGlazeHintMs > 8000) {
         this.lastGlazeHintMs = this.clockMs;
         this.enqueueAmbientLine(this.nextFromPool('taffyVineHint'));
+      } else if (rt.def.grimeType === 'royal_crust' && this.clockMs - this.lastGlazeHintMs > 8000) {
+        this.lastGlazeHintMs = this.clockMs;
+        this.enqueueAmbientLine(this.nextFromPool('royalCrustHint'));
       }
       return {
         surfaceId: rt.def.surfaceId,
@@ -1517,6 +1684,10 @@ export class GameState {
         becameSpotless: false,
         resistedByGrimeType: rt.def.grimeType,
       };
+    }
+
+    if (CLIMAX_ALL_SURFACE_IDS.includes(rt.def.surfaceId)) {
+      this.unlockStoryBeat('roast_climax_started');
     }
 
     const previousRatio = rt.cleanRatio;
@@ -1530,10 +1701,11 @@ export class GameState {
       (this.hasBuff('wide_sweep') ? 1.25 : 1);
     const crustBuffMult =
       rt.def.grimeType === 'baked_crust' && this.hasBuff('crisp_pressure') ? 1.4 : 1.0;
+    const jubileeMult = this.hasBuff('jubilee_shine') ? 1.2 : 1.0;
     const effectiveRadiusUv = Math.max(0.01, Math.min(0.5, stamp.radiusUv * radiusMultiplier));
     const effectiveStrength = Math.max(
       0.05,
-      Math.min(1, stamp.strength * tierStats.strengthMult * crustBuffMult),
+      Math.min(1, stamp.strength * tierStats.strengthMult * crustBuffMult * jubileeMult),
     );
 
     const cx = stamp.u * rt.width;
@@ -1671,7 +1843,8 @@ export class GameState {
     rt.cleanRatio = 1;
     rt.spotless = true;
 
-    const dewMult = this.hasBuff('dew_magnet') ? 1.25 : 1.0;
+    const dewMult =
+      this.hasBuff('dew_magnet') || this.hasBuff('jubilee_shine') ? 1.25 : 1.0;
     const awardedDew = Math.round(rt.def.dewReward * dewMult);
     this.sparkleDew += awardedDew;
     this.brassCogs += rt.def.cogReward;
@@ -1679,7 +1852,7 @@ export class GameState {
     this.teaRitual.surfacesSinceLastTea += 1;
     if (!this.teaRitual.trayReady && this.teaRitual.surfacesSinceLastTea >= SURFACES_PER_FRESH_TEA_TRAY) {
       this.teaRitual.trayReady = true;
-      this.teaRitual.wrongCupServed = !this.baseSave.endingCompleted;
+      this.teaRitual.wrongCupServed = !this.endingCompleted;
     }
 
     this.emit({
@@ -1740,14 +1913,28 @@ export class GameState {
       foundPipConfession = true;
     }
 
+    let clearedPeakMist = false;
+    if (rt.def.surfaceId === 'peak:wool_windmills' && this.unlockStoryBeat('peak_mist_cleared')) {
+      clearedPeakMist = true;
+    }
+
+    const climaxHandled = this.checkClimaxCompletion(rt.def.surfaceId);
     const completedShrine = this.checkShrineCompletions();
     const restoredOrchard = this.checkOrchardRestored();
     const restoredHarbour = this.checkHarbourRestored();
     const restoredGreenhouse = this.checkGreenhouseRestored();
 
     // Queue appropriate warm non-interrupting banter
-    if (completedShrine || restoredOrchard || restoredHarbour || restoredGreenhouse) {
+    if (
+      climaxHandled ||
+      completedShrine ||
+      restoredOrchard ||
+      restoredHarbour ||
+      restoredGreenhouse
+    ) {
       // Already queued milestone banter
+    } else if (clearedPeakMist) {
+      this.enqueueAmbientLine(this.nextFromPool('peakMistCleared'));
     } else if (foundPipConfession) {
       this.enqueueAmbientLine(this.nextFromPool('pipConfession'));
     } else if (foundLighthouseNotebook) {
@@ -1762,6 +1949,8 @@ export class GameState {
       this.enqueueAmbientLine(this.nextFromPool('harbourCliffShortcut'));
     } else if (unlockedShortcutId === 'greenhouse_canopy_shortcut') {
       this.enqueueAmbientLine(this.nextFromPool('canopyShortcut'));
+    } else if (unlockedShortcutId === 'peak_cablecar_shortcut') {
+      this.enqueueAmbientLine(this.nextFromPool('peakCablecarShortcut'));
     } else if (unlockedBed && this.unlockStoryBeat('farm_bed_reclaimed')) {
       this.enqueueAmbientLine(this.nextFromPool('bedUnlocked'));
     } else if (rt.zoneId === 'kitchen' && this.unlockStoryBeat('kitchen_first_spotless')) {
@@ -1857,7 +2046,7 @@ export class GameState {
       buff,
     ];
 
-    const line = this.nextFromPool('teaSwap');
+    const line = this.nextFromPool(this.endingCompleted ? 'postGameTeaCheers' : 'teaSwap');
     this.emit({ type: 'tea_swapped', totalSwaps: this.teaRitual.totalSwaps });
     if (!this.isSpraying) {
       this.emitDialogueLine(line);
@@ -1938,7 +2127,9 @@ export class GameState {
             ? STAGE3A_BANTER_POOLS[poolKey as Stage3ABanterPoolKey]
             : poolKey in STAGE3B_BANTER_POOLS
               ? STAGE3B_BANTER_POOLS[poolKey as Stage3BBanterPoolKey]
-              : STAGE3C_BANTER_POOLS[poolKey as Stage3CBanterPoolKey];
+              : poolKey in STAGE3C_BANTER_POOLS
+                ? STAGE3C_BANTER_POOLS[poolKey as Stage3CBanterPoolKey]
+                : STAGE3D_BANTER_POOLS[poolKey as Stage3DBanterPoolKey];
     const cursor = this.poolCursor.get(poolKey) ?? 0;
     const line = pool[cursor % pool.length];
     this.poolCursor.set(poolKey, cursor + 1);
@@ -1964,7 +2155,7 @@ export class GameState {
   }
 
   /**
-   * Produces a complete, canonical SaveData (v3) snapshot including compact RLE
+   * Produces a complete, canonical SaveData (v6) snapshot including compact RLE
    * masks for EVERY currently half-washed surface (omitting untouched & spotless).
    */
   toSaveData(nowIso: string = new Date().toISOString()): SaveData {
@@ -2053,6 +2244,7 @@ export class GameState {
       stickyNotesRead: Array.from(this.stickyNotesRead).sort(),
       farmSpruceUps: Array.from(this.farmSpruceUps).sort(),
       storyBeats: Array.from(this.storyBeats),
+      endingCompleted: this.endingCompleted,
     };
   }
 }

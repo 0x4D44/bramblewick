@@ -461,7 +461,7 @@ export interface CharmPerkDefinition {
 // 5. Versioned Save Schema, 3-Slot Rolling Storage & Single-File Backup
 // ---------------------------------------------------------------------------
 
-export const CURRENT_SAVE_SCHEMA_VERSION = 5 as const;
+export const CURRENT_SAVE_SCHEMA_VERSION = 6 as const;
 
 export interface SaveData {
   readonly schemaVersion: number;

@@ -12,8 +12,8 @@ import { CURRENT_SAVE_SCHEMA_VERSION } from './types';
 
 const GOLDEN_DIR = path.resolve(process.cwd(), 'tests/fixtures/golden-saves');
 
-describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 -> v5)', () => {
-  it('migrates Stage 1 golden save (stage1-v1.json) losslessly v1 -> v5 preserving all masks & progress', () => {
+describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 -> v5 -> v6)', () => {
+  it('migrates Stage 1 golden save (stage1-v1.json) losslessly v1 -> v6 preserving all masks & progress', () => {
     const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage1-v1.json'), 'utf8');
     const parsed = parseAndValidateBackup(rawText);
     expect(parsed.ok).toBe(true);
@@ -22,9 +22,10 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     expect(parsed.migratedFromVersion).toBe(1);
     expect(parsed.envelope.data.schemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
     expect(parsed.envelope.data.player.zoneId).toBe('kitchen');
-    expect(parsed.envelope.data.farmBeds).toHaveLength(10);
-    expect(parsed.envelope.data.creatures.barn_owlet?.rescued).toBe(false);
-    expect(parsed.envelope.data.shrines.shrine_lantern_grove?.completed).toBe(false);
+    expect(parsed.envelope.data.farmBeds).toHaveLength(12);
+    expect(parsed.envelope.data.creatures.meadow_skylark?.rescued).toBe(false);
+    expect(parsed.envelope.data.shrines.shrine_grand_kettle?.completed).toBe(false);
+    expect(parsed.envelope.data.endingCompleted).toBe(false);
 
     const hydrated = new GameState(parsed.envelope.data);
     expect(hydrated.isSurfaceSpotless('kitchen:sink')).toBe(true);
@@ -34,7 +35,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     expect(hydrated.getResources().sparkleDew).toBe(50);
   });
 
-  it('migrates Stage 2 golden save (stage2-v2.json) losslessly v2 -> v5 preserving all Yard progress & masks', () => {
+  it('migrates Stage 2 golden save (stage2-v2.json) losslessly v2 -> v6 preserving all Yard progress & masks', () => {
     const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage2-v2.json'), 'utf8');
     const parsed = parseAndValidateBackup(rawText);
     expect(parsed.ok).toBe(true);
@@ -42,7 +43,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
 
     expect(parsed.migratedFromVersion).toBe(2);
     expect(parsed.envelope.data.schemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(parsed.envelope.data.farmBeds).toHaveLength(10);
+    expect(parsed.envelope.data.farmBeds).toHaveLength(12);
 
     const hydrated = new GameState(parsed.envelope.data);
     expect(hydrated.getCurrentZone()).toBe('farmstead_yard');
@@ -52,7 +53,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     expect(hydrated.getGadgetProgress('suds_cannon')).toMatchObject({ unlocked: true, tier: 1 });
   });
 
-  it('migrates Stage 3A golden save (stage3a-v3.json) losslessly v3 -> v5 preserving all Orchard progress & masks', () => {
+  it('migrates Stage 3A golden save (stage3a-v3.json) losslessly v3 -> v6 preserving all Orchard progress & masks', () => {
     const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage3a-v3.json'), 'utf8');
     const parsed = parseAndValidateBackup(rawText);
     expect(parsed.ok).toBe(true);
@@ -60,7 +61,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
 
     expect(parsed.migratedFromVersion).toBe(3);
     expect(parsed.envelope.data.schemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(parsed.envelope.data.farmBeds).toHaveLength(10);
+    expect(parsed.envelope.data.farmBeds).toHaveLength(12);
 
     const hydrated = new GameState(parsed.envelope.data);
     expect(hydrated.getCurrentZone()).toBe('sunmallow_orchard');
@@ -69,7 +70,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     expect(hydrated.getResources().goldenKettleCharms).toBe(3);
   });
 
-  it('migrates Stage 3B golden save (stage3b-v4.json) losslessly v4 -> v5 preserving all Harbour progress & masks', () => {
+  it('migrates Stage 3B golden save (stage3b-v4.json) losslessly v4 -> v6 preserving all Harbour progress & masks', () => {
     const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage3b-v4.json'), 'utf8');
     const parsed = parseAndValidateBackup(rawText);
     expect(parsed.ok).toBe(true);
@@ -77,7 +78,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
 
     expect(parsed.migratedFromVersion).toBe(4);
     expect(parsed.envelope.data.schemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(parsed.envelope.data.farmBeds).toHaveLength(10);
+    expect(parsed.envelope.data.farmBeds).toHaveLength(12);
 
     const hydrated = new GameState(parsed.envelope.data);
     expect(hydrated.getCurrentZone()).toBe('pebblecove_harbour');
@@ -88,7 +89,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     expect(hydrated.isZoneFastTravelUnlocked('mossglass_greenhouse')).toBe(true);
   });
 
-  it('migrates a persisted v1 IndexedDB slot non-destructively into the next rolling v5 slot', async () => {
+  it('migrates a persisted v1 IndexedDB slot non-destructively into the next rolling v6 slot', async () => {
     const rawFixture = JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, 'stage1-v1.json'), 'utf8'));
     const v1Data = rawFixture.data;
 
@@ -123,7 +124,7 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     const reader = new SaveStore({ config, indexedDB: idb, storagePersist: async () => true });
     const loaded = await reader.loadLatestSave();
     expect(loaded.status).toBe('loaded_latest');
-    expect(loaded.data?.schemaVersion).toBe(5);
+    expect(loaded.data?.schemaVersion).toBe(6);
     expect(loaded.data?.resources.sparkleDew).toBe(50);
 
     const allSlots = (await reader.inspectAllSlots()) as Array<{
@@ -132,19 +133,21 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     }>;
     expect(allSlots).toHaveLength(2);
     expect(allSlots.find((s) => s.slotId === 'slot-0')?.schemaVersion).toBe(1);
-    expect(allSlots.find((s) => s.slotId === 'slot-1')?.schemaVersion).toBe(5);
+    expect(allSlots.find((s) => s.slotId === 'slot-1')?.schemaVersion).toBe(6);
 
     await store.close();
     await reader.close();
   });
 
-  it('loads, verifies checksum, and hydrates Stage 3C golden save (stage3c-v5.json) cleanly', () => {
+  it('migrates Stage 3C golden save (stage3c-v5.json) losslessly v5 -> v6 preserving all Greenhouse progress & masks', () => {
     const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage3c-v5.json'), 'utf8');
     const parsed = parseAndValidateBackup(rawText);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
     expect(parsed.migratedFromVersion).toBe(5);
+    expect(parsed.envelope.data.schemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
+    expect(parsed.envelope.data.farmBeds).toHaveLength(12);
     const hydrated = new GameState(parsed.envelope.data);
 
     expect(hydrated.getCurrentZone()).toBe('mossglass_greenhouse');
@@ -163,6 +166,40 @@ describe('Save schema migrations & golden-save fixtures (v1 -> v2 -> v3 -> v4 ->
     expect(hydrated.hasStoryBeat('greenhouse_restored')).toBe(true);
     expect(hydrated.hasBuff('proper_cuppa')).toBe(true);
     expect(hydrated.hasBuff('luminous_aura')).toBe(true);
+    expect(hydrated.isZoneFastTravelUnlocked('teapot_peak')).toBe(true);
+  });
+
+  it('loads, verifies checksum, and hydrates Stage 3D golden save (stage3d-v6.json) cleanly', () => {
+    const rawText = fs.readFileSync(path.join(GOLDEN_DIR, 'stage3d-v6.json'), 'utf8');
+    const parsed = parseAndValidateBackup(rawText);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.migratedFromVersion).toBe(6);
+    const hydrated = new GameState(parsed.envelope.data);
+
+    expect(hydrated.getCurrentZone()).toBe('teapot_peak');
+    expect(hydrated.isEndingCompleted()).toBe(true);
+    expect(hydrated.getTeaRitual().wrongCupServed).toBe(false);
+    expect(hydrated.hasTastedMeal('meal_honest_soup')).toBe(true);
+    expect(hydrated.getClimaxState().cleaned).toBe(true);
+    expect(hydrated.isShortcutUnlocked('peak_cablecar_shortcut')).toBe(true);
+    expect(hydrated.getSurfaceCleanRatio('peak:bakery_hearth')).toBeGreaterThan(0.25);
+    expect(hydrated.getSurfaceCleanRatio('peak:bakery_hearth')).toBeLessThan(0.8);
+    expect(hydrated.getCurioTeacupsFound()).toHaveLength(12);
+    expect(hydrated.getResources().goldenKettleCharms).toBe(12);
+    expect(hydrated.getActiveCharmPerks().find((p) => p.id === 'grans_master_shine')?.unlocked).toBe(true);
+    expect(hydrated.getGadgetProgress('gale_bellows')).toMatchObject({ unlocked: true, tier: 1 });
+    expect(hydrated.getGadgetProgress('prism_sprayer')).toMatchObject({ unlocked: true, tier: 2 });
+    expect(hydrated.getCreatureState('highland_calf')?.rescued).toBe(true);
+    expect(hydrated.getCreatureState('meadow_skylark')?.rescued).toBe(true);
+    expect(hydrated.getAlmanacSummary().rescuedCreaturesCount).toBe(16);
+    expect(hydrated.hasStoryBeat('peak_mist_cleared')).toBe(true);
+    expect(hydrated.hasStoryBeat('roast_climax_cleaned')).toBe(true);
+    expect(hydrated.hasStoryBeat('ending_honest_soup')).toBe(true);
+    expect(hydrated.hasStoryBeat('post_game_unlocked')).toBe(true);
+    expect(hydrated.hasBuff('proper_cuppa')).toBe(true);
+    expect(hydrated.hasBuff('jubilee_shine')).toBe(true);
   });
 
   it('rejects unknown future schema versions and corrupted RLE masks cleanly', () => {

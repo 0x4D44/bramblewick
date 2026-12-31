@@ -383,7 +383,7 @@ export const STAGE3C_BANTER_POOLS: Readonly<Record<Stage3CBanterPoolKey, readonl
     {
       id: 'confess_1',
       speaker: 'pip',
-      text: "He trained Roast 2.0 on 400 cookbooks and one handwritten recipe card of yours — turned 'warmth' too high.",
+      text: "He trained Roast 2.0 on 400 cookbooks and one recipe card of yours — I let him turn 'warmth' up till the gasket blew.",
     },
     {
       id: 'confess_2',

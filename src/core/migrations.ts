@@ -3,6 +3,7 @@ import { INITIAL_STAGE2_FARM_BEDS } from '../data/farmstead';
 import { INITIAL_STAGE3C_FARM_BEDS } from '../data/greenhouse';
 import { INITIAL_STAGE3B_FARM_BEDS } from '../data/harbour';
 import { INITIAL_STAGE3A_FARM_BEDS } from '../data/orchard';
+import { INITIAL_STAGE3D_FARM_BEDS } from '../data/peak';
 import { decodeHalfWashedMask } from './maskCodec';
 import {
   CURRENT_SAVE_SCHEMA_VERSION,
@@ -68,7 +69,7 @@ const LEGACY_ZONE_REMAP: Readonly<Record<string, ZoneId>> = {
 };
 
 function cloneInitialBeds(): FarmBedState[] {
-  return INITIAL_STAGE3C_FARM_BEDS.map((b) => ({ ...b }));
+  return INITIAL_STAGE3D_FARM_BEDS.map((b) => ({ ...b }));
 }
 
 function createInitialCreatures(): Partial<Record<CreatureId, CreatureState>> {
@@ -377,6 +378,47 @@ function migrateV4ToV5(working: Record<string, unknown>): void {
 }
 
 /**
+ * Lossless v5 -> v6 migration step (Stage 3C -> Stage 3D Teapot Peak & Ending).
+ * Preserves every Stage 1-3C surface, mask, bed, gadget, curio, note, creature,
+ * shrine, and buff while merging Teapot Peak beds (12 total), Creatures #13-16
+ * (16 total), and Shrines #10-12 (12 total).
+ */
+function migrateV5ToV6(working: Record<string, unknown>): void {
+  mergeMissingBeds(working, INITIAL_STAGE3D_FARM_BEDS);
+
+  if (!isPlainObject(working.creatures)) {
+    working.creatures = {};
+  }
+  const creatures = working.creatures as Record<string, unknown>;
+  for (const def of CREATURES_CATALOG) {
+    if (!isPlainObject(creatures[def.creatureId])) {
+      creatures[def.creatureId] = {
+        creatureId: def.creatureId,
+        rescued: false,
+        washProgress: 0,
+        timesPetted: 0,
+      };
+    }
+  }
+
+  if (!isPlainObject(working.shrines)) {
+    working.shrines = {};
+  }
+  const shrines = working.shrines as Record<string, unknown>;
+  for (const def of SHRINES_CATALOG) {
+    if (!isPlainObject(shrines[def.shrineId])) {
+      shrines[def.shrineId] = {
+        shrineId: def.shrineId,
+        discovered: false,
+        completed: false,
+      };
+    }
+  }
+
+  working.schemaVersion = 6;
+}
+
+/**
  * Pure, non-mutating migration & validation pipeline.
  * Steps forward cleanly from historical golden saves (v1 -> v2 -> v3 -> CURRENT)
  * without losing player progress, and rejects unknown future schema versions cleanly.
@@ -448,6 +490,10 @@ export function migrateSaveData(raw: unknown): MigrationResult {
   if (stepVersion === 4) {
     migrateV4ToV5(working);
     stepVersion = 5;
+  }
+  if (stepVersion === 5) {
+    migrateV5ToV6(working);
+    stepVersion = 6;
   }
 
   // Validate required top-level fields
