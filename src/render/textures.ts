@@ -87,6 +87,9 @@ export interface KitchenTextureLibrary {
   readonly checkeredTeaTowel: THREE.Texture;
   readonly braidedRug: THREE.Texture;
   readonly pipNameplate: THREE.Texture;
+  readonly meadowGrass: THREE.Texture;
+  readonly gardenSoil: THREE.Texture;
+  readonly cobbleStone: THREE.Texture;
   readonly softParticle: THREE.Texture;
   readonly sparkleParticle: THREE.Texture;
   createPersonalCupTexture(spec: CupPersonalSpec): THREE.Texture;
@@ -119,6 +122,9 @@ export function createKitchenTextureLibrary(): KitchenTextureLibrary {
   const checkeredTeaTowel = track(buildCheckeredTowelTexture());
   const braidedRug = track(buildBraidedRugTexture());
   const pipNameplate = track(buildPipNameplateTexture());
+  const meadowGrass = track(buildMeadowGrassTexture());
+  const gardenSoil = track(buildGardenSoilTexture());
+  const cobbleStone = track(buildCobbleStoneTexture());
   const softParticle = track(buildSoftParticleTexture());
   const sparkleParticle = track(buildSparkleTexture());
 
@@ -137,6 +143,9 @@ export function createKitchenTextureLibrary(): KitchenTextureLibrary {
     checkeredTeaTowel,
     braidedRug,
     pipNameplate,
+    meadowGrass,
+    gardenSoil,
+    cobbleStone,
     softParticle,
     sparkleParticle,
     createPersonalCupTexture(spec: CupPersonalSpec): THREE.Texture {
@@ -859,6 +868,89 @@ function buildDisasterPlaqueTexture(spec: CookingDisasterSpec): THREE.Texture {
   ctx.fillText('— "Ambient ceiling insulation." —', 256, 214);
 
   return finalizeTexture(canvas, 1, 1, true, true);
+}
+
+function buildMeadowGrassTexture(): THREE.Texture {
+  const surf = createCanvas2D(256, 256);
+  if (!surf) return createFallbackTexture('#83B563');
+  const { canvas, ctx } = surf;
+  const rand = mulberry32(811);
+
+  ctx.fillStyle = '#83B563';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Soft painterly sunlight & clover patches
+  for (let i = 0; i < 190; i += 1) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 10 + rand() * 28;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(154, 198, 108, 0.25)' : 'rgba(98, 146, 72, 0.20)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 0.7, rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cheerful miniature wildflower & clover flecks
+  for (let i = 0; i < 110; i += 1) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    ctx.fillStyle = rand() > 0.78 ? 'rgba(255, 248, 220, 0.65)' : 'rgba(116, 168, 84, 0.42)';
+    ctx.beginPath();
+    ctx.arc(x, y, 1.4 + rand() * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return finalizeTexture(canvas, 5, 5, true);
+}
+
+function buildGardenSoilTexture(): THREE.Texture {
+  const surf = createCanvas2D(256, 256);
+  if (!surf) return createFallbackTexture('#6D4B32');
+  const { canvas, ctx } = surf;
+  const rand = mulberry32(822);
+
+  ctx.fillStyle = '#6D4B32';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Neat hand-raked fertile soil rows
+  for (let y = 0; y < 256; y += 24) {
+    ctx.fillStyle = 'rgba(72, 46, 28, 0.34)';
+    ctx.fillRect(0, y, 256, 8);
+    ctx.fillStyle = 'rgba(136, 98, 66, 0.22)';
+    ctx.fillRect(0, y + 10, 256, 6);
+  }
+
+  for (let i = 0; i < 360; i += 1) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(54, 34, 20, 0.30)' : 'rgba(154, 114, 78, 0.24)';
+    ctx.beginPath();
+    ctx.arc(rand() * 256, rand() * 256, 1.0 + rand() * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  return finalizeTexture(canvas, 1, 1, true);
+}
+
+function buildCobbleStoneTexture(): THREE.Texture {
+  const surf = createCanvas2D(256, 256);
+  if (!surf) return createFallbackTexture('#DFC394');
+  const { canvas, ctx } = surf;
+  const rand = mulberry32(833);
+
+  ctx.fillStyle = '#C7AE83';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const shades = ['#E8D2A6', '#DFC697', '#EFE0BD', '#D5BA8A'];
+  for (let row = 0; row < 5; row += 1) {
+    const offset = (row % 2) * 26;
+    for (let col = -1; col < 5; col += 1) {
+      const x = col * 62 + offset + 3;
+      const y = row * 51 + 3;
+      ctx.fillStyle = shades[Math.floor(rand() * shades.length)];
+      roundRectPath(ctx, x, y, 55, 44, 12);
+      ctx.fill();
+    }
+  }
+  return finalizeTexture(canvas, 2.5, 2.5, true);
 }
 
 function buildSoftParticleTexture(): THREE.Texture {

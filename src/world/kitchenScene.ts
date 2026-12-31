@@ -51,13 +51,24 @@ export type KitchenPoiKind =
   | 'pip'
   | 'disaster_plaque'
   | 'roast_machine'
-  | 'workbench';
+  | 'workbench'
+  | 'stove_meals'
+  | 'dutch_door_exit'
+  | 'yard_to_kitchen'
+  | 'yard_workbench'
+  | 'yard_bed'
+  | 'yard_orchard_gate'
+  | 'creature_barnaby'
+  | 'shrine_charm'
+  | 'shrine_exit';
 
 export interface KitchenPoi {
   readonly kind: KitchenPoiKind;
   readonly label: string;
   readonly position: THREE.Vector3;
   readonly radius: number;
+  /** Optional target ID (e.g. bedId, creatureId, shrineId) for Stage 2 interactions. */
+  readonly targetId?: string;
 }
 
 export interface KitchenSceneBuild {
@@ -988,17 +999,17 @@ export function buildFarmhouseKitchenScene(
       1.15,
     );
 
-    // Clean back shells, three goofy crooked brass AI antennae, dial & chimney rim merged into ONE trim mesh!
+    // Clean back shells (color-matched #E08C58 to washable front so zero two-tone flank seam!), antennae & dial
     const roastTrimParts: ColoredGeoPart[] = [
-      { geometry: new THREE.LatheGeometry(cauldronProfile, 14, Math.PI, Math.PI), color: '#FFFFFF' },
-      { geometry: transformGeometry(new THREE.BoxGeometry(0.94, 0.54, 0.9), [-0.01, 0.37, -0.01]), color: '#E09A6A' },
+      { geometry: new THREE.LatheGeometry(cauldronProfile, 14, Math.PI, Math.PI), color: '#E08C58' },
+      { geometry: transformGeometry(new THREE.BoxGeometry(0.94, 0.54, 0.9), [-0.01, 0.37, -0.01]), color: '#E08C58' },
       {
         geometry: transformGeometry(
           new THREE.CylinderGeometry(0.11, 0.15, 0.44, 12, 1, false, Math.PI, Math.PI),
           [0.1, 1.78, 0.0],
           [0, 0, -0.18],
         ),
-        color: '#FFFFFF',
+        color: '#E08C58',
       },
       { geometry: transformGeometry(new THREE.TorusGeometry(0.14, 0.024, 8, 18), [0.51, 1.08, 0.04], [0, Math.PI / 2, 0]), color: '#FFE4A8' },
       { geometry: transformGeometry(new THREE.CircleGeometry(0.125, 16), [0.515, 1.08, 0.04], [0, Math.PI / 2, 0]), color: '#FFF8EA' },
@@ -1440,6 +1451,18 @@ export function buildFarmhouseKitchenScene(
       label: 'Inspect Sunday Roast 2.0',
       position: new THREE.Vector3(-3.1, 1.0, -0.58),
       radius: 1.5,
+    },
+    {
+      kind: 'dutch_door_exit',
+      label: 'Step Outside to Farmstead Yard',
+      position: new THREE.Vector3(3.82, 1.0, -1.05),
+      radius: 1.65,
+    },
+    {
+      kind: 'stove_meals',
+      label: "Bram's Terrible Meals",
+      position: new THREE.Vector3(-2.2, 1.0, -2.0),
+      radius: 1.55,
     },
     {
       kind: 'workbench',

@@ -310,6 +310,87 @@ export function ensureWashUv1(geometry: THREE.BufferGeometry): THREE.BufferGeome
 }
 
 /**
+ * Converts a disc or ring geometry (CircleGeometry / RingGeometry) into a
+ * non-indexed geometry with seamless 100%-coverage polar `uv1` coordinates
+ * (`u = angle / 2PI`, `v = (r - innerR) / (outerR - innerR)`).
+ * Eliminates dead square corners & dead inner holes so 100% of mask pixels are reachable!
+ */
+export function makePolarWashableDisc(
+  raw: THREE.BufferGeometry,
+  innerRadius: number,
+  outerRadius: number,
+  plane: 'xy' | 'xz',
+): THREE.BufferGeometry {
+  const g = raw.index ? raw.toNonIndexed() : raw.clone();
+  raw.dispose();
+  const pos = g.getAttribute('position');
+  const count = pos.count;
+  const uv1 = new Float32Array(count * 2);
+  const spanR = Math.max(0.0001, outerRadius - innerRadius);
+
+  // Process triangle-by-triangle so wrap-around triangles spanning 2PI -> 0 never fold across UV!
+  for (let t = 0; t + 2 < count; t += 3) {
+    const angs: [number, number, number] = [0, 0, 0];
+    const rads: [number, number, number] = [0, 0, 0];
+    let maxNonCenterAng = 0;
+    let hasNonCenter = false;
+
+    for (let k = 0; k < 3; k += 1) {
+      const idx = t + k;
+      const a = pos.getX(idx);
+      const b = plane === 'xy' ? pos.getY(idx) : pos.getZ(idx);
+      const r = Math.hypot(a, b);
+      rads[k] = Math.max(0, Math.min(1, (r - innerRadius) / spanR));
+      let ang = Math.atan2(b, a);
+      if (ang < -1e-5) ang += Math.PI * 2;
+      else if (ang < 0) ang = 0;
+      angs[k] = ang;
+      if (r > 1e-4) {
+        if (!hasNonCenter || ang > maxNonCenterAng) {
+          maxNonCenterAng = ang;
+          hasNonCenter = true;
+        }
+      }
+    }
+
+    // Center vertex takes midpoint angle of the two outer vertices; fix 2PI seam wrap!
+    const validAngs: number[] = [];
+    for (let k = 0; k < 3; k += 1) {
+      const idx = t + k;
+      const r = Math.hypot(pos.getX(idx), plane === 'xy' ? pos.getY(idx) : pos.getZ(idx));
+      if (r > 1e-4) validAngs.push(angs[k]);
+    }
+    let minA = Infinity;
+    let maxA = -Infinity;
+    for (const a of validAngs) {
+      if (a < minA) minA = a;
+      if (a > maxA) maxA = a;
+    }
+    const wraps = maxA - minA > Math.PI;
+    for (let k = 0; k < 3; k += 1) {
+      const idx = t + k;
+      const r = Math.hypot(pos.getX(idx), plane === 'xy' ? pos.getY(idx) : pos.getZ(idx));
+      let a = angs[k];
+      if (r <= 1e-4) {
+        // Center vertex of disc: average outer angles
+        let sum = 0;
+        for (const va of validAngs) sum += wraps && va < Math.PI ? va + Math.PI * 2 : va;
+        a = validAngs.length > 0 ? sum / validAngs.length : 0;
+      } else if (wraps && a < Math.PI) {
+        a += Math.PI * 2;
+      }
+      uv1[idx * 2] = Math.max(0, Math.min(1, a / (Math.PI * 2)));
+      uv1[idx * 2 + 1] = rads[k];
+    }
+  }
+
+  g.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/**
  * Looks up the closest 3D world position on a washable mesh corresponding to
  * a UV1 coordinate (used so Pip zips straight over to the exact remaining smudge!).
  */

@@ -49,6 +49,8 @@ export interface WashableSurfaceHandle {
   resetDirty(): void;
   /** Sets Pip's Ping golden outline pulse strength [0..1]. */
   setPingPulse(intensity: number): void;
+  /** Triggers a brief glossy bounce flash when plain water hits resistant grime (e.g. Sticky Glaze). */
+  triggerResistFlash(): void;
   /** Exports raw width*height grime bytes (0 = spotless clean, 255 = full grime). */
   exportMaskBytes(): Uint8Array;
   /** Exports compact 2-bit RLE + Base64 HalfWashedMaskSnapshot compatible with SaveData. */
@@ -86,6 +88,7 @@ interface WashShaderUniforms {
   uSnapShimmer: { value: number };
   uWashTime: { value: number };
   uOrganicBorder: { value: number };
+  uResistFlash: { value: number };
 }
 
 const VERTEX_PARS_INJECT = /* glsl */ `
@@ -106,6 +109,7 @@ uniform float uPingPulse;
 uniform float uSnapShimmer;
 uniform float uWashTime;
 uniform float uOrganicBorder;
+uniform float uResistFlash;
 varying vec2 vWashUv;
 
 float bwHash21(vec2 p) {
@@ -159,9 +163,11 @@ vec3 bwGrimeBase = mix(vec3(0.135, 0.052, 0.020), vec3(0.325, 0.132, 0.042), bwE
 float bwGrimeRough = 0.23;
 
 if (uGrimeType > 0.5 && uGrimeType < 1.5) {
-  // Sticky Glaze: warm translucent amber-honey (sRGB #B86D26)
-  bwGrimeBase = mix(vec3(0.42, 0.16, 0.028), vec3(0.68, 0.30, 0.055), bwEdgeNoise);
-  bwGrimeRough = 0.18;
+  // Sticky Glaze: glistening amber-violet treacle sheen with animated caramel-berry wobble!
+  float wobble = bwFbm(vWashUv * 12.0 + vec2(uWashTime * 0.18, -uWashTime * 0.14));
+  bwGrimeBase = mix(vec3(0.46, 0.14, 0.16), vec3(0.76, 0.34, 0.08), wobble);
+  bwGrimeBase += vec3(0.16, 0.05, 0.14) * smoothstep(0.58, 0.88, bwDripDetail);
+  bwGrimeRough = 0.15;
 } else if (uGrimeType >= 1.5 && uGrimeType < 2.5) {
   // Baked Crust: cracked matte toffee with light tan fracture lines (sRGB #3E2417)
   float crack = smoothstep(0.46, 0.51, abs(bwEdgeNoise - 0.5) * 2.0);
@@ -223,6 +229,11 @@ if (uSnapShimmer > 0.005) {
   totalEmissiveRadiance += shimmerCol * uSnapShimmer * (0.20 + 0.85 * band + 0.55 * twinkle);
 }
 
+// Resistant grime tactile bounce shimmer (e.g. Sticky Glaze repelling plain Brass Nozzle)
+if (uResistFlash > 0.005 && bwRawGrime > 0.14) {
+  totalEmissiveRadiance += vec3(0.95, 0.42, 0.65) * uResistFlash * bwGrimeCover * 0.65;
+}
+
 // Tiny crisp specular sparkle flecks on active suds bubbles
 totalEmissiveRadiance += vec3(0.28, 0.34, 0.32) * bwFoamCover * smoothstep(0.76, 0.94, bwDripDetail);
 `;
@@ -265,6 +276,7 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
     uSnapShimmer: { value: 0 },
     uWashTime: { value: 0 },
     uOrganicBorder: { value: options.organicBorder ? 1 : 0 },
+    uResistFlash: { value: 0 },
   };
 
   const material = new THREE.MeshStandardMaterial({
@@ -286,6 +298,7 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
     shader.uniforms.uSnapShimmer = uniforms.uSnapShimmer;
     shader.uniforms.uWashTime = uniforms.uWashTime;
     shader.uniforms.uOrganicBorder = uniforms.uOrganicBorder;
+    shader.uniforms.uResistFlash = uniforms.uResistFlash;
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <uv_pars_vertex>', `#include <uv_pars_vertex>\n${VERTEX_PARS_INJECT}`)
@@ -415,6 +428,10 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
     uniforms.uPingPulse.value = clamp01(intensity);
   };
 
+  const triggerResistFlash = (): void => {
+    uniforms.uResistFlash.value = 1.0;
+  };
+
   const exportMaskBytes = (): Uint8Array => {
     const out = new Uint8Array(pixelCount);
     for (let i = 0; i < pixelCount; i += 1) {
@@ -485,6 +502,9 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
     if (uniforms.uSnapShimmer.value > 0) {
       uniforms.uSnapShimmer.value = Math.max(0, uniforms.uSnapShimmer.value - dt * 0.95);
     }
+    if (uniforms.uResistFlash.value > 0) {
+      uniforms.uResistFlash.value = Math.max(0, uniforms.uResistFlash.value - dt * 2.4);
+    }
 
     // Dry active wetness gently over ~2.2 seconds, stepping only when >= 1 byte decays
     if (hasActiveWetness) {
@@ -530,6 +550,7 @@ export function createWashableSurface(options: WashableMaterialOptions): Washabl
     snapSpotless,
     resetDirty,
     setPingPulse,
+    triggerResistFlash,
     exportMaskBytes,
     exportHalfWashedSnapshot,
     importMaskBytes,

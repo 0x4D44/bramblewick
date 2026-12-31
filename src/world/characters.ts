@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { GadgetId } from '../core/types';
 import { PERSONAL_DETAILS, type CupPersonalSpec } from '../data/personal';
 import type { KitchenTextureLibrary } from '../render/textures';
 import {
@@ -16,6 +17,8 @@ import {
 export interface MarenRig {
   readonly root: THREE.Group;
   getNozzleTipWorldPosition(out: THREE.Vector3): THREE.Vector3;
+  setEquippedGadget(gadgetId: GadgetId): void;
+  setGoldenCharmCount(count: number): void;
   triggerCelebration(): void;
   update(
     dtSec: number,
@@ -281,6 +284,31 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   gaugeNeedle.position.set(0, 0.58, -0.373);
   upperBody.add(gaugeNeedle);
 
+  // Gleaming Golden Kettle Charm dangling cheerfully from Gran's copper backpack once earned!
+  const charmMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: '#F5CA4C',
+      map: textures.whitePixel,
+      vertexColors: true,
+      emissive: '#E6A82E',
+      emissiveIntensity: 0.35,
+      metalness: 0.82,
+      roughness: 0.22,
+    }),
+  );
+  const kettleCharm = new THREE.Mesh(
+    trackGeo(
+      mergeColoredGeometries([
+        { geometry: transformGeometry(new THREE.SphereGeometry(0.044, 10, 8), [0, -0.04, 0]), color: '#FFE066' },
+        { geometry: transformGeometry(new THREE.TorusGeometry(0.038, 0.008, 6, 12, Math.PI), [0, 0.0, 0]), color: '#FFF2A8' },
+      ]),
+    ),
+    charmMat,
+  );
+  kettleCharm.position.set(-0.18, 0.24, -0.31);
+  kettleCharm.visible = false;
+  upperBody.add(kettleCharm);
+
   // --- Left Arm (1 draw call) ---
   const leftArm = new THREE.Group();
   leftArm.position.set(-0.25, 0.5, 0.02);
@@ -349,6 +377,7 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
   let walkPhase = 0;
   let celebrationTimer = 0;
   let animTime = 0;
+  let equippedGadget: GadgetId = 'brass_nozzle';
   const _localAim = new THREE.Vector3();
 
   return {
@@ -356,6 +385,21 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
     getNozzleTipWorldPosition(out: THREE.Vector3): THREE.Vector3 {
       root.updateWorldMatrix(true, true);
       return nozzleTip.getWorldPosition(out);
+    },
+    setEquippedGadget(gadgetId: GadgetId): void {
+      equippedGadget = gadgetId;
+      if (gadgetId === 'suds_cannon') {
+        waterLiquidMat.color.set('#D6FFF6');
+        waterLiquidMat.emissive.set('#84E6D4');
+        nozzleMetal.scale.set(1.42, 1.42, 1.05);
+      } else {
+        waterLiquidMat.color.set('#63CBE0');
+        waterLiquidMat.emissive.set('#3CA4BC');
+        nozzleMetal.scale.set(1, 1, 1);
+      }
+    },
+    setGoldenCharmCount(count: number): void {
+      kettleCharm.visible = count > 0;
     },
     triggerCelebration(): void {
       celebrationTimer = 0.72;
@@ -403,6 +447,14 @@ export function createMarenCharacter(textures: KitchenTextureLibrary): MarenRig 
         rightArm.rotation.x += (0 - rightArm.rotation.x) * Math.min(1, dt * 8);
         rightArm.rotation.y += (0 - rightArm.rotation.y) * Math.min(1, dt * 8);
       }
+
+      // Gently swing earned Golden Kettle Charm & slosh backpack sight chamber!
+      if (kettleCharm.visible) {
+        kettleCharm.rotation.z = Math.sin(animTime * 4.6) * (moving ? 0.28 : 0.08) * motionScale;
+      }
+      const sudsScale = equippedGadget === 'suds_cannon' ? 1.42 : 1.0;
+      nozzleMetal.scale.x += (sudsScale - nozzleMetal.scale.x) * Math.min(1, dt * 10);
+      nozzleMetal.scale.y = nozzleMetal.scale.x;
 
       nozzleGroup.position.z = 0.32 + (spraying && !reducedMotion ? Math.sin(animTime * 46) * 0.008 : 0);
     },
@@ -1155,3 +1207,209 @@ function lerpAngle(a: number, b: number, t: number): number {
   if (diff < -Math.PI) diff += Math.PI * 2;
   return a + diff * t;
 }
+
+// ---------------------------------------------------------------------------
+// 5. Barnaby the Woolly Lamb (Gravy Puffball -> Sweet Rescued Farm Lamb!)
+//    Uses unified OpaquePBR signature: only 3 draw calls, 0 new shader programs!
+// ---------------------------------------------------------------------------
+
+export interface BarnabyRig {
+  readonly root: THREE.Group;
+  readonly hitMesh: THREE.Mesh;
+  syncState(washProgress: number, rescued: boolean): void;
+  triggerPetReaction(): void;
+  getWorldPosition(out: THREE.Vector3): THREE.Vector3;
+  update(
+    dtSec: number,
+    marenPos: THREE.Vector3,
+    reducedMotion: boolean,
+    onRescueBurst?: (pos: THREE.Vector3) => void,
+  ): void;
+  dispose(): void;
+}
+
+/**
+ * Handmade toy Gravy Puffball -> Barnaby the Woolly Lamb!
+ * Starts near the porch coated in glossy roasted-caramel gravy; spraying lifts
+ * the gravy shell into suds until he spins dry in a joyous sparkle burst, trots
+ * happily to the sunny lamb meadow, and bounces with hearts when petted!
+ */
+export function createBarnabyCharacter(textures: KitchenTextureLibrary): BarnabyRig {
+  const root = new THREE.Group();
+  root.name = 'Barnaby';
+
+  const ownedGeos: THREE.BufferGeometry[] = [];
+  const ownedMats: THREE.Material[] = [];
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    ownedGeos.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    ownedMats.push(m);
+    return m;
+  };
+
+  // Unified OpaquePBR materials (map + vertexColors -> 0 extra WebGL shader programs!)
+  const woolMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0.02,
+    }),
+  );
+  const gravyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.whitePixel,
+      vertexColors: true,
+      roughness: 0.24,
+      metalness: 0.04,
+    }),
+  );
+
+  const animGroup = new THREE.Group();
+  root.add(animGroup);
+
+  // Fluffy cream-wool sculpted Barnaby (body puffs + charcoal head/ears/legs + sage collar + curled tail = 1 draw call!)
+  const lambParts: ColoredGeoPart[] = [
+    // Plump cloudy wool torso puffs
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.28, 16, 14), [0, 0.36, 0], [0, 0, 0], [1.05, 0.92, 1.24]), color: '#FFF8EC' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 12, 10), [-0.15, 0.42, 0.08]), color: '#FFF4E2' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.18, 12, 10), [0.15, 0.42, 0.08]), color: '#FFF4E2' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.17, 12, 10), [0, 0.48, -0.14]), color: '#FFF8EC' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.11, 10, 8), [0, 0.4, -0.34]), color: '#FFF8EC' }, // Fluffy tail!
+    // Sage ribbon collar
+    { geometry: transformGeometry(new THREE.TorusGeometry(0.14, 0.028, 8, 16), [0, 0.42, 0.24], [0.45, 0, 0]), color: '#7DA88B' },
+    // Sweet warm-charcoal lamb face, floppy ears, rosy nose & shiny eyes
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.155, 16, 14), [0, 0.47, 0.35], [0, 0, 0], [0.95, 0.95, 1.1]), color: '#473D36' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.11, 12, 10), [0, 0.59, 0.31], [0, 0, 0], [1.1, 0.65, 1.0]), color: '#FFF8EC' }, // Woolly fringe!
+    { geometry: transformGeometry(new THREE.CapsuleGeometry(0.042, 0.11, 6, 8), [-0.16, 0.47, 0.32], [0, 0, 0.85]), color: '#473D36' },
+    { geometry: transformGeometry(new THREE.CapsuleGeometry(0.042, 0.11, 6, 8), [0.16, 0.47, 0.32], [0, 0, -0.85]), color: '#473D36' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 8, 8), [-0.055, 0.5, 0.48]), color: '#FFF8EC' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.022, 8, 8), [0.055, 0.5, 0.48]), color: '#FFF8EC' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.013, 8, 8), [-0.056, 0.5, 0.498]), color: '#1F1814' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.013, 8, 8), [0.056, 0.5, 0.498]), color: '#1F1814' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.026, 8, 8), [0, 0.43, 0.505], [0, 0, 0], [1.2, 0.8, 0.7]), color: '#E89B96' },
+    // Four sturdy little hooves
+    { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.14, 6, 8), [-0.14, 0.12, 0.16]), color: '#473D36' },
+    { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.14, 6, 8), [0.14, 0.12, 0.16]), color: '#473D36' },
+    { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.14, 6, 8), [-0.14, 0.12, -0.16]), color: '#473D36' },
+    { geometry: transformGeometry(new THREE.CapsuleGeometry(0.048, 0.14, 6, 8), [0.14, 0.12, -0.16]), color: '#473D36' },
+  ];
+  const lambMesh = new THREE.Mesh(trackGeo(mergeColoredGeometries(lambParts)), woolMat);
+  lambMesh.castShadow = true;
+  lambMesh.receiveShadow = true;
+  lambMesh.userData.creatureId = 'wool_lamb';
+  animGroup.add(lambMesh);
+
+  // Glossy caramel Gravy Puffball coat wrapping Barnaby while unwashed (shrinks/peels away smoothly as washProgress climbs!)
+  const gravyParts: ColoredGeoPart[] = [
+    { geometry: transformGeometry(new THREE.DodecahedronGeometry(0.35, 1), [0, 0.37, 0.02], [0, 0, 0], [1.05, 0.94, 1.2]), color: '#6E3B1E' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.2, 10, 8), [-0.19, 0.36, 0.16]), color: '#8A4E27' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.2, 10, 8), [0.19, 0.4, -0.12]), color: '#5E3219' },
+    { geometry: transformGeometry(new THREE.SphereGeometry(0.17, 10, 8), [0.02, 0.52, -0.05]), color: '#7D4522' },
+  ];
+  const gravyCoat = new THREE.Mesh(trackGeo(mergeColoredGeometries(gravyParts)), gravyMat);
+  gravyCoat.userData.creatureId = 'wool_lamb';
+  animGroup.add(gravyCoat);
+
+  const porchAnchor = new THREE.Vector3(-1.85, 0, -1.65);
+  const meadowAnchor = new THREE.Vector3(-5.15, 0, 2.35);
+  root.position.copy(porchAnchor);
+
+  let washProgress = 0;
+  let rescued = false;
+  let spinDryTimer = 0;
+  let petBounceTimer = 0;
+  let elapsed = 0;
+  let pendingRescueBurst = false;
+  const _worldPos = new THREE.Vector3();
+
+  return {
+    root,
+    hitMesh: lambMesh,
+    syncState(nextWashProgress: number, nextRescued: boolean): void {
+      const clamped = Math.max(0, Math.min(1, nextWashProgress));
+      if (!rescued && nextRescued) {
+        spinDryTimer = 1.25;
+        pendingRescueBurst = true;
+      }
+      washProgress = nextRescued ? 1 : clamped;
+      rescued = nextRescued;
+      if (rescued) {
+        gravyCoat.visible = false;
+      } else {
+        gravyCoat.visible = true;
+        const coatScale = Math.max(0.25, 1.06 - washProgress * 0.65);
+        gravyCoat.scale.set(coatScale, coatScale, coatScale);
+      }
+    },
+    triggerPetReaction(): void {
+      petBounceTimer = 0.95;
+    },
+    getWorldPosition(out: THREE.Vector3): THREE.Vector3 {
+      return root.getWorldPosition(out);
+    },
+    update(dtSec, marenPos, reducedMotion, onRescueBurst): void {
+      const dt = Math.min(dtSec, 0.05);
+      elapsed += dt;
+      const m = reducedMotion ? 0.3 : 1.0;
+
+      if (pendingRescueBurst && onRescueBurst) {
+        pendingRescueBurst = false;
+        root.getWorldPosition(_worldPos);
+        _worldPos.y += 0.45;
+        onRescueBurst(_worldPos);
+      }
+
+      if (spinDryTimer > 0) {
+        // Joyful cartoon soap-tornado shake-dry celebration!
+        spinDryTimer = Math.max(0, spinDryTimer - dt);
+        const p = 1 - spinDryTimer / 1.25;
+        animGroup.rotation.y = p * Math.PI * 6 * m;
+        animGroup.position.y = Math.sin(p * Math.PI) * 0.38 * m;
+        return;
+      }
+
+      animGroup.rotation.y = 0;
+
+      if (!rescued) {
+        // Wobbly playful Gravy Puffball bouncing near the cottage garden!
+        const hop = Math.abs(Math.sin(elapsed * 3.1)) * 0.1 * m;
+        animGroup.position.y = hop;
+        gravyCoat.rotation.z = Math.sin(elapsed * 5.2) * 0.08 * m;
+        const toMarenYaw = Math.atan2(marenPos.x - root.position.x, marenPos.z - root.position.z);
+        root.rotation.y = lerpAngle(root.rotation.y, toMarenYaw, Math.min(1, dt * 4));
+      } else {
+        // Rescued Barnaby trots happily to the sunny Lamb Meadow and plays!
+        const wanderX = meadowAnchor.x + Math.sin(elapsed * 0.55) * 1.15;
+        const wanderZ = meadowAnchor.z + Math.cos(elapsed * 0.42) * 0.85;
+        const dx = wanderX - root.position.x;
+        const dz = wanderZ - root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.08) {
+          const speed = Math.min(2.2, dist * 1.6);
+          root.position.x += (dx / dist) * speed * dt;
+          root.position.z += (dz / dist) * speed * dt;
+          const moveYaw = Math.atan2(dx, dz);
+          root.rotation.y = lerpAngle(root.rotation.y, moveYaw, Math.min(1, dt * 5));
+        }
+
+        let hopY = Math.abs(Math.sin(elapsed * 4.2)) * 0.065 * m;
+        if (petBounceTimer > 0) {
+          petBounceTimer = Math.max(0, petBounceTimer - dt);
+          const p = 1 - petBounceTimer / 0.95;
+          hopY += Math.sin(p * Math.PI * 2) * (1 - p) * 0.34 * m;
+          const faceMaren = Math.atan2(marenPos.x - root.position.x, marenPos.z - root.position.z);
+          root.rotation.y = lerpAngle(root.rotation.y, faceMaren, Math.min(1, dt * 10));
+        }
+        animGroup.position.y = Math.max(0, hopY);
+      }
+    },
+    dispose(): void {
+      for (const g of ownedGeos) g.dispose();
+      for (const m of ownedMats) m.dispose();
+    },
+  };
+}
+

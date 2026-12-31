@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { GadgetId } from '../core/types';
 import type { KitchenTextureLibrary } from './textures';
 
 export interface WaterJetUpdate {
@@ -7,6 +8,8 @@ export interface WaterJetUpdate {
   readonly targetPos: THREE.Vector3;
   readonly hitNormal: THREE.Vector3;
   readonly hasHit: boolean;
+  /** Active gadget determines stream look: crisp aqua water vs frothy Suds Cannon foam pillows! */
+  readonly gadgetId?: GadgetId;
   /** Nozzle width multiplier (from Apple Pencil pressure or Proper Cuppa buff). */
   readonly fanWidthScale?: number;
   /** True when Proper Cuppa buff adds golden tea-sparkle to the spray. */
@@ -19,7 +22,10 @@ export interface KitchenParticleSystem {
   emitSudsPuff(worldPos: THREE.Vector3, normal: THREE.Vector3, count?: number): void;
   emitSpotlessBurst(worldPos: THREE.Vector3, radius?: number): void;
   emitTeaClinkBurst(worldPos: THREE.Vector3): void;
+  emitHeartBurst(worldPos: THREE.Vector3): void;
+  emitCropSplashBurst(worldPos: THREE.Vector3): void;
   emitPipFirefly(worldPos: THREE.Vector3): void;
+  setAmbientKitchenEnabled(enabled: boolean): void;
   setTeaMugAnchors(herMugTop: THREE.Vector3, hisMugTop: THREE.Vector3): void;
   setRoastChimneyAnchor(chimneyTop: THREE.Vector3, calmed: boolean): void;
   setProperCuppaActive(active: boolean): void;
@@ -62,6 +68,7 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
   let reducedMotion = false;
   let properCuppaActive = false;
   let roastCalmed = false;
+  let ambientKitchenEnabled = true;
   let elapsed = 0;
 
   const herMugTop = new THREE.Vector3(1.9, 0.95, 0.55);
@@ -395,15 +402,16 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     }
 
     jetMesh.visible = true;
-    const fanScale = jet.fanWidthScale ?? 1.0;
+    const isSuds = jet.gadgetId === 'suds_cannon';
+    const fanScale = (jet.fanWidthScale ?? 1.0) * (isSuds ? 1.42 : 1.0);
     const cuppa = jet.properCuppa ?? properCuppaActive;
-    jetMat.color.set(cuppa ? '#E8FCFF' : '#C8F6FF');
+    jetMat.color.set(isSuds ? '#F3FFF9' : cuppa ? '#E8FCFF' : '#C8F6FF');
 
     // Compute smooth bright pressurized arc curving clearly from Maren's brass nozzle to target
     const start = jet.nozzlePos;
     const end = jet.targetPos;
     const dist = start.distanceTo(end);
-    const arcLift = Math.min(0.46, 0.12 + dist * 0.11);
+    const arcLift = Math.min(isSuds ? 0.62 : 0.46, (isSuds ? 0.22 : 0.12) + dist * (isSuds ? 0.14 : 0.11));
 
     _vecC.subVectors(end, start).normalize();
     _side.crossVectors(_vecC, _up);
@@ -446,7 +454,7 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
       const pulse = (0.85 + 0.25 * Math.sin(elapsed * 24)) * fanScale;
       splashDisc.scale.set(pulse, pulse, 1);
 
-      // Emit bouncing water droplets from hit point
+      // Emit bouncing water droplets or plump soap foam pillows along Suds Cannon arc!
       dropSpawnAccum += dtSec * (reducedMotion ? 32 : 70);
       while (dropSpawnAccum >= 1) {
         dropSpawnAccum -= 1;
@@ -461,9 +469,22 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
           jet.hitNormal.y * 0.8 + ry,
           jet.hitNormal.z * 0.8 + rz,
           0.26 + Math.random() * 0.22,
-          cuppa ? 0.98 : 0.78,
-          cuppa ? 0.96 : 0.95,
-          cuppa ? 0.82 : 1.0,
+          isSuds ? 0.96 : cuppa ? 0.98 : 0.78,
+          isSuds ? 1.0 : cuppa ? 0.96 : 0.95,
+          isSuds ? 0.98 : cuppa ? 0.82 : 1.0,
+        );
+      }
+
+      if (isSuds && Math.random() < dtSec * (reducedMotion ? 8 : 22)) {
+        spawnBubble(
+          end.x + jet.hitNormal.x * 0.06 + (Math.random() - 0.5) * 0.22,
+          end.y + jet.hitNormal.y * 0.06 + (Math.random() - 0.5) * 0.18,
+          end.z + jet.hitNormal.z * 0.06 + (Math.random() - 0.5) * 0.22,
+          jet.hitNormal.x * 0.4 + (Math.random() - 0.5) * 0.65,
+          0.45 + Math.random() * 0.7,
+          jet.hitNormal.z * 0.4 + (Math.random() - 0.5) * 0.65,
+          0.045 + Math.random() * 0.055,
+          0.75 + Math.random() * 0.65,
         );
       }
 
@@ -555,6 +576,45 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     }
   };
 
+  const emitHeartBurst = (worldPos: THREE.Vector3): void => {
+    const count = reducedMotion ? 10 : 20;
+    for (let k = 0; k < count; k += 1) {
+      const ang = (k / count) * Math.PI * 2;
+      const rosy = k % 2 === 0;
+      spawnSparkle(
+        worldPos.x + Math.cos(ang) * 0.18,
+        worldPos.y + 0.25,
+        worldPos.z + Math.sin(ang) * 0.18,
+        Math.cos(ang) * 0.55,
+        0.85 + Math.random() * 0.7,
+        Math.sin(ang) * 0.55,
+        0.85 + Math.random() * 0.4,
+        1.0,
+        rosy ? 0.48 : 0.88,
+        rosy ? 0.64 : 0.45,
+      );
+    }
+  };
+
+  const emitCropSplashBurst = (worldPos: THREE.Vector3): void => {
+    const count = reducedMotion ? 8 : 16;
+    for (let k = 0; k < count; k += 1) {
+      const ang = Math.random() * Math.PI * 2;
+      spawnSparkle(
+        worldPos.x + (Math.random() - 0.5) * 0.5,
+        worldPos.y + 0.15,
+        worldPos.z + (Math.random() - 0.5) * 0.5,
+        Math.cos(ang) * 0.45,
+        0.7 + Math.random() * 0.6,
+        Math.sin(ang) * 0.45,
+        0.65 + Math.random() * 0.35,
+        0.55,
+        0.96,
+        0.78,
+      );
+    }
+  };
+
   const emitPipFirefly = (worldPos: THREE.Vector3): void => {
     spawnSparkle(
       worldPos.x + (Math.random() - 0.5) * 0.2,
@@ -574,44 +634,46 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     const dt = Math.min(dtSec, 0.05);
     elapsed += dt;
 
-    // 1. Ambient rising steam wisps from Her Mint-Green Bee Mug & His Striped Tankard
-    teaSteamAccum += dt * (reducedMotion ? 2.5 : 5.5);
-    while (teaSteamAccum >= 1) {
-      teaSteamAccum -= 1;
-      const useHer = Math.random() > 0.5;
-      const src = useHer ? herMugTop : hisMugTop;
-      const tintGold = properCuppaActive && Math.random() > 0.45;
-      spawnSteam(
-        src.x + (Math.random() - 0.5) * 0.035,
-        src.y,
-        src.z + (Math.random() - 0.5) * 0.035,
-        (Math.random() - 0.5) * 0.06,
-        0.28 + Math.random() * 0.14,
-        (Math.random() - 0.5) * 0.06,
-        1.45 + Math.random() * 0.55,
-        tintGold ? 1.0 : 0.99,
-        tintGold ? 0.92 : 0.97,
-        tintGold ? 0.68 : 0.92,
-      );
-    }
+    // 1. Ambient rising steam wisps from Her Mint-Green Bee Mug & His Striped Tankard (Kitchen zone only)
+    if (ambientKitchenEnabled) {
+      teaSteamAccum += dt * (reducedMotion ? 2.5 : 5.5);
+      while (teaSteamAccum >= 1) {
+        teaSteamAccum -= 1;
+        const useHer = Math.random() > 0.5;
+        const src = useHer ? herMugTop : hisMugTop;
+        const tintGold = properCuppaActive && Math.random() > 0.45;
+        spawnSteam(
+          src.x + (Math.random() - 0.5) * 0.035,
+          src.y,
+          src.z + (Math.random() - 0.5) * 0.035,
+          (Math.random() - 0.5) * 0.06,
+          0.28 + Math.random() * 0.14,
+          (Math.random() - 0.5) * 0.06,
+          1.45 + Math.random() * 0.55,
+          tintGold ? 1.0 : 0.99,
+          tintGold ? 0.92 : 0.97,
+          tintGold ? 0.68 : 0.92,
+        );
+      }
 
-    // 2. Comical Sunday Roast 2.0 rhythmic steam/smoke puffs
-    roastPuffAccum += dt * (roastCalmed ? 1.6 : reducedMotion ? 3.2 : 6.2);
-    while (roastPuffAccum >= 1) {
-      roastPuffAccum -= 1;
-      const warmTint = roastCalmed ? 0.96 : 0.72 + Math.random() * 0.14;
-      spawnSteam(
-        roastChimneyTop.x + (Math.random() - 0.5) * 0.09,
-        roastChimneyTop.y,
-        roastChimneyTop.z + (Math.random() - 0.5) * 0.09,
-        (Math.random() - 0.5) * 0.22,
-        roastCalmed ? 0.42 : 0.68 + Math.random() * 0.35,
-        (Math.random() - 0.5) * 0.22,
-        roastCalmed ? 1.3 : 1.7 + Math.random() * 0.6,
-        warmTint,
-        roastCalmed ? 0.95 : warmTint * 0.91,
-        roastCalmed ? 0.92 : warmTint * 0.82,
-      );
+      // 2. Comical Sunday Roast 2.0 rhythmic steam/smoke puffs
+      roastPuffAccum += dt * (roastCalmed ? 1.6 : reducedMotion ? 3.2 : 6.2);
+      while (roastPuffAccum >= 1) {
+        roastPuffAccum -= 1;
+        const warmTint = roastCalmed ? 0.96 : 0.72 + Math.random() * 0.14;
+        spawnSteam(
+          roastChimneyTop.x + (Math.random() - 0.5) * 0.09,
+          roastChimneyTop.y,
+          roastChimneyTop.z + (Math.random() - 0.5) * 0.09,
+          (Math.random() - 0.5) * 0.22,
+          roastCalmed ? 0.42 : 0.68 + Math.random() * 0.35,
+          (Math.random() - 0.5) * 0.22,
+          roastCalmed ? 1.3 : 1.7 + Math.random() * 0.6,
+          warmTint,
+          roastCalmed ? 0.95 : warmTint * 0.91,
+          roastCalmed ? 0.92 : warmTint * 0.82,
+        );
+      }
     }
 
     // 3. Step droplets
@@ -706,7 +768,12 @@ export function createKitchenParticleSystem(textures: KitchenTextureLibrary): Ki
     emitSudsPuff,
     emitSpotlessBurst,
     emitTeaClinkBurst,
+    emitHeartBurst,
+    emitCropSplashBurst,
     emitPipFirefly,
+    setAmbientKitchenEnabled(enabled) {
+      ambientKitchenEnabled = enabled;
+    },
     setTeaMugAnchors(herTop, hisTop) {
       herMugTop.copy(herTop);
       hisMugTop.copy(hisTop);
